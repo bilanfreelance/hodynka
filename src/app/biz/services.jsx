@@ -41,7 +41,7 @@ function Card({ s, a, open, toggle }) {
 export const Services = withCfg('Послуги', ({ a }) => {
   const live = a.cfg.services.filter(s => s.active), old = a.cfg.services.filter(s => !s.active), [open, set] = useState(live[0]?.id), [arc, setArc] = useState(false);
   const restore = async s => { if (await attempt(async () => { await rpc('save_service', { p_business_id: a.biz.id, p: { ...s, active: true } }); await a.reload(); }, 'Послугу повернуто')) setArc(false); };
-  return <Screen title="Послуги" nav class="b-scr" right={a.isAdmin && <AddBtn aria-label="Додати послугу" onClick={() => a.go('service')} />}><BizTabs />
+  return <Screen title="Послуги" back nav class="b-scr" right={a.isAdmin && <AddBtn aria-label="Додати послугу" onClick={() => a.go('service')} />}><BizTabs />
     <div class="col g8">{live.map(s => <Card key={s.id} s={s} a={a} open={open === s.id} toggle={() => set(open === s.id ? null : s.id)} />)}
       {!live.length && <Empty icon="scissors" title="Послуг ще немає" text={a.isAdmin ? 'Додай першу, і клієнти зможуть записатися самі' : 'Їх додає власник бізнесу'}>{a.isAdmin && <Btn icon="plus" onClick={() => a.go('service')}>Додати послугу</Btn>}</Empty>}</div>
     {a.isAdmin && old.length > 0 && <Btn kind="sec" size="xs" style="margin:16px auto 0" onClick={() => setArc(true)}>{`В архіві ${cnt(old.length, 'послуга', 'послуги', 'послуг')}`}</Btn>}

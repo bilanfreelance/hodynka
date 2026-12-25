@@ -14,8 +14,8 @@ export const Fail = ({ e, retry }) => <Empty icon="wifi" title={e?.code === 'OFF
 /** Екран, якому потрібні налаштування бізнесу. can(a) = чи є доступ */
 export const withCfg = (title, C, { nav, can } = {}) => () => {
   const a = useApp();
-  if (!a.cfg) return <Screen title={title} back={!nav} nav={nav}>{a.cfgErr ? <Fail e={a.cfgErr} retry={a.reload} /> : <Skeleton h={88} n={4} />}</Screen>;
-  if (can && !can(a)) return <Screen title={title} back={!nav} nav={nav}><Empty icon="user" title="Немає доступу" text="Ці налаштування змінює власник бізнесу" /></Screen>;
+  if (!a.cfg) return <Screen title={title} back nav={nav}>{a.cfgErr ? <Fail e={a.cfgErr} retry={a.reload} /> : <Skeleton h={88} n={4} />}</Screen>;
+  if (can && !can(a)) return <Screen title={title} back nav={nav}><Empty icon="user" title="Немає доступу" text="Ці налаштування змінює власник бізнесу" /></Screen>;
   return <C key={a.cfg.business.id} a={a} p={a.cur.p || {}} />;
 };
 export const AddBtn = p => <Btn kind="card" size="s" icon="plus" {...p}>Додати</Btn>;

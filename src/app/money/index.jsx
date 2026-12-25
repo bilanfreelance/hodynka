@@ -100,7 +100,7 @@ const Pay = withCfg('Зарплата', ({ a, p }) => {
   if (!known) return <Screen back title="Зарплата"><Empty icon="user" title="Людину не знайдено" text="Онови екран або повернися до списку" /></Screen>;
   const drop = async () => { if (await attempt(() => rpc('delete_pay_entry', { p_business_id: a.biz.id, p_id: del.id }), 'Видалено')) { setDel(null); reload(); } };
   const L = ({ t, sub, v, sum }) => <div class={cx('mn-line', sum && 'mn-sum')}><span class="grow"><span class="t2" style={{ fontWeight: sum ? 600 : 500 }}>{t}</span>{sub && <span class="sm dim" style="display:block;margin-top:2px">{sub}</span>}</span><b>{v}</b></div>;
-  return <Screen back title={<span class="row g12"><Avatar name={known.name} s={56} bg={t[0]} fg={t[1]} photo={known.photo} /><span style="min-width:0;font-size:28px;line-height:32px;overflow-wrap:anywhere">{known.name}</span></span>}>
+  return <Screen back title={known.name} right={<Avatar name={known.name} s={44} bg={t[0]} fg={t[1]} photo={known.photo} />}>
     <Months m={m} set={set} cur={cur} />
     {e ? <Fail e={e} retry={reload} /> : !s ? <Skeleton h={140} n={3} /> : <div class={old ? 'st-dim' : undefined} aria-busy={old || undefined}>
       <section class="card" aria-label="До виплати"><p class="sm dim">{s.left < 0 ? 'Видано більше, ніж зароблено, на' : s.paid > 0 && s.left === 0 ? 'Усе видано' : s.paid > 0 ? 'Лишилося видати' : 'До виплати'}</p><p class="st-hero">{money(s.paid > 0 && s.left === 0 ? s.due : Math.abs(s.left), c)}</p>

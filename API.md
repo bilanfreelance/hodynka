@@ -86,3 +86,27 @@ visit: + `discount, covered, prepaid, pay_until, review`; `app_visit`: + `client
 ### 016: сповіщення в браузері та на iPhone
 - `push_key()` → відкритий ключ. `set_push(p_token, p_push)` приймає токен FCM або адресу `https://` лише відомих служб сповіщень.
 - `notify_vapid(p_key, p)` лише для service_role. Ключі створює функція `notify` під час першого запуску, вони лежать в `internal.web_push`. Сигнал порожній: дані `sw.js` бере з `get_news`.
+
+# Версія 2.0
+
+## Як додавати своє (017_hub)
+Великі функції (`app_config`, `get_public_business`, `save_business`, `visit_json`, `staff_visits`, `create_booking`) більше НЕ переписуємо. Кожна можливість замінює лише свої заглушки `internal.cfg_X(business, is_admin)`, `pub_X(business)`, `vis_X(visit)`, `save_X(business, p)` (X = `stay`, `extra`, `cash`) і за потреби створює `internal.tick_X()`: її раз на хвилину-дві викличе `notify_tick`. `cfg_X` потрапляє в `app_config.business`, `pub_X` на верхній рівень `get_public_business`, `vis_X` у кожен візит (якщо немає чого додати, повертає `'{}'`: на 3000 візитів календар має лишатися швидшим за 150 мс). `internal.after_booking(r, p_client)` викликаємо після кожного онлайн-бронювання.
+Екран: `Screen` з `back` (стрілка) або `close` (хрестик) має шапку `Bar`: одна висота й одне місце всюди. Власних рядків «назад» не робимо.
+
+## Оренда (018_stay)
+**Місце** (`public.units`) = ресурс `kind='room'` + послуга, яку створює сама база (`service_id`, у звичайних списках послуг її не показуємо). `by`: `night` | `hour`. Тому зайнятість тримає той самий `allocations_no_overlap`, а бронювання це звичайний візит: скасування, листи, передоплата, знижки, гроші й аналітика працюють самі.
+kind: cabin flat bed bunk dome tent (night) · sauna tub gazebo pool (hour) · other. Назви іконок у `icons.js` ті самі.
+```
+unit = {id, service_id, kind, by, name, note, guests, guests_in, extra_guest, price, price_weekend|null, cleaning, deposit,
+  min_nights, min_nights_weekend|null, min_hours, max_hours, gap_min, check_in "14:00", check_out "11:00",
+  amenities:[net parking pot flame grill snow tv shower washer view pool tree], rules:{pets,smoking,kids,party: bool, quiet:"22:00"|null},
+  photos:[≤5], link, map:{x,y 0..100}|null, hidden, sort,   // лише команда: arrival, door_code, wifi_name, wifi_pass, dirty
+  }
+season = {id,name,from,to,unit_ids:[] (порожньо = усі),price|null,percent|null,min_nights|null}
+addon  = {id,name,icon,price,per:'once'|'night'|'guest'|'guest_night',max_qty,unit_ids:[],active}
+package= {id,name,text,unit_ids:[],min_nights,addon_ids:[],hour_unit_id|null,hours|null,price,active}
+stay   = {unit_id,unit,kind,from,to,nights,guests,kids,check_in,check_out,lines:[{t,n,sum,kind}],deposit,deposit_state:'none'|'held'|'returned'|'kept',state:'booked'|'in'|'out',late_out|null}
+```
+Гість: `stay_search(p_business_id,p_from,p_to,p_guests)`, `stay_days(p_business_id,p_unit_id,p_from,p_to)`, `stay_quote(p_business_id,p)`, `create_stay(p_business_id,p_client,p,p_idempotency_key,p_expected_total,p_comment)`; погодинне місце окремо бронюється звичайним `create_booking` із `service_id`.
+`p = {unit_id,from,to,guests,kids,addons:[{id,qty}],package_id,hours:[{unit_id,start,duration_min}],agree:true}`. Заставу до `total` не додаємо, показуємо окремо.
+Команда: `app_stays(p_business_id,p_from,p_to)`, `save_unit`, `save_season`, `save_addon`, `save_package`, `delete_*`, `staff_stay`, `stay_change`, `stay_state`, `unit_clean`, `block_unit`.
