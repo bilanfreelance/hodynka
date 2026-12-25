@@ -122,7 +122,8 @@ const TEXT = {
   PACKAGE_UNFIT: 'Цей пакет тут не діє', ADDON_UNFIT: 'Цієї додаткової послуги тут немає', AGREE_REQUIRED: 'Підтвердь, що згоден з правилами', UNKNOWN_UNIT: 'Такого місця вже немає', UNIT_HAS_STAYS: 'Тут ще є майбутні бронювання. Місце можна сховати', USE_UNIT: 'Це місце для оренди. Зміни його в розділі «Місця»',
   USE_STAY_CHANGE: 'Дати проживання змінюються на екрані бронювання', PREPAID_MORE: 'Гість уже вніс більше за нову суму. Спершу поверни різницю',
   BAD_LINK: 'Це посилання не підходить. Скопіюй його ще раз', NO_REWARD: 'Знижки за друга вже немає',
-  PREPAY_NO_KEYS: 'Спершу підключи WayForPay', PREPAY_CURRENCY: 'WayForPay працює лише з гривнею',
+  PREPAY_NO_KEYS: 'Спершу підключи спосіб оплати', PREPAY_CURRENCY: 'Оплата онлайн працює лише з гривнею',
+  MONO_TOKEN: 'Банк не прийняв токен. Скопіюй його ще раз повністю', MONO_BANK: 'Банк зараз не відповідає. Спробуй за хвилину',
   otp_expired: 'Код неправильний або застарів', email_address_not_authorized: 'На цю пошту коди поки не надсилаються', over_email_send_rate_limit: 'Забагато листів. Спробуй за кілька хвилин', over_request_rate_limit: 'Забагато спроб. Зачекай хвилину', email_address_invalid: 'Перевір адресу пошти', validation_failed: 'Перевір адресу пошти', GOOGLE_FAILED: 'Не вдалося увійти через Google', refresh_token_not_found: 'Увійди ще раз',
 };
 export const errText = e => TEXT[e?.code] || (e?.code === 'BAD_INPUT' ? 'Перевір введені дані' : 'Щось пішло не так. Спробуй ще раз');

@@ -1,0 +1,17 @@
+/* каси: вибір каси, залишки, рух грошей */
+.tp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tp-l{display:block;padding:4px 4px 8px}
+.tp>button{display:flex;align-items:center;gap:10px;min-width:0;min-height:60px;padding:8px 12px 8px 8px;border-radius:20px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--fl);text-align:left;transition:background .2s,color .2s,box-shadow .2s,transform .2s var(--ez)}.tp>button:active{transform:scale(.97)}
+.tp-i{width:44px;height:44px;border-radius:99px;display:flex;align-items:center;justify-content:center;flex:none;background:var(--a);color:var(--ti)}.tp-c{width:24px;height:24px;border-radius:99px;flex:none;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1.5px var(--fl);color:var(--ti)}.tp-c svg{opacity:0}
+.tp>[aria-pressed=true]{background:var(--ink);color:var(--inv);box-shadow:none}.tp>[aria-pressed=true] .tp-c{background:var(--lem);box-shadow:none}.tp>[aria-pressed=true] .tp-c svg{opacity:1}
+.cs-t{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cs-t>button{position:relative;min-width:0;min-height:148px;padding:14px 16px 16px;border-radius:28px;background:var(--a);color:var(--ti);display:flex;flex-direction:column;align-items:flex-start;text-align:left;transition:transform .25s var(--ez),box-shadow .2s}.cs-t>button:active{transform:scale(.97)}
+.cs-t .tp-i{background:var(--ti);color:var(--a)}.cs-t .tp-c{position:absolute;top:16px;right:16px;width:28px;height:28px;box-shadow:inset 0 0 0 1.5px var(--ti2)}
+.cs-t>[aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}.cs-t>[aria-pressed=true] .tp-c{background:var(--ti);box-shadow:none;color:var(--a)}.cs-t>[aria-pressed=true] .tp-c svg{opacity:1}
+.cs-n{margin-top:auto;padding-top:14px;width:100%}.cs-n>b{display:block;font-size:30px;line-height:36px;font-weight:500;letter-spacing:-.055em;font-variant-numeric:proportional-nums;white-space:nowrap}.cs-n>b.m{font-size:23px}.cs-n>b.l{font-size:18px}
+.cs-a{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);gap:8px;margin-top:8px}.cs-a>.btn{padding:0 6px;gap:6px}
+.cs-l{display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 0}.cs-l>i{width:12px;height:12px;border-radius:4px;flex:none}.cs-l>b{font-weight:600;white-space:nowrap}.cs-l.s{border-top:1px solid var(--line);margin-top:4px;padding-top:10px}.cs-l.e{font-weight:600}
+.cs-b{display:flex;gap:2px;height:28px;margin:4px 0 8px}.cs-b>i{border-radius:4px;min-width:3px}
+.cs-w{border-radius:20px;background:var(--lem);color:var(--ti);padding:12px 16px;font-size:14px;line-height:20px;font-weight:500;margin-top:8px}
+.cs-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cs-p{padding:0 4px 8px}
+@media(max-width:389px){.cs-a>.btn{gap:4px;font-size:14px;letter-spacing:-.04em}.tp>button{gap:8px;padding-right:10px}}
+@media(hover:hover) and (pointer:fine){.tp>button:hover:not([aria-pressed=true]){box-shadow:inset 0 0 0 1.5px var(--vio)}.cs-t>button:hover{transform:translateY(-3px)}}

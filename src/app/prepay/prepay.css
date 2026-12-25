@@ -5,3 +5,4 @@
 .pp-warn{margin-top:12px;border-radius:16px;background:var(--lem);color:var(--ti);padding:10px 14px;font-size:14px;line-height:19px;font-weight:500}
 .pp-how>*{padding:12px 0;align-items:flex-start}.pp-v{color:var(--ink)}.pp-pay+.pp-pay{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
 .pp-ref{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:8px;border-radius:14px;background:var(--mut);padding:8px 12px;font-size:13px;line-height:18px;overflow-wrap:anywhere}
+.pp-way{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

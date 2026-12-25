@@ -4,9 +4,9 @@ import { rpc, store } from '../shared/api.js'; import { native } from '../shared
 import { AppProvider, useApp } from './store.jsx'; import { BIZ } from './biz/index.jsx'; import { Invite, Login, authText, finishAuth, inviteToken } from './auth.jsx'; import { Onboarding } from './onboard.jsx';
 import { Today } from './day/today.jsx'; import { Calendar } from './day/calendar.jsx'; import { Visit } from './day/visit.jsx'; import { New } from './day/new.jsx'; import { Client, Clients } from './day/clients.jsx'; import { News, useWatch } from './day/news.jsx'; import { Retry, forget } from './day/util.jsx'; import { useWebPush } from './webpush.jsx';
 import { Desk, Side } from './desk.jsx';
-import * as stats from './stats/index.jsx'; import * as money from './money/index.jsx'; import * as passes from './passes/index.jsx'; import * as reviews from './reviews/index.jsx'; import * as waitlist from './waitlist/index.jsx'; import * as lapsed from './lapsed/index.jsx'; import * as prepay from './prepay/index.jsx'; import * as extra from './extra/index.jsx';
+import * as stats from './stats/index.jsx'; import * as money from './money/index.jsx'; import * as passes from './passes/index.jsx'; import * as reviews from './reviews/index.jsx'; import * as waitlist from './waitlist/index.jsx'; import * as lapsed from './lapsed/index.jsx'; import * as prepay from './prepay/index.jsx'; import * as extra from './extra/index.jsx'; import * as cash from './cash/index.jsx';
 
-const SCREENS = { ...BIZ, ...Object.assign({}, ...[stats, money, passes, reviews, waitlist, lapsed, prepay, extra].map(m => m.SCREENS)), today: Today, calendar: Calendar, visit: Visit, new: New, clients: Clients, client: Client, news: News, start: () => <Onboarding extra /> };
+const SCREENS = { ...BIZ, ...Object.assign({}, ...[stats, money, passes, reviews, waitlist, lapsed, prepay, extra, cash].map(m => m.SCREENS)), today: Today, calendar: Calendar, visit: Visit, new: New, clients: Clients, client: Client, news: News, start: () => <Onboarding extra /> };
 
 // Глибокі посилання можуть прийти раніше, ніж намалюється екран
 let sink; const waiting = []; const open = url => sink ? sink(url) : waiting.push(url); window.__open = open;
