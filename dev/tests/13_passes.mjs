@@ -1,6 +1,6 @@
 // Абонементи, сертифікати, знижки: суми пораховано руками, списання з двох пристроїв, права, скасування.
 export default async t => {
-  const { section, ok, eq, err, rpc, q, one, newUser, uuid, today, add, mon, at, book, B, olena, iryna, sv, OLENA, MARIIA, MARTA, code } = t;
+  const { section, ok, eq, err, rpc, q, one, newUser, uuid, today, add, mon, at, book, B, olena, iryna, sv, OLENA, MARTA, code } = t;
   const mani = sv['Манікюр з покриттям'], brows = sv['Оформлення брів'], pedi = sv['Педикюр'];
   let n = 0; const phone = () => '+38063' + String(5550000 + ++n), week = add(mon, 7 * 7);                    // далеко попереду, щоб не заважати іншим
   await q(`update businesses set max_advance_days=200 where id=$1`, [B]);
@@ -17,8 +17,8 @@ export default async t => {
   const get = (v, u = OLENA) => rpc(u, 'app_visit', { p_visit_id: v }), m = x => [x.total, x.discount, x.covered, x.paid], use = (v, a, u = OLENA) => rpc(u, 'use_pass', { p_visit_id: v, ...a }), disc = (v, a, u = OLENA) => rpc(u, 'set_visit_discount', { p_visit_id: v, ...a }), back = (v, id, u = OLENA) => rpc(u, 'return_pass', { p_visit_id: v, p_use_id: id });
   const pay = (v, p) => rpc(OLENA, 'set_visit_paid', { p_visit_id: v, p_paid: p }), pass = (id, u = OLENA) => rpc(u, 'app_pass', { p_pass_id: id });
   const whole = async name => eq(await q(`select v.id from visits v where v.business_id=$1 and (v.total+v.discount+v.covered <> (select sum(price) from visit_items i where i.visit_id=v.id) or v.covered <> coalesce((select sum(amount) from pass_uses u where u.visit_id=v.id),0) or v.total < v.prepaid)`, [B]), [], name);
-  const recep = await newUser('recep13@test.ua'), alien = await newUser('alien13@test.ua');
-  await q(`insert into users (id,name) values ($1,'Рецепція'),($2,'Чужа')`, [recep, alien]); await q(`insert into memberships (business_id,user_id,role) values ($1,$2,'receptionist')`, [B, recep]);
+  const recep = await newUser('recep13@test.ua'), alien = await newUser('alien13@test.ua'), MARIIA = await newUser('master13@test.ua');       // свій майстер: попередні тести могли змінити команду
+  await q(`insert into users (id,name) values ($1,'Рецепція'),($2,'Чужа'),($3,'Майстер')`, [recep, alien, MARIIA]); await q(`delete from memberships where business_id=$1 and resource_id=$2`, [B, t.mariia]); await q(`insert into memberships (business_id,user_id,role,resource_id) values ($1,$2,'staff',$3)`, [B, MARIIA, t.mariia]); await q(`insert into memberships (business_id,user_id,role) values ($1,$2,'receptionist')`, [B, recep]);
   const other = (await rpc(alien, 'start_business', { p_name: 'Чужий салон', p_slug: 'chuzhyi-13', p_sphere: 'beauty', p_owner_name: 'Чужа', p_address: null, p_phone: null, p_owner_works: true })).business_id;
 
   await section('Абонементи: види і продаж', async () => {

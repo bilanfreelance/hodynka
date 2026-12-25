@@ -1,0 +1,18 @@
+// Абонементи, сертифікати, постійна знижка: у різних станах, щоб екрани мали що показати.
+import { randomUUID as uuid } from 'node:crypto'; import { OLENA } from '../seed.mjs';
+export default async pool => {
+  const q = (s, p) => pool.query(s, p).then(r => r.rows), one = async (s, p) => Object.values((await q(s, p))[0] || {})[0], B = await one(`select id from businesses where slug='studiia-lileia'`);
+  const as = async (fn, a) => { const c = await pool.connect(); try { await c.query('begin'); await c.query(`select set_config('role','authenticated',true), set_config('request.jwt.claims',$1,true)`, [JSON.stringify({ sub: OLENA, role: 'authenticated' })]); const k = Object.keys(a), r = await c.query(`select public.${fn}(${k.map((x, i) => `${x === "p" ? x : "p_" + x} => $${i + 1}`)}) x`, Object.values(a).map(v => v && typeof v === 'object' ? JSON.stringify(v) : v)); await c.query('commit'); return r.rows[0].x; } catch (e) { await c.query('rollback'); e.message = `13_passes ${fn}: ${e.message}`; throw e; } finally { c.release(); } };
+  const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), who = n => one('select id from clients where business_id=$1 and name=$2', [B, n]), sv = Object.fromEntries((await q('select id, name from services where business_id=$1', [B])).map(s => [s.name, s.id]));
+  const mani = [sv['Манікюр з покриттям'], sv['Манікюр з дизайном']], type = p => as('save_pass_type', { business_id: B, p }).then(r => r.id), sell = p => as('sell_pass', { business_id: B, p: { key: uuid(), ...p } });
+  const ten = await type({ name: '10 манікюрів', visits: 10, price: 5400, months: 6, service_ids: mani }), five = await type({ name: '5 візитів на будь-що', visits: 5, price: 2600 });
+  const sofia = await sell({ kind: 'visits', type_id: five, client_id: await who('Софія Коваль'), date: day(-20), note: 'Оплата карткою' }), daryna = await sell({ kind: 'visits', type_id: ten, client_id: await who('Дарина Мельник'), date: day(-70) });
+  await sell({ kind: 'visits', type_id: ten, client_id: await who('Наталія Бойко'), date: day(-300) }); await sell({ kind: 'visits', type_id: five, client_id: await who('Соломія Олександрівна Перебийніс-Кропивницька') });
+  // Використання в минулих візитах
+  for (const [p, name, n] of [[daryna, 'Дарина Мельник', 3], [sofia, 'Софія Коваль', 2]]) for (const v of await q(`select v.id, i.id item from visits v join visit_items i on i.visit_id=v.id where v.client_id=$1 and v.status='completed' and i.service_id = any($2) and v.starts_at::date > $3 order by v.starts_at desc limit $4`, [await who(name), p.service_ids.length ? p.service_ids : Object.values(sv), day(-70), n])) { await q('update visits set paid_at=null where id=$1', [v.id]); await as('use_pass', { visit_id: v.id, pass_id: p.id, item_id: v.item }); }
+  const c = await sell({ kind: 'money', amount: 1000, for_name: 'Марічка', months: 12, note: 'Купив чоловік, готівка' }); await sell({ kind: 'money', amount: 500, price: 450 }); await sell({ kind: 'money', amount: 2000, for_name: 'Пані Соломія Олександрівна', date: day(-3) });
+  const v = await one(`select v.id from visits v join clients k on k.id=v.client_id where k.name='Юлія Ткач' and v.business_id=$1 and v.status='confirmed' and v.starts_at > now() - interval '1 day' order by v.starts_at limit 1`, [B]);
+  if (v) { await q('update visits set paid_at=null where id=$1', [v]); await as('set_visit_discount', { visit_id: v, percent: 10 }); await as('use_pass', { visit_id: v, code: c.code }); }
+  await as('set_client_discount', { client_id: await who('Оксана Рудь'), percent: 10 });
+  console.log(`Абонементи: 4, сертифікати: 3. Код для перевірки: ${c.code}`);
+};
