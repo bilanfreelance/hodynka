@@ -6,7 +6,7 @@ import { addDays, full, mins, money, dur as len, time } from '../shared/dates.js
 import { AFTER, BASE, bookUrl, call, copy, EMBED, endLocal, errVy, FRAMED, gcal, go, href, levelName, mapUrl, onDay, outside, range, remember, forget, saved, saveIcs, useBiz, useData, useSlots, visitUrl } from './lib.js';
 import { Clock, Fail, Head, Hero, TimePick, useNow, Who } from './parts.jsx';
 import { seo } from './seo.js';
-import { PayGate, PayGone, payLine, usePay } from './extra/pay.jsx'; import { ReviewCard } from './extra/review.jsx'; import { Again } from './extra/again.jsx';
+import { PayGate, PayGone, payLine, usePay } from './extra/pay.jsx'; import { ReviewCard } from './extra/review.jsx'; import { Again } from './extra/again.jsx'; import { VisitPlus } from './extra/plus.jsx'; import { routeUrl } from '../shared/map.jsx';
 
 let fresh = null; export const setFresh = v => { fresh = v; };
 export const rows = (v, biz) => { const m = new Map(); v.items.forEach(i => { const st = i.resources.filter(r => r.kind === 'staff'), rm = i.resources.filter(r => r.kind === 'room').map(r => r.name).join(', '); (st.length ? st : [{ id: rm || 'x', name: rm || v.business, room: true }]).forEach(s => { const x = m.get(s.id) || { ...s, rooms: new Set(), what: [] }; if (rm && !s.room) x.rooms.add(rm); x.what.push(i.service); m.set(s.id, x); }); }); return [...m.values()].map(x => { const k = biz?.staff?.findIndex(y => y.id === x.id) ?? -1; return { ...x, i: Math.max(0, k), photo: biz?.staff?.[k]?.photo, sub: [levelName(biz?.staff?.[k]), [...x.rooms].join(', ').replace(/^./, c => c.toLowerCase())].filter(Boolean).join(', ') || (m.size > 1 ? x.what.join(', ') : '') }; }); };
@@ -29,7 +29,7 @@ export function Details({ v, biz, token }) {
     {who.map(w => <div class="r" key={w.id}>{w.room ? <><Icon n="door" style="color:var(--ink2);flex:none" /><span>{w.name}</span></> : <Who name={w.name} photo={w.photo} sub={w.sub} i={w.i} />}</div>)}
     <div class="r" style="align-items:flex-start;justify-content:space-between"><div style="line-height:22px">{v.items.map(i => <div key={i.item_id}>{i.service}</div>)}</div><div style="text-align:right;white-space:nowrap"><div class="t2">{money(v.total + (v.discount || 0) + (v.covered || 0), v.currency)}</div>{!(v.discount || v.covered || v.prepaid) && <div class="sm dim">{payLine(v)}</div>}</div></div>
     <Pay v={v} token={token} />
-    {v.address && <a class="r" href={mapUrl(v.business, v.address)} target="_blank" rel="noopener"><Icon n="pin" style="color:var(--ink2);flex:none" /><span class="grow"><span class="t2" style="display:block">{v.business}</span><span class="dim">{v.address}</span></span><Icon n="arrow" s={18} /></a>}
+    {v.address && <a class="r" href={biz?.extra?.point ? routeUrl(biz.extra.point) : mapUrl(v.business, v.address)} target="_blank" rel="noopener"><Icon n="pin" style="color:var(--ink2);flex:none" /><span class="grow"><span class="t2" style="display:block">{v.business}</span><span class="dim">{v.address}</span></span><Icon n="arrow" s={18} /></a>}
     {v.client_comment && <div class="r"><Icon n="chat" style="color:var(--ink2);flex:none" /><span style="overflow-wrap:anywhere">{v.client_comment}</span></div>}
     {biz?.tz && <div style="padding-bottom:14px"><Clock tz={biz.tz} at={v.starts_at} /></div>}
   </section>;
@@ -44,7 +44,7 @@ export function Done({ visit, token, biz, again }) {
   const [v, setV] = useState(visit), url = token && visitUrl(v.visit_id, token), pay = usePay(v, token, async () => { try { setV(await call('get_booking', { p_visit_id: v.visit_id, p_token: token })); } catch { /* спитаємо ще раз за мить */ } });
   if (v.status === 'cancelled') return <div class={cx('lay s4', skin(biz))}><div class="main"><div class="body"><PayGone s={pay.s} phone={biz?.phone} /></div><div class="bar"><Btn class="full" onClick={again}>Записатися знову</Btn></div></div></div>;
   if (v.pay_until) return <div class={cx('lay s4', skin(biz))}><div class="side"><Hero class="done" live photo={shot(biz)} title={holdTitle(pay)} lily={{ turn: 0 }} sub={null} /></div><div class="main"><div class="body"><PayGate v={v} token={token} pay={pay} /><Details v={v} biz={biz} /></div></div></div>;
-  return <div class={cx('lay s4', skin(biz))}><div class="side"><Hero class="done" live photo={shot(biz)} title={<>Ви<br />записані</>} lily={{ turn: 0, check: true, bloom: true }} sub={null} /></div><div class="main"><div class="body"><Details v={v} biz={biz} /><Links v={v} url={url} /><div style="display:flex;justify-content:center"><button type="button" class="quiet" onClick={again}><Icon n="plus" s={18} />Записатися ще</button></div></div>
+  return <div class={cx('lay s4', skin(biz))}><div class="side"><Hero class="done" live photo={shot(biz)} title={<>Ви<br />записані</>} lily={{ turn: 0, check: true, bloom: true }} sub={null} /></div><div class="main"><div class="body"><VisitPlus v={v} biz={biz} token={token} only><Details v={v} biz={biz} /></VisitPlus><Links v={v} url={url} /><div style="display:flex;justify-content:center"><button type="button" class="quiet" onClick={again}><Icon n="plus" s={18} />Записатися ще</button></div></div>
     <div class="bar"><Cal v={v} url={url} />{url && <a class="btn sec m full" style="margin-top:8px" href={url} {...outside}>Перенести чи скасувати<Icon n="arrow" s={18} /></a>}</div></div></div>;
 }
 
@@ -86,7 +86,7 @@ export function Visit({ id, token, move }) {
   return <div class={cx('lay s4', !past && skin(biz))}><div class="side"><Hero key={bloom} photo={!past && shot(biz)} class={cx('done', past && 'pass')} live={!!bloom} title={title} back={back} pill={off ? 'Немає інтернету, показуємо збережене' : null} lily={past ? { turn: 0, back: 'var(--line)', fold: 'var(--bg)', core: 'var(--line)', stamen: 'var(--line)' } : { turn: 0, check: !asked && !hold, bloom: !!bloom }} foot={<p style="font-size:18px;line-height:26px">{v.business}</p>} /></div>
     <div class="main"><div class="body"><Top back={back} />
       <PayGate v={v} token={mine} pay={pay} drop={drop} />{past && <><ReviewCard v={v} biz={biz} token={mine} reload={reload} /><Again v={v} biz={biz} /></>}
-      <Details v={v} biz={biz} token={mine} />{!past && !asked && !hold && <Links v={v} url={token && visitUrl(id, token)} />}
+      <VisitPlus v={v} biz={biz} token={mine} only={hold || asked}><Details v={v} biz={biz} token={mine} />{!past && !asked && !hold && <Links v={v} url={token && visitUrl(id, token)} />}</VisitPlus>
       {token && !past && !hold && (claimed ? getSession() && <a class="row-b" style="margin-top:8px;background:var(--blu2);color:var(--ink)" {...href(BASE + '#me')}><Icon n="check" /><span class="grow t2">Запис у вашому кабінеті</span><Icon n="next" s={20} /></a> : <Btn kind="card" class="full" style="margin-top:8px;justify-content:flex-start;height:64px;border-radius:20px;padding:0 16px" onClick={claim}><Icon n="user" /><span class="grow">Зберегти в мій кабінет</span><Icon n="next" s={20} /></Btn>)}
       {!past && <div style="display:flex;justify-content:center;margin-top:8px"><a class="quiet" {...href(services)}><Icon n="plus" s={18} />Записатися ще</a></div>}
     </div>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { rpc } from '../../shared/api.js'; import { cnt, dur, hm, initials, mins, money, phoneFmt, time, toUtc, dm, relDay } from '../../shared/dates.js';
 import { Btn, Field, Icon, Round, Sheet, Skeleton, tint, toast } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx';
-import { Ava, Marks, Menu, Pill, Retry, SlotPicker, SmsSheet, TEXTS, blocks, dayTitle, lowTitle, isOver, localOf, minsLeft, openAt, patchVisit, place, post, say, services, span, tel, toPay, useCal } from './util.jsx'; import { stateText } from './calendar.jsx'; import { VisitMoney } from '../passes/visit.jsx'; import { Repeat } from '../repeat.jsx'; import { VisitReview } from '../reviews/index.jsx'; import { PrepayLine } from '../prepay/index.jsx';
+import { Ava, Marks, Menu, Pill, Retry, SlotPicker, SmsSheet, TEXTS, blocks, dayTitle, lowTitle, isOver, localOf, minsLeft, openAt, patchVisit, place, post, say, services, span, tel, toPay, useCal } from './util.jsx'; import { VisitExtra } from '../extra/visit.jsx'; import { stateText } from './calendar.jsx'; import { VisitMoney } from '../passes/visit.jsx'; import { Repeat } from '../repeat.jsx'; import { VisitReview } from '../reviews/index.jsx'; import { PrepayLine } from '../prepay/index.jsx';
 
 export function Visit() {
   const app = useApp(), { cur, cfg, now, today, go, back, touch, rev, isDesk, setOffline, wide } = app, id = cur.p.id;
@@ -41,6 +41,7 @@ export function Visit() {
       {e && e.code !== 'OFFLINE' && <Retry e={e} onClick={load} />}
       {v.status === 'cancel_requested' && <section class="card" style="padding:18px 20px" aria-label="Запит на скасування"><div class="t1">Клієнт просить скасувати</div><p class="sm dim" style="margin-top:4px">{v.cancel_reason ? `Причина: ${v.cancel_reason}. ` : ''}Поки ти не вирішиш, час лишається зайнятим.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px"><Btn size="s" style="padding:0 8px" onClick={async () => { if (await run(() => rpc('resolve_cancel_request', { p_visit_id: id, p_approve: true }), null, null)) { setV(x => ({ ...x, status: 'cancelled' })); phone ? open('told-cancelled') : toast('Запис скасовано'); } }}>Скасувати запис</Btn><Btn size="s" kind="sec" onClick={() => run(() => rpc('resolve_cancel_request', { p_visit_id: id, p_approve: false }), 'Запис лишається', { status: 'confirmed' })}>Залишити</Btn></div></section>}
       {info}
+      <VisitExtra v={v} run={run} />
       <PrepayLine v={v} run={run} /><VisitMoney v={v} run={run} /><VisitReview v={v} /><Repeat v={v} />
       {v.client_comment && <div style="padding:16px;border-radius:20px;background:var(--lil2)"><div class="sm dim">Коментар клієнта</div><div style="margin-top:4px;overflow-wrap:anywhere;white-space:pre-wrap">{v.client_comment}</div></div>}
       <button type="button" class="press" style="padding:16px;border-radius:20px;background:var(--lil2);width:100%" onClick={() => open('note')}><span class="sm dim row" style="justify-content:space-between">Нотатка для команди<Icon n="edit" s={18} /></span><span style={`display:block;margin-top:4px;overflow-wrap:anywhere;white-space:pre-wrap;${v.staff_notes ? '' : 'color:var(--ink2)'}`}>{v.staff_notes || 'Додати нотатку'}</span></button>

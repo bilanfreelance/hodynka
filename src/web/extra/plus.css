@@ -1,0 +1,15 @@
+/* карта на сторінці запису */
+.pm{flex-basis:100%;border-radius:28px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);padding:8px}.pm .mp,.pm-w{height:220px;border-radius:21px}.pm-w{background:var(--mut)}
+.pm-f{display:flex;align-items:center;gap:12px;padding:12px 4px 4px 10px;flex-wrap:wrap}.pm-f>.grow{min-width:140px;overflow-wrap:anywhere}.pm-f .btn{height:48px;padding:0 18px;font-size:15px}
+/* посилання на відгуки */
+.rl{display:flex;flex-wrap:wrap;gap:8px}.rl>a{flex:1 1 150px;min-height:64px;border-radius:24px;padding:10px 14px 10px 10px;display:flex;align-items:center;gap:12px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);text-decoration:none;font-weight:600;font-size:15px;line-height:20px;transition:transform .2s var(--ez)}.rl>a:active{transform:scale(.97)}
+/* підказки */
+.hn{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 14px 8px 8px;border-radius:24px;background:var(--lem);color:var(--ti);text-align:left;animation:h-in .3s var(--ez);transition:transform .15s var(--ez)}.hn:active{transform:scale(.98)}.hn .xs{display:block;color:var(--ti2)}.hn.blu{background:var(--blu)}
+.hn .hn-p{width:36px;height:36px;border-radius:99px;background:var(--ti);color:var(--lem);display:flex;align-items:center;justify-content:center;flex:none}
+.hng{display:grid;gap:8px;margin-bottom:16px}
+/* сертифікат, друг, Telegram */
+.ct{width:100%;min-height:60px;border-radius:24px;padding:8px 14px 8px 11px;display:flex;align-items:center;gap:13px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);font-weight:600;text-align:left}
+.tgc{width:100%;min-height:72px;border-radius:24px;padding:10px 16px 10px 12px;margin-top:8px;display:flex;align-items:center;gap:14px;background:var(--blu);color:var(--ti);text-align:left;transition:transform .15s var(--ez)}.tgc:active{transform:scale(.98)}.tgc .sm{display:block;color:var(--ti2);margin-top:2px}.tgc[disabled]{cursor:default}.tgc.on{background:var(--blu2);color:var(--ink)}.tgc.on .sm{color:var(--ink2)}
+.tgc .av{width:48px;height:48px;background:var(--ti);color:var(--blu)}.tgc.on .av{background:var(--blu);color:var(--ti)}
+.fr{border-radius:28px;background:var(--lem);color:var(--ti);padding:20px;margin-top:8px}.fr p{color:var(--ti2);font-size:15px;line-height:21px;margin:6px 0 16px}.fr .btn{background:var(--ti);color:var(--lem)}
+@media(min-width:900px){.pm .mp,.pm-w{height:300px}.hng.two2{grid-template-columns:1fr 1fr}}
