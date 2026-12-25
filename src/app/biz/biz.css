@@ -48,7 +48,7 @@
 
 /* фото працівника */
 .fcp{position:relative;flex:none;border-radius:99px;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--ink)}.fcp-b{position:absolute;right:-2px;top:0;width:28px;height:28px;border-radius:99px;background:var(--ink);color:var(--inv);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px var(--card)}
-.b-scr .fcp-b,.scr-b>.row .fcp-b{box-shadow:0 0 0 3px var(--bg)}
+.b-scr .fcp-b,.scr-b>.row .fcp-b,.scr-c>.row .fcp-b{box-shadow:0 0 0 3px var(--bg)}
 .fcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:14px 8px}.fcs .fcp{border-radius:20px;min-width:0}.fcs .fcp>.cut{max-width:100%}.fcs .fcp-b{right:calc(50% - 36px)}
 .fcv{display:block;width:200px;height:200px;border-radius:50%;object-fit:cover;margin:8px auto}
 .fcb{position:relative;width:280px;height:280px;margin:4px auto 0;border-radius:28px;overflow:hidden;background:var(--mut);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.fcb:active{cursor:grabbing}.fcb img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none}.fcb>i{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 200px rgba(20,18,30,.56),inset 0 0 0 2px #fff;pointer-events:none}

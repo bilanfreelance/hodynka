@@ -1,7 +1,7 @@
 // Спільне для екранів дня: календарні дані, розкладка, тексти, дрібні елементи.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { rpc, cached, store, errText } from '../../shared/api.js'; import { native, bookingUrl } from '../../shared/config.js';
-import { addDays, addMonths, cnt, wd, mins, dm, WDF, WD, dayNum, monthTitle, diffDays, relDay, full, time, money, phoneFmt, nowIn } from '../../shared/dates.js';
+import { addDays, addMonths, cnt, wd, mins, dm, WDF, WD, dayNum, monthTitle, diffDays, relDay, full, hm, time, money, phoneFmt, nowIn } from '../../shared/dates.js';
 import { Face, Btn, Field, Icon, MonthGrid, Round, Sheet, cx, goBack, tint, toast, useLoad } from '../../shared/ui.jsx';
 import { useApp } from '../store.jsx';
 
@@ -43,6 +43,9 @@ export function openAt(cfg, id, date) {
   const re = id ? ex.filter(x => x.resource_id === id) : [], le = ex.filter(x => !x.resource_id);
   return (re.length ? get(re) : le.length ? own ? cross(base, get(le)) : get(le) : base).sort((a, b) => a[0] - b[0]);
 }
+
+/** «Відчинено до 19:00» або коли відчиниться */
+export const openText = (cfg, today, now) => { const o = openAt(cfg, null, today), m = mins(now), cur = o.find(r => m >= r[0] && m < r[1]), next = o.find(r => r[0] > m); if (cur) return `Відчинено до ${hm(cur[1])}`; if (next) return `Відчиняється о ${hm(next[0])}`; for (let i = 1; i < 8; i++) { const d = addDays(today, i), x = openAt(cfg, null, d)[0]; if (x) return `${o.length ? 'Зачинено' : 'Вихідний'}, відчиняється ${i === 1 ? 'завтра' : dm(d)} о ${hm(x[0])}`; } return 'Графік ще не задано'; };
 
 // ---------- розкладка ----------
 /** Колонки дня: майстри, а для послуг без майстра ще й зали */
