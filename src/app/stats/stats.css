@@ -1,0 +1,14 @@
+/* аналітика й гроші: графіки. Мітка = фіолетовий у пів сили, обране = у повну */
+.st-dim{opacity:.5;transition:opacity .2s;pointer-events:none}
+.st-pg{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}.st-pg .rb[disabled]{opacity:.35;cursor:default}.st-pg>span{text-align:center;min-width:0;overflow-wrap:anywhere}
+.st-hero{font-size:44px;line-height:48px;letter-spacing:-.055em;font-weight:400;font-variant-numeric:proportional-nums;margin-top:4px;overflow-wrap:anywhere}
+.st-read{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:20px;min-height:24px}.st-read>b{font-weight:600;white-space:nowrap}
+.st-plot{position:relative;display:flex;margin-top:8px}.st-plot>i{position:absolute;left:0;right:0;height:1px;background:var(--line)}
+.st-col{position:relative;flex:1 1 0;min-width:0;height:100%}.st-col>i{position:absolute;left:50%;transform:translateX(-50%);width:calc(100% - 2px);max-width:24px;background:var(--vio);opacity:.42;transition:opacity .2s,height .35s var(--ez)}.st-col[aria-pressed=true]>i,.st-col:active>i{opacity:1}
+.st-col>i.up{border-radius:4px 4px 0 0}.st-col>i.dn{border-radius:0 0 4px 4px}
+.st-ax{display:flex;margin-top:6px;height:20px}.st-ax>span{flex:1 1 0;min-width:0;display:flex;justify-content:center;font-size:12px;line-height:20px;font-weight:500;color:var(--ink2);white-space:nowrap}.st-ax b{font-weight:700;color:var(--inv);background:var(--ink);border-radius:99px;padding:0 6px;min-width:24px;text-align:center;flex:none}
+.st-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}.st-tiles>div{background:var(--card);border-radius:20px;padding:12px;min-width:0}.st-tiles b{display:block;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-.05em;font-variant-numeric:proportional-nums;overflow-wrap:anywhere}
+.st-row{padding:10px 0}.st-row>.row{align-items:baseline}.st-bar{display:block;height:8px;border-radius:0 4px 4px 0;background:var(--mut);margin-top:6px;overflow:hidden}.st-bar.no{background:none}.st-bar>i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--vio);opacity:.7;min-width:3px;transition:width .35s var(--ez)}
+.st-heat{display:grid;gap:2px;touch-action:pan-y;cursor:pointer}.st-heat>span{font-size:12px;line-height:16px;font-weight:500;color:var(--ink2);align-self:center;white-space:nowrap}.st-cell{position:relative;height:24px;border-radius:5px;background:var(--mut);overflow:hidden}.st-cell>i{position:absolute;inset:0;background:var(--vio)}.st-cell.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink);z-index:1}
+.st-help{padding:16px 16px 0;line-height:20px}
+@media(hover:hover) and (pointer:fine){.st-col:hover>i{opacity:.8}.st-col[aria-pressed=true]:hover>i{opacity:1}}

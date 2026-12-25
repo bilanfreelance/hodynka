@@ -55,3 +55,11 @@ src/shared (головний), src/app (застосунок бізнесу), sr
 visit: + `discount, covered, prepaid, pay_until, review`; `app_visit`: + `client_discount, passes`; `app_client`: + `promo, discount_pct, passes`.
 `get_news(p_token, p_since, p_more)`: p_more додає `{kind:'info', visit_id:'e…', icon, title, body, go, business_id}`.
 Доходи й витрати, зарплата: лише власник (`need_role '{owner}'`), сервер перевіряє сам.
+
+### 011: аналітика й гроші
+Дохід усюди однаковий (`internal.income`): візити, що відбулися (`completed` або час `confirmed`/`cancel_requested` минув) → `total` у день початку; продані `passes` без `cancelled_at` → `price` у день продажу; `prepaid` тих, хто не прийшов. `covered` удруге не рахуємо.
+- `app_stats(p_business_id, p_unit 'day'|'week'|'month', p_date?)`, власник і адміністратор → `{unit,from,to,today,partial,revenue,prev,prev_from,visits,avg,new_clients,no_shows,cancelled,passes,bars:{<година|день від 0>:сума},services:[{id,name,count,sum}],staff:[{id,name,photo,active,busy_min,work_min,percent|null}],heat:[[wd,h,n]],best:{wd,h,n}|null,any}`. Поки період триває, `prev` охоплює таку саму частину попереднього.
+- Лише власник (інакше `FORBIDDEN`): `app_money(p_business_id, p_month?)` → `{month,current,today,revenue,expenses,pay,profit,income:{visits,passes,kept},history:[6 місяців],list:[{id,amount,category,note,monthly,from,until,date}],staff:[{id,name,photo,active,ruled,visits,base,percent,rate,rule_from,share,fixed,bonus,fine,due,paid,left,next,now,plan,entries}]}`;
+  `save_expense(p_business_id, p{amount,category,note,date,monthly,new_id?} | {id,month,scope:'month'|'on',…})`, `delete_expense(p_business_id,p_id,p_month?,p_scope? 'month'|'on'|'after')`, `save_pay_rule(p_resource_id,p{percent,fixed,month})` (місяць: цей або наступний), `add_pay_entry(p_resource_id,p{kind:'bonus'|'fine'|'payout',amount,month,date,note,new_id?})`, `delete_pay_entry(p_business_id,p_id)`.
+  Категорії: rent, materials, ads, utilities, taxes, other. На цих таблицях немає аудиту навмисно: журнал бачить адміністратор.
+- `internal.tick_digest()`: підсумок тижня, понеділок від 9:00 (запасний час: до 21:00 вівторка), раз на тиждень, лише власнику.
