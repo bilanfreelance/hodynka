@@ -110,7 +110,7 @@ function StayFlow({ biz, slug, off, reload, night, hour, back, toHour }) {
     {datesSheet}{guestSheet}
     {sheet === 'rules' && u && <RulesSheet u={u} q={q.d} now={now} cur={cur} biz={biz} onClose={() => setSheet(null)} />}
     {sheet?.h && <HourSheet biz={biz} h={sheet.h} w={w} picks={live} left={pack?.hour_unit_id === sheet.h.id ? q.d?.package_min_left || 0 : 0} onClose={() => setSheet(null)} add={x => { setHrs(l => [...l, x]); setNote(null); toast('Додано до проживання'); }} />}
-    {sheet === 'left' && pack && <Sheet title="Час ще не обрано" onClose={() => setSheet(null)} footer={<div class="two" style="flex:1"><Btn kind="sec" class="m" style="padding:0 8px" onClick={() => to_(4)}>Обрати пізніше</Btn><Btn class="m" style="padding:0 8px" onClick={() => setSheet({ h: hour.find(h => h.id === pack.hour_unit_id) })}>Обрати час</Btn></div>}><p class="p">У ваш пакет «{pack.name}» входить {nb(len(q.d.package_min_left))}: {hour.find(h => h.id === pack.hour_unit_id)?.name}. Оберіть час зараз, поки він вільний, або домовтеся із закладом після бронювання.</p></Sheet>}
+    {sheet === 'left' && pack && <Sheet title="Час ще не обрано" onClose={() => setSheet(null)} footer={<div class="two" style="flex:1"><Btn kind="sec" class="m" style="padding:0 8px" onClick={() => to_(4)}>Обрати пізніше</Btn><Btn class="m" style="padding:0 8px" onClick={() => setSheet({ h: hour.find(h => h.id === pack.hour_unit_id) })}>Обрати час</Btn></div>}><p class="p">У ваш пакет «{pack.name}» входить «{hour.find(h => h.id === pack.hour_unit_id)?.name}» на {nb(len(q.d.package_min_left))}. Оберіть час зараз, поки він вільний, або домовтеся із закладом після бронювання.</p></Sheet>}
   </div>;
 }
 

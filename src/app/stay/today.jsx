@@ -3,8 +3,8 @@ import { useState } from 'preact/hooks';
 import { addDays, cnt } from '../../shared/dates.js'; import { Btn, Icon, Skeleton } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Retry, mem } from '../day/util.jsx';
 import { DayTiles, StayGo, StayRow, dayOf } from './grid.jsx'; import { CleanRow } from './clean.jsx'; import { near, nights, unitsOf, useStays } from './dates.jsx';
 
-/** Проживання на сьогодні й два тижні вперед. on: чи є в закладі оренда */
-export const useStayDay = () => { const { cfg, today } = useApp(), [d, e, reload] = useStays(today, addDays(today, 14)); return { on: unitsOf(cfg).length > 0, d, e, reload, x: dayOf(d) }; };
+/** Проживання на сьогодні й два тижні вперед. on: чи є місця за ніч */
+export const useStayDay = () => { const { cfg, today } = useApp(), [d, e, reload] = useStays(today, addDays(today, 14)); return { on: nights(cfg).length > 0, d, e, reload, x: dayOf(d) }; };
 export function StayToday({ st }) {
   const { go, today, cfg, isDesk } = useApp(), { d, e, reload, x } = st, n = nights(cfg).length, sec = (t, note, l) => <section class="sy-td"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 class="t1">{t}</h2>{note && <span class="sm dim">{note}</span>}</div><div class="col g8" style="margin-top:8px">{l}</div></section>;
   const [all, more] = useState(false); if (!d) return <div style="margin-top:16px">{e ? <Retry e={e} onClick={reload} /> : <Skeleton h={76} n={2} />}</div>;

@@ -11,6 +11,6 @@
 /* Аркуш А4 */
 .qp{display:none}
 @media print{@page{size:A4;margin:10mm}html,body{background:#fff!important;height:auto!important;overflow:visible!important}body>:not(.qp){display:none!important}
-.qp{display:grid;grid-template-columns:1fr 1fr;gap:6mm;color:#1F1D26}.qp section{break-inside:avoid;height:88mm;border:.4mm solid #B9B5CC;border-radius:7mm;padding:5mm;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.qp{display:grid;grid-template-columns:1fr 1fr;gap:6mm;padding:.4mm;color:#1F1D26}.qp section{break-inside:avoid;height:88mm;border:.4mm solid #B9B5CC;border-radius:7mm;padding:5mm;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .qp svg{width:46mm;height:46mm;margin:2mm 0}.qp h2{font-size:17pt;line-height:20pt;font-weight:600;overflow-wrap:anywhere}.qp h3{font-size:11pt;line-height:14pt;font-weight:600}.qp p{font-size:8.5pt;line-height:12pt}
 .qp.one{display:block}.qp.one section{height:180mm;width:135mm;margin:20mm auto}.qp.one svg{width:95mm;height:95mm;margin:6mm 0}.qp.one h2{font-size:30pt;line-height:34pt}.qp.one h3{font-size:20pt;line-height:26pt}.qp.one p{font-size:13pt;line-height:18pt}}

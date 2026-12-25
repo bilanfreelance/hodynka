@@ -299,7 +299,7 @@ begin
   if k = 'addon' then
     select * into a from public.addons where id = internal.juuid(p, 'id') and business_id = b.id and active;
     if a.id is null or not (a.unit_ids = '{}' or u.id = any (a.unit_ids)) then perform internal.fail('ADDON_UNFIT'); end if;
-    n := coalesce(internal.jint(p, 'qty', 1, 999, 1), 1); m := a.max_qty - internal.addon_used(s, a.id);
+    n := coalesce(internal.jint(p, 'qty', 1, 999, 1), 1); m := a.max_qty - internal.addon_used(s, a.id) - internal.addon_packed(s, a.id)::int;
     if n > m then why := 'ADDON_MAX'; hint := greatest(m, 0); end if;
     m := n * internal.addon_times(s, a.per, tz_);
     l := jsonb_build_array(jsonb_build_object('t', a.name, 'n', m, 'price', a.price, 'sum', m * a.price, 'kind', 'addon'));
@@ -354,6 +354,8 @@ end $$;
 
 create function internal.addon_used(s public.stays, p_id uuid) returns int language sql stable as $$
   select coalesce(sum((e ->> 'qty')::int), 0)::int from (select jsonb_array_elements(coalesce(s.ask -> 'addons', '[]')) e union all select jsonb_array_elements(coalesce(s.ask -> 'extras', '[]'))) q where e ->> 'id' = p_id::text $$;
+-- Те, що входить у пакет, гість уже має: вдруге «або бере, або ні» не пропонуємо
+create function internal.addon_packed(s public.stays, p_id uuid) returns boolean language sql stable as $$ select coalesce(s.terms #> '{pk,addon_ids}' ? p_id::text, false) $$;
 -- «За ніч» посеред проживання = ночі, що лишилися (у день виїзду: один раз)
 create function internal.addon_times(s public.stays, p_per text, p_tz text) returns int language sql stable as $$
   select case when p_per in ('night', 'guest_night') then greatest(s.to_d - greatest((now() at time zone p_tz)::date, s.from_d), 1) else 1 end * case when p_per in ('guest', 'guest_night') then s.guests else 1 end $$;
@@ -467,13 +469,13 @@ begin
   end if;
   return jsonb_build_object('visit_id', v.id, 'business_id', b.id, 'via', via_, 'open', go, 'currency', b.currency, 'online', b.online_enabled, 'tz', tz_, 'today', (now() at time zone tz_)::date,
     'stay', jsonb_build_object('unit_id', u.id, 'unit', u.name, 'from', s.from_d, 'to', s.to_d, 'local_start', internal.local(v.starts_at, tz_), 'local_end', internal.local(s.out_at, tz_), 'guests', s.guests, 'late_out', internal.hm(s.late_out)),
-    'addons', case when go then (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'name', a.name, 'icon', a.icon, 'price', a.price, 'per', a.per, 'times', internal.addon_times(s, a.per, tz_), 'left', greatest(a.max_qty - internal.addon_used(s, a.id), 0)) order by a.created_at, a.id), '[]')
+    'addons', case when go then (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'name', a.name, 'icon', a.icon, 'price', a.price, 'per', a.per, 'times', internal.addon_times(s, a.per, tz_), 'left', greatest(a.max_qty - internal.addon_used(s, a.id) - internal.addon_packed(s, a.id)::int, 0), 'packed', internal.addon_packed(s, a.id)) order by a.created_at, a.id), '[]')
         from public.addons a where a.business_id = b.id and a.active and (a.unit_ids = '{}' or u.id = any (a.unit_ids))) else '[]' end,
     'hours', case when go and b.online_enabled then (select coalesce(jsonb_agg(jsonb_build_object('unit_id', h.id, 'service_id', h.service_id, 'name', h.name, 'kind', h.kind, 'price', h.price, 'price_weekend', h.price_weekend, 'cleaning', h.cleaning, 'min_hours', h.min_hours, 'max_hours', h.max_hours, 'photo', h.photos[1]) order by h.sort, h.created_at, h.id), '[]')
         from public.units h where h.business_id = b.id and h.mode = 'hour' and h.gone_at is null and not h.hidden) else '[]' end,
     'extend', go and coalesce((select extend_on from internal.stay_rules where business_id = b.id), true),
     'days', case when go then internal.more_days(s, u, b, tz_) else '[]' end,
-    'late', late,
+    'late', late, 'pack_left', internal.pack_left(s),
     'asks', (select coalesce(jsonb_agg(internal.ask_json(a, case when a.state = 'new' and a.kind in ('extend', 'late') then internal.ask_why(v, s, b, a) end, tz_) order by a.created_at desc), '[]') from internal.asks a where a.visit_id = v.id and a.state <> 'off'));
 end $$;
 
@@ -781,7 +783,7 @@ begin
     if f.n = any (guest) then execute format('grant execute on function %s to anon', f.s); end if;
   end loop;
   for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'internal'::regnamespace and p.proname = any (array['taken', 'vis_cash', 'part_open', 'part_settle', 'money_visit', 'till_moves', 'till_moves_core', 'app_cash_core', 'set_till_core', 'stay_calc', 'stay_calc_core',
-      'stay_put', 'qr_code', 'day_ua', 'nights_ua', 'sum_ua', 'is_here', 'has_unit', 'late_rule', 'more_gate', 'more_open', 'more_calc', 'addon_used', 'addon_times', 'ask_stay', 'ask_base', 'ask_why', 'ask_json', 'qr_unit', 'more_days', 'ask_say', 'ask_tell', 'tg_take_core',
+      'stay_put', 'qr_code', 'day_ua', 'nights_ua', 'sum_ua', 'is_here', 'has_unit', 'late_rule', 'addon_packed', 'more_gate', 'more_open', 'more_calc', 'addon_used', 'addon_times', 'ask_stay', 'ask_base', 'ask_why', 'ask_json', 'qr_unit', 'more_days', 'ask_say', 'ask_tell', 'tg_take_core',
       'tick_qr', 'notify_tick', 'qr_forget']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.s);
   end loop;

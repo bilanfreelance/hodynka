@@ -7,7 +7,7 @@ import { Btn, Icon, MonthGrid, Round, cx, toast, useLoad } from '../../shared/ui
 export const unitsOf = cfg => cfg?.business.units || [];
 export const nights = cfg => unitsOf(cfg).filter(u => u.by === 'night'), hourly = cfg => unitsOf(cfg).filter(u => u.by === 'hour');
 /** Чи є в закладі щось, крім ночей: тоді потрібні й звичайні День / Тиждень / Місяць */
-export const hasVisits = cfg => { const n = new Set(nights(cfg).map(u => u.service_id)); return cfg.services.some(s => !n.has(s.id)); };
+export const hasVisits = cfg => { const n = new Set(nights(cfg).map(u => u.service_id)); return hourly(cfg).length > 0 || cfg.services.some(s => !n.has(s.id)); };
 
 /** Сітка місць за дати [from, to]. Поки їдуть нові дати, попередні лишаються на екрані */
 export function useStays(from, to) {

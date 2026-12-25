@@ -87,6 +87,17 @@ create index on public.stays (unit_id, to_d);
 create index stays_open on public.stays (out_at) where state <> 'out';
 create unique index stays_ext on public.stays (unit_id, channel, ext_ref) where ext_ref is not null;
 
+-- Окремий запис у сауну чи чан: яке це місце і яка частина суми прибирання. Запамʼятовуємо одразу: ціни місця потім зміняться, а бронювання ні
+alter table public.visit_items add column hour_unit uuid, add column hour_fee bigint not null default 0;
+create index visit_items_hour on public.visit_items (visit_id) where hour_unit is not null;
+create function internal.hour_item() returns trigger language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
+begin
+  select u.id, least(u.cleaning, new.price) into new.hour_unit, new.hour_fee from public.units u where u.service_id = new.service_id and u.mode = 'hour';
+  new.hour_fee := coalesce(new.hour_fee, 0);
+  return new;
+end $$;
+create trigger hour_item before insert on public.visit_items for each row execute function internal.hour_item();
+
 alter table public.businesses add column territory jsonb;                        -- {on, photo, items}: карта території, у кожного своя
 
 do $$ declare t text; begin
@@ -226,14 +237,21 @@ begin
         and (k.hour_unit_id is null or exists (select from public.units h where h.id = k.hour_unit_id and h.gone_at is null and not h.hidden))));
 end $$;
 
+-- Години з пакета, час яких ще не обрали: {unit_id, unit, min}. null = обрано все або їх не було
+create function internal.pack_left(s public.stays) returns jsonb language sql stable as $$
+  select jsonb_build_object('unit_id', q.id, 'unit', q.name, 'min', q.m) from (
+    select u.id, u.name, (s.terms #>> '{pk,hours}')::int * 60 - (select coalesce(sum((h ->> 'dur')::int), 0) from jsonb_array_elements(s.hours) h where h ->> 'unit_id' = u.id::text) m
+    from public.units u where s.terms #>> '{pk,hours}' is not null and u.id = (s.terms #>> '{pk,hour_unit_id}')::uuid) q where q.m > 0 $$;
 create or replace function internal.vis_stay(p_visit uuid) returns jsonb language plpgsql stable as $$
 declare s public.stays;
 begin
   select * into s from public.stays where visit_id = p_visit;
-  if s.visit_id is null then return '{}'; end if;
+  if s.visit_id is null then
+    return coalesce((select jsonb_build_object('place', jsonb_build_object('unit_id', i.hour_unit, 'kind', u.kind, 'cleaning', i.hour_fee)) from public.visit_items i join public.units u on u.id = i.hour_unit where i.visit_id = p_visit and i.hour_unit is not null order by i.pos limit 1), '{}');
+  end if;
   return (select jsonb_build_object('stay', jsonb_build_object('unit_id', s.unit_id, 'unit', u.name, 'kind', u.kind, 'from', s.from_d, 'to', s.to_d, 'nights', s.to_d - s.from_d, 'guests', s.guests, 'kids', s.kids,
       'check_in', internal.hm(s.check_in), 'check_out', internal.hm(s.check_out), 'lines', s.lines, 'deposit', s.deposit, 'deposit_state', s.deposit_state, 'state', s.state, 'late_out', internal.hm(s.late_out),
-      'addons', coalesce(s.ask -> 'addons', '[]'), 'package_id', s.ask -> 'package_id',
+      'addons', coalesce(s.ask -> 'addons', '[]'), 'package_id', s.ask -> 'package_id', 'pack_left', internal.pack_left(s),
       'hours', (select coalesce(jsonb_agg(jsonb_build_object('unit_id', h -> 'unit_id', 'unit', h -> 'name', 'start', h -> 'start', 'duration_min', h -> 'dur', 'local_start', h -> 'local_start', 'local_end', h -> 'local_end') order by h ->> 'start'), '[]')
                 from jsonb_array_elements(s.hours) h)))
     from public.units u where u.id = s.unit_id);
@@ -811,7 +829,7 @@ begin
   select coalesce(array_agg(s.visit_id), '{}') into ids from public.stays s join public.visits v on v.id = s.visit_id where s.business_id = p_business_id and s.to_d >= p_from and s.from_d <= p_to and v.status <> 'cancelled';
   return jsonb_build_object('today', today,
     'stays', case when lim then (select coalesce(jsonb_agg(jsonb_build_object('visit_id', v.id, 'status', v.status, 'local_start', internal.local(v.starts_at, tz_), 'local_end', internal.local(v.ends_at, tz_),
-            'stay', (internal.vis_stay(v.id) -> 'stay') - '{lines,deposit,deposit_state,package_id}'::text[]) order by v.starts_at, v.id), '[]') from public.visits v where v.id = any (ids))
+            'stay', (internal.vis_stay(v.id) -> 'stay') - '{lines,deposit,deposit_state,package_id,pack_left}'::text[]) order by v.starts_at, v.id), '[]') from public.visits v where v.id = any (ids))
         else (select coalesce(jsonb_agg(x.j::jsonb order by x.starts_at, x.id), '[]') from internal.staff_visits(ids) x) end,
     'blocks', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'unit_id', u.id, 'local_start', internal.local(lower(t.during), tz_), 'local_end', internal.local(upper(t.during), tz_), 'reason', t.reason) order by lower(t.during), t.id), '[]')
         from public.units u join public.timeoffs t on t.resource_id = u.resource_id where u.business_id = p_business_id and u.gone_at is null and t.active and t.during && tstzrange(a, z)),
@@ -1183,7 +1201,7 @@ begin
     if f.n = any (guest) then execute format('grant execute on function %s to anon', f.s); end if;
   end loop;
   for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'internal'::regnamespace and p.proname = any (array['hm', 'jtime', 'jnum', 'only_keys', 'unit_tz', 'stay_public', 'unit_guard', 'forget_units', 'unit_json', 'season_json', 'addon_json',
-      'package_json', 'cfg_stay', 'pub_stay', 'vis_stay', 'save_stay', 'tick_stay', 'territory', 'unit_rate', 'stay_min', 'unit_busy', 'night_range', 'prep', 'prep_core', 'rate_plan', 'plan', 'stay_input', 'stay_calc', 'stay_near', 'stay_hinted', 'stay_of',
+      'package_json', 'cfg_stay', 'pub_stay', 'vis_stay', 'pack_left', 'hour_item', 'save_stay', 'tick_stay', 'territory', 'unit_rate', 'stay_min', 'unit_busy', 'night_range', 'prep', 'prep_core', 'rate_plan', 'plan', 'stay_input', 'stay_calc', 'stay_near', 'stay_hinted', 'stay_of',
       'stay_store', 'stay_resources', 'put_stay', 'team_unit', 'unit_kind', 'unit_base', 'put_unit', 'unit_ids', 'own_id', 'drop_row', 'start_core', 'replan_items', 'replan_core', 'prepay_restore', 'prepay_restore_core']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.s);
   end loop;

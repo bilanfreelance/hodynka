@@ -190,12 +190,17 @@ line   = {t,n,price|null,sum,kind:'night'|'weekend'|'season'|'guest'|'clean'|'pa
 - Посилання: `?b=<slug>&u=<unit_id>&from=&to=&g=<дорослі>&k=<діти>` веде одразу до місця; `&s=<service_id>` місця на години відкриває вибір часу.
 - `stay/visit.jsx` (`StayVisit {Details, Change, Arrival}`) = бронювання в `visit.jsx`. Продовження й пізній виїзд у кінці сторінки: `<StayMore>` з `qr/more.jsx`.
 - `usePop` в `index.jsx`: один слухач «Назад» на весь час. Слухач, що чіпляється наново щоразу, губить подію одразу після відповіді бази.
+- **Година з пакета, на яку не обрали час:** `stay.pack_left` = `{unit_id,unit,min}` або `null` (візит гостя й команди). На екрані власника це лимонне нагадування, у гостя рядок із кнопкою.
+- **Лише погодинне місце (без проживання):** візит має `place` = `{unit_id,kind,cleaning}`; `cleaning` уже входить у суму. Частка прибирання запамʼятовується під час запису (`visit_items.hour_unit`, `hour_fee`, тригер `hour_item`), тож пізніша зміна ціни старі бронювання не міняє. За `stay` або `place` сторінки пишуть «Забронювати», а не «Записатися».
+- `cfg.services` і `cfg.rooms` без місць оренди (`tidy.js`). Кому потрібні погодинні місця (`NewVisit only='hour'`, `columns` у календарі), беруть повні списки з `cfg.all`.
+- Подвійний дотик: якщо після першого екран змінився, другий у те саме місце за 400 мс не рахується (`ui.jsx`).
+- Сповіщення (`Toasts`) саме стає над нижніми кнопками: `.ft`, `.scr-f`, `.nav`, `.bar`. Нова нижня панель з іншим класом? Додайте її в `barTop()` у `ui.jsx`.
 ## QR у місцях і запити гостей (021)
 Адреса за кодом: `BASE#q=КОД` (16 знаків, решітку на сервер не надсилаємо). Коду дверей тут немає взагалі.
 **Гість.**
 - `qr_open(p_code, p_mine?)` → `{unit:{id,name,kind,by,note,amenities,rules,check_in,check_out,photo}, business:{id,name,slug,phone,cover,logo,address,point}, me:null|{visit_id,here,stay,wifi:{name,pass}|null}, over}`. `p_mine`: `["візит.ключ",…]`, посилання бронювань і пропуски з пристрою. Сторонньому відповідь однакова, чи є зараз гість, чи ні. `wifi` лише поточному гостю саме цього місця. Замінений або вигаданий код: `QR_OLD`.
 - `qr_confirm(p_code, p_digits)` → `{ok:true,visit_id,token}` | `{ok:false,left}` | `{ok:false,wait_min}` (не помилка, інакше спроба не записалася б). Межі: 5 невдалих за 15 хвилин і 15 за добу на місце, 30 за добу з мережі. `token` слабший за посилання: відкриває лише `qr_open` і функції нижче, діє до виїзду.
-- `stay_more(p_visit_id, p_token?)` → `{visit_id,business_id,via:'link'|'qr',open,currency,online,tz,today,stay:{unit_id,unit,from,to,local_start,local_end,guests,late_out},addons:[{id,name,icon,price,per,times,left}],hours:[{unit_id,service_id,name,kind,price,price_weekend,cleaning,min_hours,max_hours,photo}],extend,days:[{to,n,sum}],late:null|{from,price,options:[{at,sum,free}]},asks:[запит]}`. Імені й суми бронювання немає.
+- `stay_more(p_visit_id, p_token?)` → `{visit_id,business_id,via:'link'|'qr',open,currency,online,tz,today,stay:{unit_id,unit,from,to,local_start,local_end,guests,late_out},addons:[{id,name,icon,price,per,times,left,packed}],hours:[{unit_id,service_id,name,kind,price,price_weekend,cleaning,min_hours,max_hours,photo}],extend,days:[{to,n,sum}],late:null|{from,price,options:[{at,sum,free}]},asks:[запит]}`. Імені й суми бронювання немає.
 - `more_quote(p_visit_id, p, p_token?)` → `{ok,why,hint,sum,lines,title}`. `p`: `{kind:'addon',id,qty}` | `{kind:'hour',unit_id,start,duration_min}` | `{kind:'extend',to}` | `{kind:'late',at:'15:00'}`.
 - `more_ask(p_visit_id, p, p_key:uuid, p_token?, p_expected?)` → як `stay_more`. Послуга й сауна додаються одразу, `extend` і `late` чекають відповіді. `more_cancel(p_visit_id, p_id, p_token?)`: лише `extend` і `late`, поки не відповіли.
 - Запит: `{id,kind,state:'new'|'yes'|'no'|'gone',title,sum,lines,want,why,note,at,answered}`. `gone` рахуємо під час читання: дати вже забронювали (`DATES_TAKEN`) або умови змінилися (`CHANGED`).
@@ -204,5 +209,6 @@ line   = {t,n,price|null,sum,kind:'night'|'weekend'|'season'|'guest'|'clean'|'pa
 
 **Дати, поки власник думає,** не тримаємо: під час «так» база перевіряє ще раз під блокуванням. Ціна з запиту зберігається.
 **Гроші.** Якщо сума зросла після оплати на місці, взяте лишається у своїй касі: у візиті `taken` (уже взято на місці раніше) і `settled` (решту теж оплачено). До сплати = `total − prepaid − taken`. `set_visit_paid(false)` знімає останню оплату, наступний раз решту. У `app_cash.list` це `kind:'part'` з `visit_id`; `set_till` приймає `'part'`.
+**Пакет у замовленнях.** Те, що вже входить у пакет, вдруге не продаємо: `addons[].packed` (скільки з пакета), `left` це враховує, більше дає `ADDON_MAX`. `stay_more.pack_left` як у `stay.pack_left` нижче; перша година з пакета коштує 0.
 **Нові помилки:** QR_OLD, QR_SESSION, ADDON_MAX, EXTEND_OFF, LATE_OFF, TOO_MANY_ORDERS, ASK_DONE.
 **Компонент:** `<StayMore id token changed />` з `src/web/qr/more.jsx`; `token` порожній, якщо гість увійшов у кабінет.
