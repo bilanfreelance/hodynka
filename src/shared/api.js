@@ -20,11 +20,11 @@ if (typeof window !== 'undefined') window.addEventListener('storage', e => { if 
 
 export class ApiError extends Error { constructor(code, detail, status) { super(code); this.code = code; this.detail = detail; this.status = status; } }
 
-async function http(path, { method = 'POST', body, token, timeout = 20000 } = {}) {
+async function http(path, { method = 'POST', body, token, timeout = 20000, headers } = {}) {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), timeout);
   let r, j;
   try {
-    r = await fetch(API + path, { method, signal: ac.signal, cache: 'no-store', headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    r = await fetch(API + path, { method, signal: ac.signal, cache: 'no-store', headers: { apikey: KEY, 'Content-Type': 'application/json', ...headers, ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body === undefined || body instanceof Blob ? body : JSON.stringify(body) });
     const text = await r.text(); try { j = text ? JSON.parse(text) : null; } catch { j = null; }
   } catch { throw new ApiError('OFFLINE'); } finally { clearTimeout(t); }
   if (!r.ok) throw new ApiError((j && (j.error_code || j.message || j.msg || j.error)) || 'HTTP_' + r.status, j && (j.details || j.msg || j.error_description), r.status);
@@ -57,6 +57,15 @@ export async function rpc(fn, args = {}, { auth = true, retry = true } = {}) {
     throw e;
   }
 }
+
+/** Фото у сховищі: кожен бізнес має свою теку */
+const box = async (path, o) => { try { return await http('/storage/v1/object/' + path, { ...o, token: await token() }); } catch (e) { throw e.code === 'OFFLINE' ? e : new ApiError('PHOTO_FAILED', e.code, e.status); } };
+export const files = {
+  put: (path, blob) => box('photos/' + path, { body: blob, timeout: 60000, headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=31536000' } }),
+  /** kind: cover | logo | work, без нього всі фото бізнесу */
+  list: async (biz, kind = '') => (await box('list/photos', { body: { prefix: biz, limit: 100, sortBy: { column: 'created_at', order: 'desc' } } })).filter(x => x.name.startsWith(kind) && x.name.endsWith('.jpg')).map(x => biz + '/' + x.name),
+  drop: async paths => paths.length ? box('photos', { method: 'DELETE', body: { prefixes: paths } }) : null,
+};
 
 /** Спершу кеш, потім свіже. cb(data, {stale}) може спрацювати двічі. Повертає свіже або кидає, якщо й кешу нема. */
 export async function cached(key, load, cb) {
@@ -98,7 +107,7 @@ export async function signOut() {
 }
 
 const TEXT = {
-  OFFLINE: 'Немає звʼязку. Перевір інтернет і спробуй ще раз', SLOT_TAKEN: 'Цей час щойно зайняли. Обери інший', OUTSIDE_HOURS: 'Це поза робочим часом',
+  PHOTO_FAILED: 'Не вдалося зберегти фото. Спробуй ще раз', OFFLINE: 'Немає звʼязку. Перевір інтернет і спробуй ще раз', SLOT_TAKEN: 'Цей час щойно зайняли. Обери інший', OUTSIDE_HOURS: 'Це поза робочим часом',
   TOO_SOON: 'До цього часу лишилося замало. Обери пізніший', TOO_FAR: 'Так далеко запис ще не відкрито', CONTACT_REQUIRED: 'Потрібен контакт, щоб попередити про зміни', TOO_MANY_BOOKINGS: 'На цей номер уже забагато майбутніх записів',
   VERSION_CONFLICT: 'Запис щойно змінили. Онови екран', FORBIDDEN: 'Немає доступу до цієї дії', NOT_FOUND: 'Не знайдено', WRONG_STATUS: 'Цей запис уже змінено', SLUG_TAKEN: 'Така адреса вже зайнята', TOO_MANY_BUSINESSES: 'Можна створити до трьох бізнесів',
   STAFF_CANNOT_DO_SERVICE: 'Цей майстер не виконує послугу', NO_SUITABLE_RESOURCE: 'Немає кому або де виконати цю послугу', LOGIN_REQUIRED: 'Спершу увійди', INVITE_EXPIRED: 'Запрошення вже не діє', PRICE_CHANGED: 'Ціна змінилася. Перевір і підтверди ще раз',

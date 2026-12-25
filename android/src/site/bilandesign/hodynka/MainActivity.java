@@ -18,6 +18,7 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -35,6 +36,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private FrameLayout root;
     private String pending;
+    private ValueCallback<Uri[]> choose;
     private boolean ready;
     private int top, bot;
 
@@ -77,6 +79,7 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setTextZoom(Math.max(90, Math.min(115, Math.round(getResources().getConfiguration().fontScale * 100))));
         web.setWebViewClient(new Client());
+        web.setWebChromeClient(new Chooser());
         web.addJavascriptInterface(new Bridge(), "HodynkaAndroid");
         root.removeAllViews();
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
@@ -111,6 +114,29 @@ public class MainActivity extends Activity {
             open();
             return true;
         }
+    }
+
+    /** Вибір фото в системному вікні: дозволів на файли не треба, застосунок бачить лише обране. */
+    private class Chooser extends WebChromeClient {
+        @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+            picked(null);
+            choose = cb;
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+            if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            try { startActivityForResult(i, 8); } catch (RuntimeException e) { picked(null); js("window.__noapp&&window.__noapp()"); }
+            return true;
+        }
+    }
+
+    private void picked(Uri[] u) { ValueCallback<Uri[]> cb = choose; choose = null; if (cb != null) cb.onReceiveValue(u); }
+
+    @Override protected void onActivityResult(int code, int result, Intent d) {
+        if (code != 8) return;
+        ClipData c = result == RESULT_OK && d != null ? d.getClipData() : null;
+        Uri[] u = null;
+        if (c != null) { u = new Uri[c.getItemCount()]; for (int i = 0; i < u.length; i++) u[i] = c.getItemAt(i).getUri(); }
+        else if (result == RESULT_OK && d != null && d.getData() != null) u = new Uri[]{d.getData()};
+        picked(u);
     }
 
     private void take(Intent i) {

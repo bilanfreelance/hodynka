@@ -113,12 +113,28 @@ async function rpc(req, fn, args) {
   } finally { c.release(); }
 }
 
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, prefer, accept, accept-profile, content-profile, range', 'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'Access-Control-Max-Age': '3600' };
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, cache-control, x-client-info, prefer, accept, accept-profile, content-profile, range', 'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'Access-Control-Max-Age': '3600' };
+// Сховище фото: файли в пам'яті, права перевіряють справжні політики бази
+const photos = new Map();
+async function storage(req, kind, name) {
+  if (kind === 'public/') return photos.has(name) ? { file: photos.get(name) } : { status: 400, body: { message: 'Object not found' } };
+  const parts = []; for await (const ch of req) parts.push(ch); const raw = Buffer.concat(parts), claims = read((req.headers.authorization || '').replace(/^Bearer /i, '')), c = await pool.connect();
+  try {
+    await c.query('begin'); await c.query(`select set_config('role', $1, true), set_config('request.jwt.claims', $2, true)`, [claims?.sub ? 'authenticated' : 'anon', JSON.stringify(claims || {})]);
+    let body;
+    if (kind === 'list/') { const p = JSON.parse(raw).prefix + '/'; body = (await c.query(`select name from storage.objects where bucket_id = 'photos' and name like $1`, [p + '%'])).rows.map(r => ({ name: r.name.slice(p.length) })); }
+    else if (req.method === 'DELETE') { body = (await c.query(`delete from storage.objects where bucket_id = 'photos' and name = any ($1) returning name`, [JSON.parse(raw).prefixes])).rows; body.forEach(r => photos.delete(r.name)); }
+    else { if (req.headers['content-type'] !== 'image/jpeg' || raw.length > 614400) return { status: 400, body: { message: 'invalid_mime_type або завеликий' } }; await c.query(`insert into storage.objects (bucket_id, name) values ('photos', $1)`, [name]); photos.set(name, raw); body = { Key: 'photos/' + name }; }
+    await c.query('commit'); return { status: 200, body };
+  } catch (e) { return { status: 400, body: { message: e.message } }; } finally { await c.query('rollback').catch(() => {}); c.release(); }
+}
 api = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${H}`), send = o => { res.writeHead(o.status, { ...CORS, ...(o.status === 204 ? {} : { 'Content-Type': 'application/json; charset=utf-8' }) }); res.end(o.status === 204 ? undefined : o.raw ?? JSON.stringify(o.body)); };
   if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
   const t = Date.now();
   try {
+    const st = url.pathname.match(/^\/storage\/v1\/object\/(public\/|list\/)?photos\/?(.*)$/);
+    if (st) { const o = await storage(req, st[1] || '', decodeURIComponent(st[2])); if (o.file) { res.writeHead(200, { ...CORS, 'Content-Type': 'image/jpeg' }); return res.end(o.file); } if (!process.env.QUIET) console.log(`${o.status} сховище ${req.method}${o.status >= 400 ? ' ' + o.body.message : ''}`); return send(o); }
     let text = ''; req.setEncoding('utf8'); for await (const ch of req) text += ch;
     let body; try { body = text ? JSON.parse(text) : {}; } catch { return send({ status: 400, body: { code: 'PGRST102', message: 'Empty or invalid json', details: null, hint: null } }); }
     if (req.method === 'GET' && url.pathname === '/dev/last-link') { const link = links.get((url.searchParams.get('email') || '').trim().toLowerCase()); return send(link ? { status: 200, body: { url: link } } : { status: 404, body: { message: 'Листа з посиланням ще не було' } }); }

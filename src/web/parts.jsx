@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Icon, Lily, Round, Btn, Avatar, Sheet, MonthGrid, Skeleton, cx, tint, Spin } from '../shared/ui.jsx';
+import { createPortal } from 'preact/compat';
+import { useBack, Icon, Lily, Round, Btn, Avatar, Sheet, MonthGrid, Skeleton, cx, tint, Spin } from '../shared/ui.jsx';
+import { BizLogo, Flower, Photo, photoUrl, isPhoto } from '../shared/photo.jsx';
 import { addDays, addMonths, cnt, diffDays, dm, dayNum, full, hm, mins, monday, money, monthTitle, nowIn, wd, WDF, WD, initials } from '../shared/dates.js';
 import { able, city, EMBED, errVy, levelName, mapUrl, nb, openNow, otherClock, place, priceBy, showPhone, weekRows } from './lib.js';
 
@@ -27,19 +29,43 @@ function useFit(text) {
   }, [text]);
   return r;
 }
-export const Hero = ({ pill, title, sub, foot, class: c, back, lily = {}, live }) => { const long = typeof title === 'string' && isLong(title), h = useFit(title); return <section class={cx('hero', c, long && 'long')}>
-  <Lily size={372} turn={18} back="var(--vio)" front="var(--card)" fold="var(--lil2)" {...lily} />
-  <div class="row" style="min-height:32px;align-items:flex-start">{back && <Round class="only-m" icon="back" label={back[0]} onClick={back[1]} />}{pill && <p class="pill">{pill}</p>}</div>
+export const Hero = ({ pill, title, sub, foot, class: c, back, lily = {}, live, photo, extra }) => { const long = typeof title === 'string' && isLong(title), h = useFit(title); return <section class={cx('hero', c, long && 'long')}>
+  {photo ? <Photo src={photo} /> : <Flower size={372} turn={18} {...lily} />}
+  <div class="row g12" style={{ minHeight: 32, alignItems: extra ? 'center' : 'flex-start' }}>{back && <Round class="only-m" icon="back" label={back[0]} onClick={back[1]} />}{extra}{pill && <p class="pill">{pill}</p>}</div>
   <div class="txt" role={live ? 'status' : undefined}><h1 ref={h} class={cx('big', long && 'm')}>{title}</h1>{sub && <p class="sm" style="margin-top:12px;color:var(--ti2)">{sub}</p>}{foot && <div class="foot">{foot}</div>}</div>
 </section>; };
 
-export const BizHero = ({ biz, foot, off }) => <Hero title={biz.name} sub={place(biz)} pill={off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz) || null} foot={foot || <BizFoot biz={biz} />} />;
+export const BizHero = ({ biz, foot, off }) => <Hero title={biz.name} sub={place(biz)} pill={off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz) || null} foot={foot} photo={isPhoto(biz.cover) && photoUrl(biz.cover)} extra={biz.logo && <BizLogo biz={biz} s={64} class="hl" />} />;
+/** Години як циферблат: до години заповнюється сектор, далі коло темнішає */
+const sector = r => { const a = r / 60 * 2 * Math.PI, x = 24 + 20 * Math.sin(a), y = 24 - 20 * Math.cos(a); return `M24 24V4A20 20 0 ${r > 30 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z`; };
+export const Dial = ({ min }) => { const h = Math.floor(min / 60), r = min % 60, F = ['var(--cfold,var(--lil2))', 'var(--cbg,var(--lil))', 'var(--cback,var(--vio))', 'var(--lem)'], k = Math.min(h, 2), a = r * 6; return <svg class="dial" aria-hidden="true" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill={F[0]} />{k > 0 && <circle cx="24" cy="24" r="20" fill={F[k]} />}{r > 0 && <path d={sector(r)} fill={F[k + 1]} />}<g stroke={k === 2 && !r ? 'var(--viot)' : 'var(--ti)'} stroke-width="2" stroke-linecap="round"><path d="M24 24V11" />{r > 0 && <path d="M24 24V15" transform={`rotate(${a} 24 24)`} />}</g><circle cx="24" cy="24" r="2.600" fill={k === 2 && !r ? 'var(--viot)' : 'var(--ti)'} /></svg>; };
+
 const Hours = ({ rows }) => <span class="hrs">{rows.map(r => <><span>{r.d}</span><span>{r.t}</span></>)}</span>;
-const BizFoot = ({ biz }) => { const rows = weekRows(biz.hours); return <div class="row" style="gap:32px;align-items:flex-start;flex-wrap:wrap;font-size:15px;line-height:22px;font-weight:500">{rows && <Hours rows={rows} />}{biz.phone && <a class="lnk" style="text-decoration-color:var(--ti2)" href={'tel:' + biz.phone}>{showPhone(biz.phone)}</a>}</div>; };
-export const BizInfo = ({ biz, class: c }) => { const rows = weekRows(biz.hours), a = place(biz); if (!a && !biz.phone && !rows) return null; return <section class={cx('info', c)} aria-label="Адреса, телефон і графік" style="margin-top:28px">
-  {a && <a href={mapUrl(biz.name, a)} target="_blank" rel="noopener"><Icon n="pin" /><span class="grow">{a}</span><Icon n="arrow" s={18} /></a>}
-  {biz.phone && <a href={'tel:' + biz.phone}><Icon n="phone" /><span class="grow">{showPhone(biz.phone)}</span></a>}
-  {rows && <div><Icon n="clock" /><Hours rows={rows} /></div>}</section>; };
+export function BizInfo({ biz }) {
+  const rows = weekRows(biz.hours), a = place(biz), today = wd(nowIn(biz.tz).slice(0, 10)); if (!a && !biz.phone && !rows) return null;
+  return <section class="info" aria-label="Адреса, телефон і графік">
+    {a && <a class="it map" href={mapUrl(biz.name, a)} target="_blank" rel="noopener"><svg class="streets" aria-hidden="true" viewBox="0 0 200 132" preserveAspectRatio="xMaxYMin slice"><path d="M-10 58 90 24 210 44M60-10l26 150M132-10l-14 150M-10 104l220-22M170-10l24 150" /></svg><span class="ii" style="--a:var(--cbg,var(--lil))"><Icon n="pin" /></span><Icon n="arrow" s={18} class="go" /><span class="iw"><span class="xs">Прокласти маршрут</span><span class="b15 clamp3">{a}</span></span></a>}
+    {biz.phone && <a class="it" href={'tel:' + biz.phone}><span class="ii" style="--a:var(--blu)"><Icon n="phone" /></span><Icon n="arrow" s={18} class="go" /><span class="iw"><span class="xs">Подзвонити</span><span class="b15">{showPhone(biz.phone)}</span></span></a>}
+    {rows && <div class="it wk"><div class="wkd" aria-hidden="true">{WD.map((d, i) => <span key={d} class={cx(biz.hours[i + 1]?.length ? 'y' : 'n', i + 1 === today && 't')}>{d}</span>)}</div><Hours rows={rows} /></div>}
+  </section>;
+}
+
+/** Портфоліо: стрічка фото, натискання відкриває на весь екран */
+export function Works({ biz }) {
+  const all = biz.works || [], [at, open] = useState(null); if (!all.length) return null;
+  return <section class="works" aria-label="Портфоліо"><div class="sech"><h2 class="h2">Наші роботи</h2><span class="sm dim">{all.length}</span></div>
+    <div class="wks">{all.map((w, i) => <a key={w} href={photoUrl(w)} target="_blank" rel="noopener" aria-label={`Робота ${i + 1} з ${all.length}`} onClick={e => { if (EMBED === 'inline') return; e.preventDefault(); open(i); }}><img src={photoUrl(w)} alt="" loading="lazy" decoding="async" />{i === 9 && all.length > 10 && <span class="more">+{all.length - 9}</span>}</a>)}</div>
+    {at != null && <Viewer all={all} at={at} close={() => open(null)} />}</section>;
+}
+function Viewer({ all, at, close }) {
+  const el = useRef(), [n, set] = useState(at); useBack(close);
+  const to = i => el.current?.children[i]?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+  useLayoutEffect(() => { const was = document.activeElement, o = document.body.style.overflow; el.current.scrollLeft = at * el.current.clientWidth; el.current.focus(); document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = o; was?.focus?.(); }; }, []);
+  return createPortal(<div class="vw" role="dialog" aria-modal="true" aria-label={`Робота ${n + 1} з ${all.length}`} onKeyDown={e => { if (e.key === 'ArrowRight') { e.preventDefault(); to(n + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); to(n - 1); } }}>
+    <div class="vws" ref={el} tabIndex={-1} onScroll={e => set(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>{all.map((w, i) => <div key={w} onClick={e => e.target === e.currentTarget && close()}><img src={photoUrl(w)} alt={`Робота ${i + 1}`} loading={Math.abs(i - at) < 2 ? 'eager' : 'lazy'} /></div>)}</div>
+    <span class="pill vwn">{n + 1} з {all.length}</span><Round icon="x" label="Закрити" class="vwx" onClick={close} />{all.length > 1 && <><Round icon="back" label="Попереднє" class="vwa l" disabled={!n} onClick={() => to(n - 1)} /><Round icon="next" label="Наступне" class="vwa r" disabled={n === all.length - 1} onClick={() => to(n + 1)} /></>}
+  </div>, document.body);
+}
 
 export const Clock = ({ tz, at }) => { const mine = otherClock(tz, at); return mine && <p class="note soft" style="margin-top:12px"><Icon n="clock" s={20} /><span>{'Усі години вказано ' + city(tz) + '. ' + (mine.slice(0, 10) ? `За вашим годинником це буде ${mine.slice(11)}` : '')}</span></p>; };
 export const Fail = ({ e, retry }) => <div class="none" role="alert"><Icon n={e.code === 'OFFLINE' ? 'wifi' : 'repeat'} s={28} /><h3 class="t1" style="margin-top:14px">{e.code === 'OFFLINE' ? 'Немає звʼязку' : 'Не вдалося завантажити'}</h3><p class="p dim" style="margin:6px 0 20px">{errVy(e)}</p><Btn class="dark m" onClick={retry}>Спробувати ще</Btn></div>;
@@ -97,7 +123,9 @@ export function TimePick({ biz, sl, today, last, day, setDay, slot, setSlot, nee
     {times}{!inline && open && <MonthSheet {...mp} sel={cur} onPick={pick} onClose={() => setOpen(false)} />}</div>;
 }
 
-export function Field2({ label, error, value, onInput, as: T = 'input', id, ...p }) { return <div><label class={cx('fld', error && 'bad')}><span>{label}</span><T id={id} value={value} onInput={e => onInput(e.currentTarget.value)} aria-invalid={!!error || undefined} aria-describedby={error ? id + '-e' : undefined} {...p} /></label>{error && <p class="err" id={id + '-e'} role="alert" style="margin:6px 0 4px">{error}</p>}</div>; }
+/** Кружечок поля: коли заповнено правильно, показує галочку */
+export const Mark = ({ n, ok, a }) => <i class={cx('fi', ok && 'yes')} aria-hidden="true" style={{ '--a': a }}><Icon key={ok} n={ok ? 'check' : n} s={20} w={ok ? 2.2 : 1.6} /></i>;
+export function Field2({ label, error, value, onInput, as: T = 'input', id, icon, ...p }) { return <div><label class={cx('fld', error && 'bad', icon && 'ic')}>{icon}<span>{label}</span><T id={id} value={value} onInput={e => onInput(e.currentTarget.value)} aria-invalid={!!error || undefined} aria-describedby={error ? id + '-e' : undefined} {...p} /></label>{error && <p class="err" id={id + '-e'} role="alert" style="margin:6px 0 4px">{error}</p>}</div>; }
 
 export { Phone } from '../shared/phone.jsx';
 

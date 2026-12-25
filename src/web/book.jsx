@@ -3,7 +3,8 @@ import { rpc, uid, getSession, store } from '../shared/api.js';
 import { Btn, Icon, Lily, Round, Segmented, Skeleton, cx, Empty } from '../shared/ui.jsx';
 import { addDays, cnt, dm, full, money, dur as len, nowIn, WDF, wd } from '../shared/dates.js';
 import { able, bookUrl, call, copy, doers, durOf, EMBED, errVy, fromPrice, gcal, go, href, levelName, mailErr, nb, outside, phoneErr, phoneFull, phoneParse, range, remember, route, saveIcs, savedNext, tell, useBiz, useSlots, varies, visitUrl, BASE } from './lib.js';
-import { BizHero, BizInfo, Clock, Fail, Field2, Head, Phone, StaffPick, TimePick, Title, useNow, useWide, Who } from './parts.jsx';
+import { Flower, coverClass } from '../shared/photo.jsx';
+import { BizHero, BizInfo, Clock, Dial, Fail, Field2, Mark, Head, Phone, StaffPick, TimePick, Title, useNow, useWide, Who, Works } from './parts.jsx';
 import { bizSeo, seo } from './seo.js';
 import { Done, setFresh } from './visit.jsx';
 
@@ -54,7 +55,7 @@ function Flow({ biz, slug, off, reload }) {
   };
 
   const closed = !biz.accepts_online;
-  return <div class={cx('lay', 's' + real)} key={real}>
+  return <div class={cx('lay', 's' + real, coverClass(biz.cover))} key={real}>
     <div class="side">{real === 3 ? <Summary biz={biz} slot={slot} pick={pick} list={list} sel={sel} dir={dir} /> : <BizHero biz={biz} off={off} foot={real === 2 && <Chosen biz={biz} list={list} sel={sel} mins={mins} />} />}</div>
     <div class="main">
       {real === 1 && <><div class={cx('body', dir)}>
@@ -64,7 +65,8 @@ function Flow({ biz, slug, off, reload }) {
           {note && <p class="note warn" role="alert" style="margin-bottom:12px"><Icon n="bell" s={20} /><span>{note}</span></p>}
           {all.length > 10 && <div style="margin-bottom:8px"><Field2 id="find" label="Знайти послугу" type="search" value={find} onInput={setFind} placeholder="Назва послуги" /></div>}
           {all.length ? <div class="svcs">{all.filter(s => s.id in sel || s.name.toLowerCase().includes(find.trim().toLowerCase())).map(s => <Service key={s.id} biz={biz} s={s} on={s.id in sel} min={sel[s.id]} toggle={() => toggle(s)} setMin={m => { setSlot(null); setSel(o => ({ ...o, [s.id]: m })); }} />)}</div> : <Empty title="Послуг для онлайн-запису ще немає" text="Зателефонуйте в заклад, щоб записатися." />}</>}
-        <BizInfo biz={biz} class="only-m" />
+        <Works biz={biz} />
+        <BizInfo biz={biz} />
         <div style="display:flex;justify-content:center;margin-top:8px"><a class="quiet" {...(EMBED ? { href: BASE + '#me', ...outside } : href(BASE + '#me'))}><Icon n="user" s={18} />Мої записи</a></div>
       </div>
       {!closed && all.length > 0 && <div class="bar"><div class="line"><div class="grow" aria-live="polite" style="padding-left:4px"><div class="t1">{list.length ? len(mins) : 'Послуг не обрано'}</div><div class="sm dim" style="margin-top:2px">{list.length ? `${cnt(list.length, 'послуга', 'послуги', 'послуг')}, ${approx ? 'від ' : ''}${money(low, biz.currency)}` : 'Можна кілька за один візит'}</div></div><Btn disabled={!list.length} style="padding:0 20px 0 28px" onClick={() => { setNote(null); to(2); }}>Далі<Icon n="next" s={20} /></Btn></div></div>}</>}
@@ -86,14 +88,14 @@ const endOf = s => { const m = (Date.parse(s.end) - Date.parse(s.at)) / 60000 + 
 
 function Service({ biz, s, on, min, toggle, setMin }) {
   const r = range(s), price = s.per_hour ? money(fromPrice(biz, s, 60), biz.currency) + ' / год' : money(fromPrice(biz, s, min), biz.currency);
-  return <div class={cx('svc', on && 'on')}><button type="button" aria-pressed={on} onClick={toggle}><span class="grow"><span class="t2" style="display:block;overflow-wrap:break-word">{s.name}</span><span class="sm dim" style="display:block;margin-top:4px">{r ? `${len(r.min)}${r.max > r.min ? ' – ' + len(r.max) : ''}` : len(s.duration_min)}</span></span><span class="t2" style="white-space:nowrap">{varies(biz, s) && 'від '}{price}</span><span class="mark"><Icon key={on} n={on ? 'check' : 'plus'} s={18} w={on ? 2 : 1.6} /></span></button>
+  return <div class={cx('svc', on && 'on')}><button type="button" aria-pressed={on} onClick={toggle}><Dial min={(r ? min || r.min : s.duration_min) || 0} /><span class="sx"><span class="t2 sn">{s.name}</span><span class="sm dim sd">{r ? `${len(r.min)}${r.max > r.min ? ' – ' + len(r.max) : ''}` : len(s.duration_min)}</span><span class="t2 sp">{varies(biz, s) && 'від '}{price}</span></span><span class="mark"><Icon key={on} n={on ? 'check' : 'plus'} s={18} w={on ? 2 : 1.6} /></span></button>
     {on && r && r.max > r.min && <div class="how"><span class="sm grow">Тривалість</span><Round icon="minus" label="Менше часу" disabled={min <= r.min} onClick={() => setMin(Math.max(r.min, min - r.step))} /><span class="t2" aria-live="polite" style="min-width:92px;text-align:center">{len(min)}</span><Round icon="plus" label="Більше часу" disabled={min + r.step > r.max} onClick={() => setMin(min + r.step)} /></div>}</div>;
 }
 const Chosen = ({ biz, list, sel, mins }) => <div style="border-top:1px solid var(--card);padding-top:16px"><div class="sm" style="color:var(--ti2);margin-bottom:8px">Ваш візит, {len(mins)}</div>{list.map(s => <div class="row p w5" style="justify-content:space-between;gap:16px;padding:3px 0"><span>{s.name}</span><span style="white-space:nowrap">{varies(biz, s) && 'від '}{money(fromPrice(biz, s, sel[s.id]), biz.currency)}</span></div>)}</div>;
 
 function Summary({ biz, slot, pick, list, sel, dir }) {
   const i = pick ? biz.staff.indexOf(pick) : 0, prices = list.map(s => fromPrice(biz, s, sel[s.id], pick)), one = list.length === 1;
-  return <section class={cx('sum', dir)} aria-label="Ваш вибір"><Lily size={520} turn={18} front="var(--card)" />
+  return <section class={cx('sum', dir)} aria-label="Ваш вибір"><Flower size={520} turn={18} />
     <div class="row" style="align-items:flex-end;justify-content:space-between;gap:12px"><div><p class="sm d2">{full(slot.local)}</p><p class="hr">{slot.local.slice(11)}</p></div><p class="sm d2" style="margin-bottom:4px">до {endOf(slot)}</p></div>
     <div style="margin-top:18px">{pick ? <Who name={pick.name} i={i} bg="var(--card)" sub={[levelName(pick), biz.name].filter(Boolean).join(', ')} dim="var(--ti2)" /> : <><div class="t2">{biz.name}</div><div class="sm d2">{slot.staff.length > 1 ? 'Кожну послугу виконає вільний майстер' : biz.locations?.[0]?.address || ''}</div></>}</div>
     <div class="col" style="margin-top:16px;border-top:1px solid var(--card);padding-top:12px;gap:6px">{list.map(s => <div class="ln" key={s.id}><span>{s.name}{range(s) ? ', ' + len(sel[s.id]) : ''}</span>{one && <span>{money(slot.total, biz.currency)}</span>}</div>)}{!one && <div class="ln t1" style="margin-top:4px;font-size:18px;line-height:24px"><span>Разом</span><span>{money(slot.total, biz.currency)}</span></div>}</div>
@@ -131,9 +133,9 @@ function Contacts({ biz, f, setF, slot, setSlot, items, pin, dir, finish, lost, 
     {price != null && <p class="note warn" role="alert" style="margin:0 0 12px"><Icon n="card" s={20} /><span>Поки ви записувалися, ціна змінилася: було {nb(money(price, biz.currency))}, тепер {nb(money(slot.total, biz.currency))}. Якщо все гаразд, натисніть «Записатися» ще раз.</span></p>}
     <div class="form" style="margin-top:var(--ft,0)">
       {need === 'any' && <Segmented label="Як з вами звʼязатися" value={f.by} options={[['phone', 'Телефон'], ['email', 'Пошта']]} onChange={v => put({ by: v })} />}
-      <div class="f2 form"><Field2 id="name" label="Імʼя" autoComplete="name" maxLength={100} placeholder="Як до вас звертатися" value={f.name} onInput={v => put({ name: v })} error={show && nameE} />
-        {by === 'phone' ? <Phone value={f.phone} onChange={v => put({ phone: v })} error={show && phE} /> : <Field2 id="email" label="Електронна пошта" type="email" inputMode="email" autoComplete="email" placeholder="name@example.com" value={f.email} onInput={v => put({ email: v })} error={show && emE} />}</div>
-      <Field2 id="note" as="textarea" rows={Math.min(5, Math.max(1, Math.ceil(f.comment.length / 34)))} maxLength={500} label="Коментар, необовʼязково" placeholder={biz.staff.length ? 'Що варто знати майстру' : 'Що варто знати закладу'} value={f.comment} onInput={v => put({ comment: v })} />
+      <div class="f2 form"><Field2 id="name" icon={<Mark n="user" ok={!nameE} a="var(--cbg,var(--lil))" />} label="Імʼя" autoComplete="name" maxLength={100} placeholder="Як до вас звертатися" value={f.name} onInput={v => put({ name: v })} error={show && nameE} />
+        {by === 'phone' ? <Phone icon={<Mark n="phone" ok={!phoneErr(f.phone)} a="var(--blu)" />} value={f.phone} onChange={v => put({ phone: v })} error={show && phE} /> : <Field2 id="email" icon={<Mark n="mail" ok={!mailErr(f.email)} a="var(--blu)" />} label="Електронна пошта" type="email" inputMode="email" autoComplete="email" placeholder="name@example.com" value={f.email} onInput={v => put({ email: v })} error={show && emE} />}</div>
+      <Field2 id="note" icon={<Mark n="edit" ok={!!f.comment.trim()} a="var(--lil2)" />} as="textarea" rows={Math.min(5, Math.max(1, Math.ceil(f.comment.length / 34)))} maxLength={500} label="Коментар, необовʼязково" placeholder={biz.staff.length ? 'Що варто знати майстру' : 'Що варто знати закладу'} value={f.comment} onInput={v => put({ comment: v })} />
     </div>
     <label class={cx('ok', show && !f.agree && 'bad')} style="margin-top:8px"><input id="agree" type="checkbox" checked={f.agree} onChange={e => put({ agree: e.currentTarget.checked })} aria-invalid={show && !f.agree || undefined} /><i><Icon n="check" s={18} w={2.2} /></i><span>Погоджуюся на обробку моїх даних. <a class="lnk" href={EMBED ? BASE + '#privacy' : '#privacy'} {...(EMBED ? outside : {})}>Докладніше</a></span></label>
     {show && !f.agree && <p class="err" role="alert" style="padding:0 4px 0 42px">Поставте позначку: без згоди ми не можемо зберегти запис</p>}

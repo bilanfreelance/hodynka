@@ -56,6 +56,12 @@ export async function createDb(srv, name, files = migrationFiles()) {
     alter table auth.users enable row level security;
     grant all on auth.users to sb_owner;
     create function auth.uid() returns uuid language sql stable as $$ select nullif(coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'), '')::uuid $$`);
+  // Сховище: лише те, на що спираються політики
+  await s.query(`create schema storage authorization sb_owner; grant usage on schema storage to anon, authenticated, service_role;
+    create table storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets, name text, unique (bucket_id, name));
+    alter table storage.buckets owner to sb_owner; alter table storage.objects owner to sb_owner; alter table storage.objects enable row level security;
+    grant all on storage.objects to anon, authenticated, service_role`);
   await s.end();
   for (const f of files) await migrate(srv, name, f);
 }
