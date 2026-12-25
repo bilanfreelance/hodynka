@@ -239,7 +239,7 @@ end $$;
 
 -- ---------- Карта території ----------------------------------------------
 create function internal.territory(p_business uuid, t jsonb) returns jsonb language plpgsql stable as $$
-declare e jsonb; items jsonb := '[]'; ph text;
+declare e jsonb; items jsonb := '[]'; ph text; ln boolean; pts jsonb;
 begin
   if t is null or t = 'null' then return null; end if;
   perform internal.only_keys(t, '{on,photo,items}', 'territory');
@@ -247,8 +247,17 @@ begin
   if ph is not null and not internal.photo_ok(p_business, 'map', ph) then perform internal.fail('BAD_INPUT', 'territory.photo'); end if;
   if jsonb_typeof(coalesce(t -> 'items', '[]')) <> 'array' or jsonb_array_length(coalesce(t -> 'items', '[]')) > 200 then perform internal.fail('BAD_INPUT', 'territory.items'); end if;
   for e in select x from jsonb_array_elements(coalesce(t -> 'items', '[]')) with ordinality q(x, o) order by o loop
-    perform internal.only_keys(e, '{k,x,y,s,r}', 'territory.items');
+    ln := e ->> 'k' in ('river', 'path');                                     -- лінія, намальована пальцем: лише точки
+    perform internal.only_keys(e, (case when ln then '{k,pts}' else '{k,x,y,s,r}' end)::text[], 'territory.items');
     if e ->> 'k' is null or jsonb_typeof(e -> 'k') <> 'string' or e ->> 'k' not in ('lake', 'river', 'path', 'trees', 'parking', 'bridge', 'fire', 'gate') then perform internal.fail('BAD_INPUT', 'territory.k'); end if;
+    if ln then
+      if jsonb_typeof(e -> 'pts') is distinct from 'array' or jsonb_array_length(e -> 'pts') not between 2 and 60 then perform internal.fail('BAD_INPUT', 'territory.pts'); end if;
+      if exists (select from jsonb_array_elements(e -> 'pts') p where jsonb_typeof(p) <> 'array') or exists (select from jsonb_array_elements(e -> 'pts') p where jsonb_array_length(p) <> 2
+          or jsonb_typeof(p -> 0) <> 'number' or jsonb_typeof(p -> 1) <> 'number') then perform internal.fail('BAD_INPUT', 'territory.pts'); end if;
+      select jsonb_agg(jsonb_build_array(round(x, 1), round(y, 1)) order by o) into pts from (select (p ->> 0)::numeric x, (p ->> 1)::numeric y, o from jsonb_array_elements(e -> 'pts') with ordinality q(p, o)) z where x between 0 and 100 and y between 0 and 100;
+      if coalesce(jsonb_array_length(pts), 0) <> jsonb_array_length(e -> 'pts') then perform internal.fail('BAD_INPUT', 'territory.pts'); end if;
+      items := items || jsonb_build_object('k', e -> 'k', 'pts', pts); continue;
+    end if;
     items := items || jsonb_build_object('k', e -> 'k', 'x', internal.jnum(e, 'x', 0, 100, null), 'y', internal.jnum(e, 'y', 0, 100, null), 's', internal.jnum(e, 's', 0.5, 2.5, 1), 'r', internal.jnum(e, 'r', -360, 360, 0));
   end loop;
   return jsonb_build_object('on', internal.jbool(t, 'on', false), 'photo', ph, 'items', items);

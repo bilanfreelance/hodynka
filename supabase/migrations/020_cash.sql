@@ -691,6 +691,14 @@ begin
         from jsonb_array_elements(s -> 'entries') with ordinality q(x, i) join public.pay_entries e on e.id = (x ->> 'id')::uuid)) order by o), '[]') from jsonb_array_elements(r -> 'staff') with ordinality w(s, o)));
 end $$;
 
+-- ---------- Список візитів: докладне лише там, де воно є ------------------------
+-- У календарі тисячі візитів. Функції для кожного рядка кличемо тільки для проживань, касу дописуємо в готовий рядок.
+create or replace function internal.staff_visits(p_ids uuid[]) returns table (id uuid, starts_at timestamptz, j json) language sql stable as $$
+  select x.id, x.starts_at, case when s.visit_id is not null then (x.j::jsonb || internal.visit_more(x.id))::json
+      when t.till is not null then (rtrim(x.j::text, '}') || ', "till":' || to_json(t.till) || '}')::json else x.j end
+  from internal.staff_core(p_ids) x left join public.stays s on s.visit_id = x.id left join internal.visit_till t on t.visit_id = x.id $$;
+revoke all on function internal.staff_visits(uuid[]) from public, anon, authenticated;
+
 -- ---------- Права ------------------------------------------------------------------
 do $$ declare f record; begin
   for f in select p.oid::regprocedure s, n.nspname, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace

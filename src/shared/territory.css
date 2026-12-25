@@ -1,0 +1,14 @@
+.tr{--tr-land:#E4F0E6;--tr-water:#C5DADE;--tr-wave:#EFF6F7;--tr-path:#F6F3E4;--tr-leaf:#A9CDB9;--tr-trunk:#8FB3A0;--tr-wood:#E3D3BC;--tr-plank:#C9B597;--tr-fire:#E08A4A;position:relative;width:100%;aspect-ratio:4/5;border-radius:28px;overflow:hidden;background:var(--tr-land);isolation:isolate}
+[data-theme=dark] .tr{--tr-land:#26332C;--tr-water:#2F464D;--tr-wave:#4A656D;--tr-path:#454336;--tr-leaf:#3F6351;--tr-trunk:#577A68;--tr-wood:#5B4F3E;--tr-plank:#7A6A54}
+.tr>svg,.tr-bg{position:absolute;inset:0;width:100%;height:100%}.tr-bg{object-fit:cover}
+.tr-water{fill:var(--tr-water)}.tr-river{fill:none;stroke:var(--tr-water);stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+.tr-path{fill:none;stroke:var(--tr-path);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.tr-wave{fill:none;stroke:var(--tr-wave);stroke-width:.8;stroke-linecap:round}.tr-leaf{fill:var(--tr-leaf)}.tr-trunk{fill:var(--tr-trunk)}
+.tr-card{fill:var(--card)}.tr-ink{fill:none;stroke:var(--ink);stroke-width:.8;stroke-linecap:round;stroke-linejoin:round}.tr-wood{fill:var(--tr-wood)}.tr-plank{fill:none;stroke:var(--tr-plank);stroke-width:.4}.tr-fire{fill:var(--tr-fire)}
+.tr-pin{position:absolute;transform:translate(-50%,-22px);display:flex;flex-direction:column;align-items:center;gap:4px;min-width:44px;z-index:1}
+.tr-dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);box-shadow:0 4px 14px rgba(31,29,38,.12);transition:background .15s,color .15s}
+.tr-tag{padding:3px 9px;border-radius:12px;background:var(--card);color:var(--ink);font-size:12px;line-height:16px;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.tr-pin.on{z-index:3}.tr-pin.on .tr-dot{background:var(--ink);color:var(--lem);box-shadow:0 0 0 4px var(--lem)}.tr-pin.on .tr-tag{background:var(--ink);color:var(--inv);margin-top:4px}
+.tr-pin.busy .tr-dot{background:var(--mut);color:var(--ink2);box-shadow:none}.tr-pin.busy .tr-tag{background:var(--mut);color:var(--ink2)}
+.tr-pin:focus-visible .tr-dot{outline:3px solid var(--acc,#6D50E0);outline-offset:3px}
+[data-theme=dark] .tr-pin.on .tr-dot{color:var(--inv)}
