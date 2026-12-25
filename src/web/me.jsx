@@ -3,7 +3,7 @@ import { authSettings, getSession, onSession, rpc, sendCode, signInGoogle, signO
 import { Btn, Icon, Lily, Logo, Segmented, Sheet, Skeleton, cx, toast } from '../shared/ui.jsx';
 import { cnt, dayNum, diffDays, full, money, MONS, nowIn, time, initials } from '../shared/dates.js';
 import { AFTER, BASE, bookUrl, endLocal, errVy, forget, go, href, mailErr, onDay, phoneErr, phoneFull, phoneParse, remember, saved, savedNext, showPhone, useData, visitUrl, whoAll } from './lib.js';
-import { Fail, Field2, Hero, Phone, Privacy, Title } from './parts.jsx';
+import { CodeBox, Fail, Field2, Hero, Phone, Privacy, Title } from './parts.jsx';
 import { againUrl } from './visit.jsx';
 import { seo } from './seo.js';
 
@@ -42,7 +42,7 @@ function Code({ mail, back }) {
   return <div class="lay s4"><div class="side"><Hero class="codeh" title={<>Перевірте<br />пошту</>} back={['Назад, змінити пошту', back]} lily={{ turn: 0 }} /></div><div class="main"><div class="body first mid">
     <div class="only-d" style="margin-bottom:24px"><button type="button" class="quiet" style="padding-left:0" onClick={back}><Icon n="back" s={18} />Змінити пошту</button></div>
     <p style="margin:20px 4px 16px;font-size:16px;line-height:23px;color:var(--ink2)">Лист надіслано на <b style="font-weight:600;color:var(--ink);overflow-wrap:anywhere">{mail}</b>. Введіть код із листа.</p>
-    <div class={cx('code', err && 'bad')}><div aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(i => <span key={i} class={i === Math.min(code.length, 5) ? 'cur' : ''}>{code[i] || ''}</span>)}</div><input ref={r} type="text" inputMode="numeric" autoComplete="one-time-code" aria-label="Код із листа, 6 цифр" aria-invalid={!!err || undefined} value={code} onInput={e => { const c = e.currentTarget.value.replace(/\D/g, '').slice(0, 6); e.currentTarget.value = c; setErr(''); setCode(c); if (c.length === 6) enter(c); }} /></div>
+    <CodeBox el={r} code={code} bad={!!err} onCode={c => { setErr(''); setCode(c); if (c.length === 6) enter(c); }} />
     {err && <p class="err" role="alert" style="padding:8px 4px 0">{err}</p>}
     <Btn class="full" style="margin-top:16px" busy={busy} disabled={code.length < 6} onClick={() => enter()}>Увійти</Btn>
     <div style="min-height:48px;margin-top:8px;display:flex;align-items:center;justify-content:center">{wait ? <p class="sm dim" style="text-align:center">Лист може потрапити у «Спам». Надіслати ще раз можна за хвилину</p> : <Btn kind="card" class="xs" style="background:transparent" onClick={async () => { try { await sendCode(mail); setWait(true); toast('Новий лист у дорозі'); } catch (e) { setErr(errVy(e)); } }}>Надіслати ще раз</Btn>}</div>

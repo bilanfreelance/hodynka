@@ -118,3 +118,4 @@ a.lnk,button.lnk{text-decoration:underline;text-decoration-color:var(--line);tex
 }
 @media(min-width:900px) and (max-width:1119px){.times{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(min-width:1120px){.pick{display:grid;grid-template-columns:minmax(0,372px) minmax(0,1fr);gap:24px;margin-top:20px;align-items:start}.pick .cal{background:var(--card);border-radius:28px;padding:12px 16px 20px;position:sticky;top:24px}.pick .times{grid-template-columns:repeat(3,minmax(0,1fr))}.pick .grp:first-child{margin-top:12px}.pick .dayh{margin-top:0}.pick .none{margin-top:12px}}
+[role=dialog] .code>div>span{background:var(--mut)}

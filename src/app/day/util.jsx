@@ -1,7 +1,7 @@
 // Спільне для екранів дня: календарні дані, розкладка, тексти, дрібні елементи.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { rpc, cached, store, errText } from '../../shared/api.js'; import { native, bookingUrl } from '../../shared/config.js';
-import { addDays, addMonths, wd, mins, dm, WDF, WD, dayNum, monthTitle, diffDays, relDay, full, time, money, phoneFmt, nowIn } from '../../shared/dates.js';
+import { addDays, addMonths, cnt, wd, mins, dm, WDF, WD, dayNum, monthTitle, diffDays, relDay, full, time, money, phoneFmt, nowIn } from '../../shared/dates.js';
 import { Face, Btn, Field, Icon, MonthGrid, Round, Sheet, cx, goBack, tint, toast, useLoad } from '../../shared/ui.jsx';
 import { useApp } from '../store.jsx';
 
@@ -121,6 +121,10 @@ export function vocative(name) {
 export const swipe = (fn, free) => { let s; return { onTouchStart: e => { s = e.touches.length === 1 && (!free || free(e)) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), el: free?.(e) } : null; }, onTouchEnd: e => { if (!s) return; const c = e.changedTouches[0], dx = c.clientX - s.x, dy = c.clientY - s.y; if (Math.abs(dx) > 56 && Math.abs(dx) > 1.8 * Math.abs(dy) && Date.now() - s.t < 700 && (typeof s.el !== 'number' || s.el === Math.sign(dx) || s.el === 2)) fn(dx < 0 ? 1 : -1); s = null; } }; };
 
 // ---------- елементи ----------
+const often = (n, one, few, many, a) => n >= 3 ? `${a}: ${n}` : cnt(n, one, few, many);
+/** Позначки на клієнті: рахуються самі. Від трьох разів позначка червона */
+export const marks = c => [c.moves > 0 && [often(c.moves, 'перенесення', 'перенесення', 'перенесень', 'Часто переносить'), c.moves >= 3], c.cancels > 0 && [often(c.cancels, 'скасування', 'скасування', 'скасувань', 'Часто скасовує'), c.cancels >= 3], c.no_shows > 0 && [often(c.no_shows, 'пропуск', 'пропуски', 'пропусків', 'Часто не приходить'), true]].filter(Boolean);
+export const Marks = ({ c, blocked, style }) => { const m = [...(blocked && c.blocked ? [['Заблоковано', true]] : []), ...marks(c)]; return m.length > 0 && <span class="marks" style={style}>{m.map(([t, bad]) => <span key={t} class={bad ? 'bad' : ''}><i />{t}</span>)}</span>; };
 export const Pill = ({ children, bg = 'var(--ink)', fg = 'var(--inv)', style }) => <span style={{ height: 28, padding: '0 12px', borderRadius: 999, background: bg, color: fg, display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, lineHeight: '18px', fontWeight: 600, whiteSpace: 'nowrap', flex: 'none', ...style }}>{children}</span>;
 export const Ava = ({ name, t, s = 44, photo }) => <span aria-hidden="true" class="av" style={{ width: s, height: s, background: t[0], color: t[1], fontSize: s > 40 ? 15 : 13, boxShadow: t[3] === 'transparent' ? 'none' : `inset 0 0 0 1.5px ${t[3]}` }}>{(name || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase()}{photo && <Face photo={photo} />}</span>;
 export const Retry = ({ e, onClick }) => <div class="card col g12" role="alert" style="align-items:flex-start;padding:20px"><div><div class="t1">{e?.code === 'OFFLINE' ? 'Немає звʼязку' : 'Не вдалося завантажити'}</div><p class="sm dim" style="margin-top:4px">{e?.code === 'OFFLINE' ? 'Цих даних ще немає в памʼяті телефону.' : errText(e)}</p></div><Btn kind="sec" size="s" icon="repeat" onClick={onClick}>Спробувати ще</Btn></div>;

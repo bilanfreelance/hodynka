@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { rpc, uid, getSession, store } from '../shared/api.js';
-import { Btn, Face, Icon, Lily, Round, Segmented, Skeleton, cx, Empty } from '../shared/ui.jsx';
+import { rpc, uid, getSession, sendCode, store, verifyCode } from '../shared/api.js';
+import { Btn, Face, Icon, Lily, Round, Segmented, Sheet, Skeleton, cx, Empty } from '../shared/ui.jsx';
 import { addDays, cnt, dm, full, money, dur as len, nowIn, WDF, wd } from '../shared/dates.js';
 import { able, bookUrl, call, copy, doers, durOf, EMBED, errVy, fromPrice, gcal, go, href, levelName, mailErr, nb, outside, phoneErr, phoneFull, phoneParse, range, remember, route, saveIcs, savedNext, tell, useBiz, useSlots, varies, visitUrl, BASE } from './lib.js';
 import { Flower, Photo, coverClass, isPhoto, photoUrl } from '../shared/photo.jsx';
-import { BizHero, BizInfo, Clock, Fail, Field2, Mark, Head, Phone, StaffPick, TimePick, Title, useNow, useWide, Who, Works } from './parts.jsx';
+import { BizHero, BizInfo, Clock, CodeBox, Fail, Field2, Mark, Head, Phone, StaffPick, TimePick, Title, useNow, useWide, Who, Works } from './parts.jsx';
 import { bizSeo, seo } from './seo.js';
 import { Done, setFresh } from './visit.jsx';
 
@@ -103,12 +103,17 @@ function Summary({ biz, slot, pick, list, sel, dir }) {
 }
 
 function Contacts({ biz, f, setF, slot, setSlot, items, pin, dir, finish, lost, reload, drop }) {
-  const [tried, setTried] = useState(false), [err, setErr] = useState(null), [price, setPrice] = useState(null), key = useRef({}), busy = useRef(false), need = biz.contact_required, by = need === 'any' ? f.by : need;
-  const nameE = f.name.trim().length > 1 ? '' : f.name.trim() ? 'Імʼя закоротке, напишіть повністю' : 'Напишіть, як до вас звертатися', phE = by === 'phone' ? phoneErr(f.phone) : '', emE = by === 'email' || f.email.trim() ? mailErr(f.email) : '', put = p => { setErr(null); setF(x => ({ ...x, ...p })); };
+  const [tried, setTried] = useState(false), [err, setErr] = useState(null), [price, setPrice] = useState(null), key = useRef({}), busy = useRef(false), need = biz.contact_required, by = need === 'any' ? f.by : need, [ask, setAsk] = useState(false), trap = useRef();
+  // Заклад увімкнув підтвердження пошти: спершу код із листа, потім запис. Хто вже ввійшов, код не вводить
+  const prove = biz.verify && !(acct && getSession()), mailMust = prove && !getSession();
+  const nameE = f.name.trim().length > 1 ? '' : f.name.trim() ? 'Імʼя закоротке, напишіть повністю' : 'Напишіть, як до вас звертатися', phE = by === 'phone' ? phoneErr(f.phone) : '', emE = by === 'email' || mailMust || f.email.trim() ? mailErr(f.email) : '', put = p => { setErr(null); setF(x => ({ ...x, ...p })); };
+  const join = async () => { await rpc('register_customer', { p_name: f.name.trim(), p_phone: by === 'phone' ? phoneFull(f.phone) : null, p_email: getSession()?.user?.email || null }); acct = true; };
   const send = async () => {
     if (busy.current) return;
     if (nameE || phE || emE || !f.agree) { setTried(true); setTimeout(() => document.getElementById(nameE ? 'name' : phE ? 'phone' : emE ? 'email' : 'agree')?.focus(), 0); return; }
+    if (trap.current?.checked) return setErr('Не вдалося записатися. Зателефонуйте, будь ласка, у заклад.');             // невидиме поле заповнюють лише боти
     busy.current = true; setErr(null);
+    try { if (prove && !(acct && getSession())) { if (!getSession()) { await sendCode(f.email); busy.current = false; return setAsk(true); } await join(); } } catch (e) { busy.current = false; return setErr(errVy(e) + '.'); }
     const client = { name: f.name.trim(), ...(by === 'phone' && { phone: phoneFull(f.phone) }), ...(f.email.trim() && { email: f.email.trim().toLowerCase() }) };
     // Один ключ на одну спробу: повтор після обриву звʼязку поверне той самий запис, а не створить другий
     const post = async its => {
@@ -125,10 +130,10 @@ function Contacts({ biz, f, setF, slot, setSlot, items, pin, dir, finish, lost, 
       else if (SETUP_ERR.includes(e.code)) { drop(); reload(); lost(1, errVy(e) + '.'); }
       else if (e.code === 'PRICE_CHANGED' && +e.detail > 0) { drop(); setPrice(slot.total); setSlot({ ...slot, total: +e.detail }); reload(); }
       else if (e.code === 'BAD_INPUT') { setTried(true); setErr(/phone/.test(e.detail) ? 'Перевірте номер телефону.' : /email/.test(e.detail) ? 'Перевірте адресу пошти.' : 'Перевірте введені дані.'); }
-      else setErr(errVy(e) + '.');
+      else { if (e.code === 'VERIFY_REQUIRED') { acct = false; reload(); } setErr(errVy(e) + '.'); }
     } finally { busy.current = false; }
   };
-  const show = tried, mailF = <Field2 id="email" icon={<Mark n="mail" ok={!mailErr(f.email)} a={by === 'phone' ? 'var(--lem)' : 'var(--blu)'} />} label={by === 'phone' ? 'Пошта, необовʼязково' : 'Електронна пошта'} type="email" inputMode="email" autoComplete="email" placeholder={by === 'phone' ? 'Для підтвердження й нагадування' : 'name@example.com'} value={f.email} onInput={v => put({ email: v })} error={show && emE} />;
+  const show = tried, mailF = <Field2 id="email" icon={<Mark n="mail" ok={!mailErr(f.email)} a={by === 'phone' ? 'var(--lem)' : 'var(--blu)'} />} label={by === 'phone' && !mailMust ? 'Пошта, необовʼязково' : 'Електронна пошта'} type="email" inputMode="email" autoComplete="email" placeholder={mailMust ? 'На неї прийде код' : by === 'phone' ? 'Для підтвердження й нагадування' : 'name@example.com'} value={f.email} onInput={v => put({ email: v })} error={show && emE} />;
   return <><form class={cx('body', dir)} onSubmit={e => { e.preventDefault(); document.getElementById('send')?.click(); }} noValidate>
     {price != null && <p class="note warn" role="alert" style="margin:0 0 12px"><Icon n="card" s={20} /><span>Поки ви записувалися, ціна змінилася: було {nb(money(price, biz.currency))}, тепер {nb(money(slot.total, biz.currency))}. Якщо все гаразд, натисніть «Записатися» ще раз.</span></p>}
     <div class="form" style="margin-top:var(--ft,0)">
@@ -142,7 +147,18 @@ function Contacts({ biz, f, setF, slot, setSlot, items, pin, dir, finish, lost, 
     <label class={cx('ok', show && !f.agree && 'bad')} style="margin-top:8px"><input id="agree" type="checkbox" checked={f.agree} onChange={e => put({ agree: e.currentTarget.checked })} aria-invalid={show && !f.agree || undefined} /><i><Icon n="check" s={18} w={2.2} /></i><span>Погоджуюся на обробку моїх даних. <a class="lnk" href={EMBED ? BASE + '#privacy' : '#privacy'} {...(EMBED ? outside : {})}>Докладніше</a></span></label>
     {show && !f.agree && <p class="err" role="alert" style="padding:0 4px 0 42px">Поставте позначку: без згоди ми не можемо зберегти запис</p>}
     <Clock tz={biz.tz} at={slot.at} />
+    <input ref={trap} type="checkbox" name="confirm_all" tabIndex={-1} aria-hidden="true" style="position:absolute;left:-9999px;opacity:0" />
     <button type="submit" hidden />
   </form>
-  <div class="bar">{err && <p class="err" role="alert" style="padding:0 4px 12px;text-align:center">{err}</p>}<Btn id="send" class="full" onClick={send}>Записатися</Btn><p class="sm dim" style="margin-top:10px;text-align:center">Без реєстрації й передоплати</p></div></>;
+  <div class="bar">{err && <p class="err" role="alert" style="padding:0 4px 12px;text-align:center">{err}</p>}<Btn id="send" class="full" onClick={send}>Записатися</Btn><p class="sm dim" style="margin-top:10px;text-align:center">{mailMust ? 'Надішлемо код на пошту, щоб підтвердити запис' : 'Без реєстрації й передоплати'}</p></div>
+  {ask && <Verify mail={f.email.trim().toLowerCase()} onClose={() => setAsk(false)} onDone={async () => { await join(); setAsk(false); await send(); }} />}</>;
+}
+
+function Verify({ mail, onClose, onDone }) {
+  const [code, setCode] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), r = useRef();
+  useEffect(() => { r.current?.focus({ preventScroll: true }); }, []);
+  const enter = async c => { if (busy) return; setBusy(true); setErr(''); try { if (!getSession()) await verifyCode(mail, c); await onDone(); } catch (e) { setErr(errVy(e)); setCode(''); setBusy(false); r.current?.focus(); } };
+  return <Sheet title="Підтвердіть пошту" onClose={onClose}><p style="line-height:23px;margin-bottom:16px;color:var(--ink2)">Код надіслано на <b style="font-weight:600;color:var(--ink);overflow-wrap:anywhere">{mail}</b>. Щойно введете його, запис буде створено.</p>
+    <CodeBox el={r} code={code} bad={!!err} onCode={c => { setErr(''); setCode(c); if (c.length === 6) enter(c); }} />
+    <p class={err ? 'err' : 'sm dim'} role={err ? 'alert' : 'status'} style="padding:12px 4px 4px">{err || (busy ? 'Записуємо вас' : 'Листа немає? Перевірте «Спам» або закрийте це вікно й виправте адресу')}</p></Sheet>;
 }

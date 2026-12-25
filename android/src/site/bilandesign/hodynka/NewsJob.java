@@ -1,6 +1,7 @@
 package site.bilandesign.hodynka;
 
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.job.JobInfo;
@@ -11,6 +12,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
 import java.io.ByteArrayOutputStream;
@@ -30,7 +32,7 @@ import org.json.JSONObject;
 /** Перевіряє нові записи: одразу за сигналом Push, а про всяк випадок ще й сама (раз на годину; без сервісів Google раз на 15 хв).
  *  Час обирає система разом з іншими застосунками; постійного процесу немає. */
 public class NewsJob extends JobService {
-    static final String PERMISSION = "android.permission.POST_NOTIFICATIONS", CHANNEL = "new";
+    static final String PERMISSION = "android.permission.POST_NOTIFICATIONS";
     private static final String API = "https://gpsupcfvroxbudeynkhv.supabase.co/rest/v1/rpc/",
             KEY = "sb_publishable_IMo7g3-Rg-BvJKpFAyTF-A_2cC6uI7M";
     private static final int ID = 1;
@@ -142,6 +144,7 @@ public class NewsJob extends JobService {
             if (shown++ < 8) show(c, n);
         }
         if (shown > 0) MainActivity.news();
+        if (shown > 0) MainActivity.news();
         while (seen.size() > 200) seen.remove(0);
         StringBuilder s = new StringBuilder();
         for (String k : seen) if (k.length() > 0) s.append(k).append('\n');
@@ -174,17 +177,27 @@ public class NewsJob extends JobService {
         return s;
     }
 
+    @android.annotation.TargetApi(26)
+    private static void channel(Context c, NotificationManager m, String id, String name, String sound) {
+        NotificationChannel ch = new NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH);
+        ch.setSound(Uri.parse("android.resource://" + c.getPackageName() + "/raw/" + sound), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        ch.enableVibration(true);
+        m.createNotificationChannel(ch);
+    }
+
     private static void show(Context c, JSONObject n) throws Exception {
         NotificationManager m = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
         Notification.Builder b;
+        boolean off = "cancelled".equals(n.optString("kind"));           // скасування звучить інакше: ті самі ноти, але вниз
+        Uri sound = Uri.parse("android.resource://" + c.getPackageName() + (off ? "/raw/hodynka_off" : "/raw/hodynka"));
         if (Build.VERSION.SDK_INT >= 26) {
-            // Класів Android 8 у бібліотеці збірки немає, тому через reflection.
-            Class<?> ch = Class.forName("android.app.NotificationChannel");
-            Object channel = ch.getConstructor(String.class, CharSequence.class, int.class).newInstance(CHANNEL, "Нові записи", 4);
-            NotificationManager.class.getMethod("createNotificationChannel", ch).invoke(m, channel);
-            NotificationManager.class.getMethod("deleteNotificationChannel", String.class).invoke(m, "visits"); // тихий канал старих версій
-            b = Notification.Builder.class.getConstructor(Context.class, String.class).newInstance(c, CHANNEL);
-        } else b = new Notification.Builder(c).setDefaults(Notification.DEFAULT_ALL).setPriority(Notification.PRIORITY_HIGH);
+            // Звук наявного каналу Android змінити не дає, тому з новим звуком і канал новий, а старі прибираємо.
+            // Два канали створюємо разом: у налаштуваннях телефона кожен можна вимкнути окремо.
+            channel(c, m, "booked", "Нові записи й перенесення", "hodynka");
+            channel(c, m, "cancelled", "Скасовані записи", "hodynka_off");
+            for (String old : new String[]{"visits", "new"}) m.deleteNotificationChannel(old);
+            b = new Notification.Builder(c, off ? "cancelled" : "booked");
+        } else b = new Notification.Builder(c).setSound(sound).setDefaults(Notification.DEFAULT_VIBRATE | Notification.DEFAULT_LIGHTS).setPriority(Notification.PRIORITY_HIGH);
         String id = n.optString("visit_id"), text = text(n.optString("local_start"), n.isNull("client_name") ? "" : n.optString("client_name"), n.isNull("service") ? "" : n.optString("service"));
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("hodynka://visit/" + Uri.encode(id)), c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         b.setSmallIcon(R.drawable.ic_note).setColor(0xFF6D50E0).setAutoCancel(true).setShowWhen(true)
