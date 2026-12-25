@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Перевірка віджета на «чужому» сайті з агресивними стилями. У dist не потрапляє. W = адреса, де лежить widget.js -->
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Сайт студії</title>
+<style>*{letter-spacing:.06em;font-family:Georgia,serif!important}body{margin:0;background:#f3eee6;color:#3a2b20;line-height:1.9}button{background:red!important;border:4px dashed lime!important;text-transform:uppercase!important}iframe{height:80px!important;border:9px solid red!important}div{margin-bottom:3px}main{max-width:1100px;margin:0 auto;padding:40px 20px;transform:translateZ(0)}dialog{display:none!important}section{min-height:1300px}</style></head>
+<body><main><h1>Студія з власним сайтом</h1><section>
+<p><a id="link" href="W?b=studiia-lileia">Звичайне посилання на запис</a></p>
+<p><span id="open" data-hodynka-open>Елемент сайту, що відкриває запис</span></p>
+<p>Кнопка в тексті: <span id="slot"></span></p></section>
+<h2>Запис на сторінці</h2><div id="form"></div><p>Кінець сторінки</p></main>
+<script>window.log=[];window.addEventListener('hodynka:booked',e=>window.log.push(e.detail));</script>
+<script src="Wwidget.js" data-hodynka="studiia-lileia" async></script>
+<script src="Wwidget.js" data-hodynka="studiia-lileia" async></script>
+<script src="Wwidget.js" data-hodynka="studiia-lileia" data-target="#slot" data-text="Обрати час" data-color="#FBFC7C" async></script>
+<script src="Wwidget.js" data-hodynka="studiia-lileia" data-mode="inline" data-target="#form" async></script>
+</body></html>

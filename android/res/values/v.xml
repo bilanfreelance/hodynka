@@ -1,0 +1,2 @@
+<resources><color name="bg">#F7F7F9</color><color name="vio">#6D50E0</color>
+<style name="App" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/bg</item><item name="android:colorAccent">@color/vio</item></style></resources>

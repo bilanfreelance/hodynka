@@ -1,0 +1,33 @@
+// Події: нові, скасовані, перенесені за 7 днів.
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { rpc, store } from '../../shared/api.js'; import { native } from '../../shared/config.js'; import { addDays, dm, relDay, time, nowIn } from '../../shared/dates.js';
+import { Empty, Icon, Skeleton, cx } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx'; import { Retry } from './util.jsx';
+
+let last = 0;
+async function load(uid) {
+  const since = new Date(Date.now() - 7 * 864e5).toISOString();
+  let t = store.get('hdk.news'), fresh = !t;
+  if (fresh) { t = (await rpc('news_token')).token; store.set('hdk.news', t); }
+  if (!store.get('hdk.newsOff')) native?.setNews?.(t);
+  try { return await rpc('get_news', { p_token: t, p_since: since }, { auth: false }); }
+  catch (e) { if (fresh || e.code !== 'NEWS_TOKEN_INVALID') throw e; store.set('hdk.news', null); return load(uid); }
+}
+/** Події та кількість непрочитаних; з мережі не частіше, ніж раз на 30 с */
+export function useNews(force) {
+  const { uid, rev } = useApp(), k = 'hdk.c.news', [d, set] = useState(() => store.get(k)), [e, err] = useState(), live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  const run = useCallback(async () => { err(null); last = Date.now(); try { const r = await load(uid); store.set(k, r); live.current && set(r); } catch (x) { last = 0; live.current && err(x); } }, [uid]);
+  useEffect(() => { if (force || Date.now() - last > 30000) run(); }, [rev, run]);
+  const items = [...(d?.items || [])].sort((a, b) => b.at < a.at ? -1 : 1), seen = store.get('hdk.c.seen') || '';
+  return { items: d && items, unread: items.filter(x => x.at > seen).length, seen, e, run };
+}
+const K = { new: ['plus', 'Новий запис', 'var(--lil)', 'var(--ti)'], cancelled: ['x', 'Скасовано', 'var(--mut)', 'var(--ink)'], cancel_request: ['clock', 'Просить скасувати', 'var(--lem)', 'var(--ti)'], moved: ['repeat', 'Перенесено', 'var(--blu)', 'var(--ti)'] };
+export function News() {
+  const { go, me, tz, today } = useApp(), n = useNews(true), was = useRef(n.seen).current;
+  useEffect(() => { if (n.items?.length) store.set('hdk.c.seen', n.items[0].at); }, [n.items?.[0]?.at]);
+  const days = {}; (n.items || []).forEach(x => { const l = nowIn(tz, new Date(x.at)); (days[l.slice(0, 10)] ||= []).push({ ...x, l }); });
+  return <Screen back title="Події" sub="За останні 7 днів">{!n.items ? n.e ? <Retry e={n.e} onClick={n.run} /> : <Skeleton h={76} n={5} /> : !n.items.length ? <Empty icon="bell" title="Поки тихо" text="Тут зʼявляться нові, перенесені та скасовані записи." /> :
+    Object.entries(days).map(([d, l]) => <section key={d}><h2 class="t1" style="margin:16px 4px 8px">{relDay(d, today)}{d < addDays(today, -1) && `, ${dm(d)}`}</h2><div class="col g8">{l.map(x => { const [i, t, bg, fg] = K[x.kind] || K.new, isNew = x.at > was; return <button type="button" key={x.kind + x.visit_id + x.at} class="vrow" style="background:var(--card);padding:14px;min-height:76px" onClick={() => go('visit', { id: x.visit_id })}>
+      <span class="av" style={{ width: 44, height: 44, background: bg, color: fg }}><Icon n={i} s={20} /></span><span class="grow"><span class="t2 cut" style="display:block">{x.client_name}</span><span class="sm dim" style="display:block">{t}: {dm(x.local_start)} о {time(x.local_start)}</span><span class="sm dim cut" style="display:block">{x.service}{me.businesses.length > 1 && `, ${x.business}`}</span></span>
+      <span class={cx('xs dim')} style="align-self:flex-start;display:flex;align-items:center;gap:6px;padding-top:3px">{isNew && <i role="img" aria-label="Нова подія" style="width:8px;height:8px;border-radius:9px;background:var(--red)" />}{time(x.l)}</span></button>; })}</div></section>)}</Screen>;
+}

@@ -1,0 +1,48 @@
+# Hodynka: контракт між базою, застосунком і вебом
+
+Стек: Preact 10 + hooks (без інших бібліотек), esbuild, чистий CSS. База Supabase, доступ ЛИШЕ через RPC (`POST /rest/v1/rpc/<fn>`), усі відповіді jsonb.
+Гроші: цілі гривні. Час: `timestamptz` ISO; для показу беремо `local_start` / `local_end` ("YYYY-MM-DDTHH:MM" у поясі бізнесу), НЕ пояс телефону. weekday 1..7 = Пн..Нд. Хвилини цілі.
+Помилка: HTTP 400 `{message:"CODE", details:"..."}`; переклад у `src/shared/api.js` (`errText`).
+
+## Уже є (supabase/migrations/001, 002)
+Гостьові: `get_public_business(p_slug)`, `get_free_slots(p_business_id,p_items,p_from,p_to,p_location_id?,p_visit_id?,p_token?)` → [{starts_at,ends_at,local_start,total,staff_ids}], `create_booking(p_business_id,p_client,p_items,p_start,p_idempotency_key,p_location_id?,p_expected_total?,p_comment?)` → visit + manage_token, `get_booking(p_visit_id,p_token)` → visit + change_until, `reschedule_booking(p_visit_id,p_new_start,p_token?,p_expected_version?,p_any_staff?,p_allow_outside_hours?)`, `cancel_booking(p_visit_id,p_token?,p_reason?)` (після дедлайну ставить cancel_requested), `get_invite(p_token)`, `decline_invite(p_token)`.
+З входом: `register_customer(p_name,p_phone?,p_email?)`, `my_bookings(p_scope,p_limit?,p_before?)`, `claim_booking(p_manage_token)`, `create_business`, `invite_staff(p_business_id,p_name,p_role?,p_level_id?,p_resource_id?,p_location_id?,p_can_see_all?,p_can_edit_schedule?)` → {token,...}, `accept_invite(p_token)`, `revoke_invite(p_invite_id)`, `staff_create(p_business_id,p_client,p_items,p_start,p_allow_outside_hours?,p_idempotency_key?,p_location_id?,p_staff_notes?)`, `set_visit_status(p_visit_id,p_status)`, `add_timeoff(p_resource_id,p_from,p_to,p_kind?,p_reason?)` → {timeoff_ids,affected_visits}, `remove_timeoff(p_timeoff_id)`, `reassign_booking(p_visit_id,p_from_resource,p_to_resource,p_expected_version?,p_allow_outside_hours?)`.
+item = `{service_id, staff_ids?:[uuid], resource_ids?:[uuid], duration_min?}`; без staff_ids = «будь-хто». p_client = `{name,phone,email}` або `{id}`.
+visit = `{visit_id,status,starts_at,ends_at,local_start,total,currency,version,client_name,business,slug,location,address,client_comment,items:[{item_id,service_id,service,price,starts_at,ends_at,resources:[{id,kind,name}]}]}`; status: confirmed|waitlisted|cancel_requested|cancelled|completed|no_show.
+
+## Нове (003_app.sql, робить бекенд-агент). Права перевіряє база
+- `app_me()` → `{user:{id,name}, businesses:[{id,name,slug,status,role,resource_id,can_see_all,can_edit_schedule}], customer:{name,phone}|null}`
+- `start_business(p_name,p_slug,p_sphere,p_owner_name,p_address,p_phone,p_owner_works bool)` → `{business_id}`: create_business + шаблон сфери. Сфери: beauty, medical, fitness, education, auto, repair, rooms, other. Шаблон: 3 рівні (Початківець, Майстер, Топ-майстер; для інших сфер доречні назви або без рівнів), 3–5 типових послуг із цінами й тривалістю, графік, для rooms: зал + погодинна послуга без майстра (1–4 год, прибирання 15 хв). Якщо власник працює: ресурс-майстер з ім'ям власника, привʼязаний до membership, виконує всі послуги.
+- `app_config(p_business_id)` → 
+```
+{business:{id,name,slug,status,sphere,phone,tz,currency,address,location_id,online_enabled,min_notice_min,max_advance_days,cancel_deadline_min,contact_required,max_open_per_client},
+ me:{role,resource_id,can_see_all,can_edit_schedule},
+ levels:[{id,name}],
+ staff:[{id,name,level_id,active,online,service_ids:[],member:{user_id,role,can_see_all,can_edit_schedule}|null}],
+ rooms:[{id,name,active,child_ids:[],service_ids:[]}],
+ services:[{id,name,active,online,price,per_hour,duration_min,buffer_after_min,step_min,min_duration_min,max_duration_min,needs_staff:bool,levels:{<level_id>:{price,duration_min}},staff:{<staff_id>:{price|null,duration_min|null}},room_ids:[]}],
+ hours:{business:Week, resources:{<resource_id>:Week}},   // Week = {"1":[["09:00","13:00"],["14:00","19:00"]],...,"7":[]}; перерва = проміжок; resources лише якщо власний графік
+ exceptions:[{id,resource_id|null,date,closed,intervals:[["10:00","15:00"]],note}],
+ invites:[{id,name,role,level_id,created_at,expires_at}]}   // лише owner/admin
+```
+- `app_calendar(p_business_id,p_from date,p_to date)` → `{visits:[visit + {local_end,client_id,client_phone,paid,staff_ids,room_ids,source,staff_notes,created_at}], blocks:[{id,resource_id,kind,local_start,local_end,reason}]}` (майстер без can_see_all бачить лише своє; cancelled НЕ входять, no_show входять)
+- `app_visit(p_visit_id)` → те саме для одного + `{visits_count,no_shows,client_notes}`
+- `set_visit_paid(p_visit_id,p_paid bool)`; `set_visit_notes(p_visit_id,p_notes)`; `resolve_cancel_request(p_visit_id,p_approve bool)`
+- `app_clients(p_business_id,p_query text?,p_sort 'recent'|'name',p_limit,p_offset)` → `[{id,name,phone,email,visits,no_shows,last_local|null,next_local|null}]`; `app_client(p_client_id)` → + `{notes,blocked,history:[visit]}`; `save_client(p_business_id,p_client jsonb{id?,name,phone,email,notes,blocked})` → `{id}`. Заблокований клієнт не може записатися онлайн (код CLIENT_BLOCKED, для гостя показується нейтрально).
+- `save_service(p_business_id,p jsonb)` → `{id}`: та сама форма, що в services (id? = оновити), атомарно; `delete_service(p_id)` = архів (active=false).
+- `save_level(p_business_id,p jsonb{id?,name})`, `delete_level(p_id)` (якщо не використовується)
+- `save_staff(p_business_id,p jsonb{id?,name,level_id,active,online,service_ids})` → `{id}`; `set_member_access(p_business_id,p_user_id,p_role,p_can_see_all,p_can_edit_schedule)`; `remove_member(p_business_id,p_user_id)`
+- `save_room(p_business_id,p jsonb{id?,name,active,service_ids,parts:[names]?})` → `{id}` (parts створює частини залу)
+- `save_hours(p_business_id,p_resource_id uuid|null,p_week jsonb|null)` (null week для ресурсу = повернути до графіка бізнесу) ; `save_exception(p_business_id,p jsonb{resource_id|null,date,closed,intervals,note})`; `delete_exception(p_id)`. Обидві повертають `{conflicts:[{visit_id,local_start,client_name}]}`: майбутні записи поза новим графіком (нічого не скасовуємо).
+- `save_business(p_business_id,p jsonb)` → часткове оновлення полів business (name, slug, phone, address, правила)
+- `news_token()` → `{token}`; `get_news(p_token,p_since timestamptz)` (гостьова, без телефонів) → `{now, items:[{kind:'new'|'cancelled'|'cancel_request'|'moved',client_name,service,local_start,business,visit_id,at}]}`; `revoke_news_token(p_token)`
+- `delete_my_account()`: видаляє вхід користувача, його бізнес із єдиним власником призупиняється і знеособлюється.
+- `get_public_business` розширити: `phone`, `sphere`, `min_notice_min`, `cancel_deadline_min`, `address`, `hours` (Week), у services: `levels` і ціна «від» (`price_from`), `staff` з levels.
+
+## Папки (кожен агент пише лише у своїй)
+src/shared (головний), src/app (застосунок бізнесу), src/web (клієнт), supabase + dev (бекенд), android (головний).
+`npm run dev` піднімає справжній PostgreSQL з усіма міграціями й сервер, що поводиться як Supabase: http://127.0.0.1:54321 (RPC + auth; код входу завжди 123456), статику dist на http://127.0.0.1:5173. `npm run build` збирає.
+
+## Міст Android (`native`, готовий; у вебі null)
+`share(JSON.stringify({title,text,url}))`, `copy(text)` (navigator.clipboard.writeText уже веде сюди), `openUrl(url)` (https, tel:, sms:, mailto:; звичайні посилання <a href="tel:"> теж працюють), `setBars(dark)`, `setNews(token)` ('' вимикає), `notificationsAllowed()` → boolean, `askNotifications()` → відповідь у `window.__notify(bool)`, `openNotificationSettings()`.
+Глибокі посилання приходять у `window.__open(url)`: `hodynka://auth?code=…|error=…`, `hodynka://invite/TOKEN`, `hodynka://visit/VISIT_ID` (натиснули сповіщення; якщо запис з іншого бізнесу користувача, перемкнути бізнес або показати зрозуміле повідомлення). «Назад» викликає `window.__back()`. Відступи екрана: `--top`, `--bot` (ставить застосунок). Сповіщення: фонова перевірка раз на ~15 хв через `get_news`; на недійсний токен база має кидати `NEWS_TOKEN_INVALID` (P0001).

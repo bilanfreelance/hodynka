@@ -1,0 +1,110 @@
+import { API, KEY, WEB, native } from './config.js';
+
+const SKEY = 'hdk.session', memory = {};
+export const store = {
+  get(k) { try { const v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch { return memory[k] ?? null; } },
+  set(k, v) { memory[k] = v; try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватний режим */ } },
+  clear(prefix) { try { Object.keys(localStorage).filter(k => k.startsWith(prefix)).forEach(k => localStorage.removeItem(k)); } catch { /* ok */ } for (const k in memory) if (k.startsWith(prefix)) delete memory[k]; },
+};
+
+let session = store.get(SKEY), refreshing = null;
+const subs = new Set();
+export const getSession = () => session;
+export const onSession = f => (subs.add(f), () => subs.delete(f));
+function setSession(s) {
+  session = s && s.access_token ? { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || Math.floor(Date.now() / 1000) + (s.expires_in || 3600), user: s.user || session?.user } : null;
+  store.set(SKEY, session); subs.forEach(f => f(session));
+}
+// Інша вкладка могла вже оновити токен
+if (typeof window !== 'undefined') window.addEventListener('storage', e => { if (e.key === SKEY) { session = store.get(SKEY); subs.forEach(f => f(session)); } });
+
+export class ApiError extends Error { constructor(code, detail, status) { super(code); this.code = code; this.detail = detail; this.status = status; } }
+
+async function http(path, { method = 'POST', body, token, timeout = 20000 } = {}) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), timeout);
+  let r, j;
+  try {
+    r = await fetch(API + path, { method, signal: ac.signal, cache: 'no-store', headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await r.text(); try { j = text ? JSON.parse(text) : null; } catch { j = null; }
+  } catch { throw new ApiError('OFFLINE'); } finally { clearTimeout(t); }
+  if (!r.ok) throw new ApiError((j && (j.error_code || j.message || j.msg || j.error)) || 'HTTP_' + r.status, j && (j.details || j.msg || j.error_description), r.status);
+  return j;
+}
+
+export async function refresh() {
+  if (!session?.refresh_token) return null;
+  refreshing ||= (async () => {
+    const mine = session.refresh_token, latest = store.get(SKEY);
+    if (latest && latest.refresh_token !== mine && latest.expires_at - Date.now() / 1000 > 60) { session = latest; return session; }
+    try { setSession(await http('/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: mine } })); return session; }
+    catch (e) { if (e.code !== 'OFFLINE' && e.status < 500 && e.status !== 429) setSession(null); throw e; }
+  })().finally(() => { refreshing = null; });
+  return refreshing;
+}
+async function token() {
+  if (!session) return null;
+  if (session.expires_at - Date.now() / 1000 < 60) await refresh();
+  return session?.access_token;
+}
+
+/** Виклик функції бази. auth:false — навмисно як гість. */
+export async function rpc(fn, args = {}, { auth = true, retry = true } = {}) {
+  const t = auth ? await token() : null;
+  try { return await http('/rest/v1/rpc/' + fn, { body: args, token: t }); }
+  catch (e) {
+    if (e.status === 401 && t && retry) { await refresh(); return rpc(fn, args, { auth, retry: false }); }
+    if (e.code === 'RETRY' && retry) { await new Promise(r => setTimeout(r, 250)); return rpc(fn, args, { auth, retry: false }); }
+    throw e;
+  }
+}
+
+/** Спершу кеш, потім свіже. cb(data, {stale}) може спрацювати двічі. Повертає свіже або кидає, якщо й кешу нема. */
+export async function cached(key, load, cb) {
+  const k = 'hdk.c.' + key, old = store.get(k); if (old != null) cb(old, { stale: true });
+  try { const v = await load(); store.set(k, v); cb(v, { stale: false }); return v; }
+  catch (e) { if (old == null || e.code !== 'OFFLINE') throw e; return old; }
+}
+export const uid = () => [...crypto.getRandomValues(new Uint8Array(20))].map(b => b.toString(16).padStart(2, '0')).join('');
+
+// ---------- вхід ----------
+export const authSettings = () => http('/auth/v1/settings', { method: 'GET' });
+export async function verifyCode(email, code) { setSession(await http('/auth/v1/verify', { body: { type: 'email', email: email.trim().toLowerCase(), token: code } })); return session; }
+const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function challenge() { const v = b64(crypto.getRandomValues(new Uint8Array(48))); store.set('hdk.pkce', v); return b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))); }
+const here = () => native ? 'hodynka://auth' : location.href.split(/[?#]/)[0];
+/** У листі код, посилання або обидва (залежить від шаблону). Код → verifyCode, посилання повертає ?code=… → finishGoogle */
+export async function sendCode(email) {
+  return http('/auth/v1/otp?redirect_to=' + encodeURIComponent(here()), { body: { email: email.trim().toLowerCase(), create_user: true, code_challenge: await challenge(), code_challenge_method: 's256' } });
+}
+export async function googleUrl(back) {
+  const ch = await challenge();
+  return `${API}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(back)}&code_challenge=${ch}&code_challenge_method=s256`;
+}
+/** back: адреса повернення; у застосунку вхід іде через системний браузер, бо Google забороняє WebView */
+export async function signInGoogle(back = here()) {
+  const url = await googleUrl(back);
+  native ? native.openUrl(url) : location.assign(url);
+}
+export async function finishGoogle(url) {
+  const q = new URL(url).searchParams, code = q.get('code');
+  if (!code) { if (q.get('error')) throw new ApiError('GOOGLE_FAILED', q.get('error_description')); return null; }
+  setSession(await http('/auth/v1/token?grant_type=pkce', { body: { auth_code: code, code_verifier: store.get('hdk.pkce') } })); store.set('hdk.pkce', null); return session;
+}
+export async function signOut() {
+  const t = session?.access_token, n = store.get('hdk.news');
+  if (n) await rpc('revoke_news_token', { p_token: n }).catch(() => {});
+  if (t) await http('/auth/v1/logout?scope=local', { token: t }).catch(() => {});
+  store.clear('hdk.c.'); store.set('hdk.news', null); native?.setNews?.(''); setSession(null);
+}
+
+const TEXT = {
+  OFFLINE: 'Немає звʼязку. Перевір інтернет і спробуй ще раз', SLOT_TAKEN: 'Цей час щойно зайняли. Обери інший', OUTSIDE_HOURS: 'Це поза робочим часом',
+  TOO_SOON: 'До цього часу лишилося замало. Обери пізніший', TOO_FAR: 'Так далеко запис ще не відкрито', CONTACT_REQUIRED: 'Потрібен контакт, щоб попередити про зміни', TOO_MANY_BOOKINGS: 'На цей номер уже забагато майбутніх записів',
+  VERSION_CONFLICT: 'Запис щойно змінили. Онови екран', FORBIDDEN: 'Немає доступу до цієї дії', NOT_FOUND: 'Не знайдено', WRONG_STATUS: 'Цей запис уже змінено', SLUG_TAKEN: 'Така адреса вже зайнята', TOO_MANY_BUSINESSES: 'Можна створити до трьох бізнесів',
+  STAFF_CANNOT_DO_SERVICE: 'Цей майстер не виконує послугу', NO_SUITABLE_RESOURCE: 'Немає кому або де виконати цю послугу', LOGIN_REQUIRED: 'Спершу увійди', INVITE_EXPIRED: 'Запрошення вже не діє', PRICE_CHANGED: 'Ціна змінилася. Перевір і підтверди ще раз',
+  BUSINESS_SUSPENDED: 'Онлайн-запис зараз вимкнено', ONLINE_DISABLED: 'Онлайн-запис зараз вимкнено', DAILY_LIMIT: 'На сьогодні онлайн-записи закінчилися', CLIENT_BLOCKED: 'Онлайн-запис недоступний. Зателефонуйте, будь ласка', ALREADY_CLAIMED: 'Цей запис уже в іншому кабінеті',
+  LEVEL_IN_USE: 'Цей рівень ще має хтось із майстрів', LAST_OWNER: 'У бізнесі має лишитися власник', PHONE_TAKEN: 'Клієнт із таким телефоном уже є', EMAIL_TAKEN: 'Клієнт із такою поштою вже є', LIMIT_REACHED: 'Досягнуто ліміту. Видали щось зайве', ALREADY_LINKED: 'Ти вже привʼязаний до іншого майстра', RESOURCE_TAKEN: 'Цей майстер уже має свій вхід', NEWS_TOKEN_INVALID: 'Сповіщення треба ввімкнути ще раз',
+  otp_expired: 'Код неправильний або застарів', email_address_not_authorized: 'На цю пошту коди поки не надсилаються', over_email_send_rate_limit: 'Забагато листів. Спробуй за кілька хвилин', over_request_rate_limit: 'Забагато спроб. Зачекай хвилину', email_address_invalid: 'Перевір адресу пошти', validation_failed: 'Перевір адресу пошти', GOOGLE_FAILED: 'Не вдалося увійти через Google', refresh_token_not_found: 'Увійди ще раз',
+};
+export const errText = e => TEXT[e?.code] || (e?.code === 'BAD_INPUT' ? 'Перевір введені дані' : 'Щось пішло не так. Спробуй ще раз');
+export { WEB };

@@ -1,0 +1,12 @@
+node_modules
+dist
+android/build
+android/assets
+*.apk
+*.idsig
+*.p12
+*.jks
+*.pass
+.env*
+.pgdata*
+dev/.pgdata*

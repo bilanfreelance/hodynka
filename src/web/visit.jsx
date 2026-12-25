@@ -1,0 +1,94 @@
+import { useEffect, useState } from 'preact/hooks';
+import { rpc, getSession, store } from '../shared/api.js';
+import { Btn, Empty, Icon, Lily, Round, Skeleton, cx, toast } from '../shared/ui.jsx';
+import { addDays, full, mins, money, dur as len, time } from '../shared/dates.js';
+import { AFTER, BASE, bookUrl, call, copy, EMBED, endLocal, errVy, FRAMED, gcal, go, href, levelName, mapUrl, onDay, outside, range, remember, forget, saved, saveIcs, useBiz, useData, useSlots, visitUrl } from './lib.js';
+import { Clock, Fail, Head, Hero, TimePick, useNow, Who } from './parts.jsx';
+import { seo } from './seo.js';
+
+let fresh = null; export const setFresh = v => { fresh = v; };
+export const rows = (v, biz) => { const m = new Map(); v.items.forEach(i => { const st = i.resources.filter(r => r.kind === 'staff'), rm = i.resources.filter(r => r.kind === 'room').map(r => r.name).join(', '); (st.length ? st : [{ id: rm || 'x', name: rm || v.business, room: true }]).forEach(s => { const x = m.get(s.id) || { ...s, rooms: new Set(), what: [] }; if (rm && !s.room) x.rooms.add(rm); x.what.push(i.service); m.set(s.id, x); }); }); return [...m.values()].map(x => { const k = biz?.staff?.findIndex(y => y.id === x.id) ?? -1; return { ...x, i: Math.max(0, k), sub: [levelName(biz?.staff?.[k]), [...x.rooms].join(', ').replace(/^./, c => c.toLowerCase())].filter(Boolean).join(', ') || (m.size > 1 ? x.what.join(', ') : '') }; }); };
+/** Ті самі послуги для «Записатися знову» */
+export const againUrl = (v, biz) => bookUrl(v.slug, v.items.map(i => { const s = biz?.services?.find(x => x.id === i.service_id); return { id: i.service_id, min: s && range(s) ? Math.round((Date.parse(i.ends_at) - Date.parse(i.starts_at)) / 60000) : 0 }; }), (() => { const st = [...new Set(v.items.flatMap(i => i.resources).filter(r => r.kind === 'staff').map(r => r.id))]; return st.length === 1 ? st[0] : null; })());
+
+export function Details({ v, biz }) {
+  const who = rows(v, biz);
+  return <section class="det" aria-label="Деталі запису"><p class="sm dim">{full(v.local_start)}</p><p class="hr">{time(v.local_start)}–{endLocal(v)}</p>
+    {who.map(w => <div class="r" key={w.id}>{w.room ? <><Icon n="door" style="color:var(--ink2);flex:none" /><span>{w.name}</span></> : <Who name={w.name} sub={w.sub} i={w.i} />}</div>)}
+    <div class="r" style="align-items:flex-start;justify-content:space-between"><div style="line-height:22px">{v.items.map(i => <div key={i.item_id}>{i.service}</div>)}</div><div style="text-align:right;white-space:nowrap"><div class="t2">{money(v.total, v.currency)}</div><div class="sm dim">оплата на місці</div></div></div>
+    {v.address && <a class="r" href={mapUrl(v.business, v.address)} target="_blank" rel="noopener"><Icon n="pin" style="color:var(--ink2);flex:none" /><span class="grow"><span class="t2" style="display:block">{v.business}</span><span class="dim">{v.address}</span></span><Icon n="arrow" s={18} /></a>}
+    {v.client_comment && <div class="r"><Icon n="chat" style="color:var(--ink2);flex:none" /><span style="overflow-wrap:anywhere">{v.client_comment}</span></div>}
+    {biz?.tz && <div style="padding-bottom:14px"><Clock tz={biz.tz} at={v.starts_at} /></div>}
+  </section>;
+}
+const Cal = ({ v, url }) => <Btn class="full" icon="calendar" onClick={() => { saveIcs(v, url); toast('Відкрийте збережений файл, щоб додати візит'); }}>Додати в календар</Btn>;
+const Links = ({ v, url }) => <div style="display:flex;justify-content:center;flex-wrap:wrap;margin-top:8px"><a class="quiet" href={gcal(v)} target="_blank" rel="noopener">У Google Календар</a>{url && <button type="button" class="quiet" onClick={async () => toast(await copy(url) ? 'Посилання на запис скопійовано' : 'Не вдалося скопіювати')}><Icon n="link" s={18} />Копіювати посилання</button>}</div>;
+
+/** Успіх усередині віджета: керування лише в новій вкладці, щоб чужий сайт не міг підсунути кнопку «Скасувати» */
+export function Done({ visit: v, token, biz, again }) {
+  const url = token && visitUrl(v.visit_id, token);
+  return <div class="lay s4"><div class="side"><Hero class="done" live title={<>Ви<br />записані</>} lily={{ turn: 0, check: true, bloom: true }} sub={null} /></div><div class="main"><div class="body"><Details v={v} biz={biz} /><Links v={v} url={url} /><div style="display:flex;justify-content:center"><button type="button" class="quiet" onClick={again}><Icon n="plus" s={18} />Записатися ще</button></div></div>
+    <div class="bar"><Cal v={v} url={url} />{url && <a class="btn sec m full" style="margin-top:8px" href={url} {...outside}>Перенести чи скасувати<Icon n="arrow" s={18} /></a>}</div></div></div>;
+}
+
+const NotFound = ({ text }) => <div class="lay" style="justify-content:center"><Empty icon="calendar" title="Запис не знайдено" text={text || 'Перевірте, чи посилання скопійоване повністю.'}><a class="btn sec" {...href(BASE + '#me')}>Мої записи</a></Empty></div>;
+export const BadLink = () => { useEffect(() => seo({ title: 'Запис не знайдено' }), []); return <NotFound />; };
+
+/** Керування записом: за посиланням (token) або через кабінет (token = null) */
+export function Visit({ id, token, move }) {
+  const mine = token || null, key = 'v.' + id, home = token ? null : BASE + '#me';
+  const [flash] = useState(() => { const f = fresh && fresh.visit_id === id ? fresh : null; fresh = null; return f; });
+  const { d: v0, e, off, reload, set } = useData(key, () => call('get_booking', { p_visit_id: id, ...(mine ? { p_token: mine } : {}) })), v = v0 || flash;
+  const { d: biz } = useBiz(v?.slug), [mode, setMode] = useState(move ? 'move' : ''), [bloom, setBloom] = useState(flash ? 'new' : ''), [claimed, setClaimed] = useState(() => !!saved().find(x => x.v === id)?.claimed), now = useNow(biz?.tz);
+  useEffect(() => { seo({ title: v ? `Ваш запис: ${v.business}` : 'Ваш запис' }); }, [v?.business]);
+  useEffect(() => { if (v0 && token) remember(v0, token); }, [v0?.version, v0?.status, token]);
+  if (e && !v) return e.code === 'NOT_FOUND' ? <NotFound text={token ? undefined : 'Можливо, ви увійшли з іншою поштою.'} /> : e.code === 'LOGIN_REQUIRED' ? <NotFound text="Увійдіть у кабінет, щоб побачити цей запис." /> : <div class="lay" style="justify-content:center"><Fail e={e} retry={reload} /></div>;
+  if (!v) return <div class="lay s4" aria-busy="true"><div class="side"><div class="sk hero done" style="background:var(--mut)" /></div><div class="main"><div class="body" style="padding-top:8px"><Skeleton h={320} n={1} /></div></div></div>;
+
+  const services = v.slug ? bookUrl(v.slug) : BASE, back = home ? ['До моїх записів', () => go(home)] : ['До послуг закладу', () => go(services)], phone = biz?.phone;
+  const past = Date.parse(v.ends_at) < Date.now() || ['completed', 'no_show'].includes(v.status), started = Date.parse(v.starts_at) <= Date.now(), asked = v.status === 'cancel_requested', late = Date.now() > Date.parse(v.change_until || v.starts_at) || asked;
+  const after = r => { set({ ...v, ...r }); if (token) remember({ ...v, ...r }, token); };
+  const cancel = async () => {
+    try { const r = await call('cancel_booking', { p_visit_id: id, ...(mine ? { p_token: mine } : {}) }); setMode(''); after({ status: r.status }); setBloom(''); window.scrollTo(0, 0); }
+    catch (x) { toast(errVy(x)); if (['WRONG_STATUS', 'VERSION_CONFLICT', 'TOO_LATE'].includes(x.code)) { setMode(''); reload(); } }
+  };
+  const claim = async () => {
+    const enter = () => { remember(v, token); store.set(AFTER, { v: id, t: Date.now() }); go(BASE + '#me'); };
+    if (!getSession()) return enter();
+    try { await rpc('claim_booking', { p_manage_token: token }); remember(v, token, { claimed: true }); setClaimed(true); toast('Запис уже у вашому кабінеті'); }
+    catch (x) { if (x.code === 'LOGIN_REQUIRED') return enter(); toast(errVy(x)); }
+  };
+
+  if (v.status === 'cancelled') return <div class="lay s5"><div class="side"><Hero class="gone" live title={<>Запис<br />скасовано</>} sub={null} back={back} lily={{ turn: 32, back: 'var(--blu)', fold: 'var(--bg)', core: 'var(--blu)', stamen: 'var(--blu)' }} foot={<p style="font-size:17px;line-height:25px">{full(v.local_start)}, {time(v.local_start)}.<br />Цей час знову вільний.</p>} /></div>
+    <div class="main"><div class="body"><Top back={back} /><div class="only-d"><Details v={v} biz={biz} /></div></div><div class="bar"><a class="btn pri full" {...href(againUrl(v, biz))}>Записатися знову</a></div></div></div>;
+  if (mode === 'move' && !late && !past) return <Move v={v} biz={biz} token={mine} now={now} close={() => setMode('')} moved={r => { set({ ...v, ...r, change_until: null }); reload(); setMode(''); setBloom('moved'); window.scrollTo(0, 0); }} stale={reload} />;
+
+  const title = bloom === 'moved' ? <>Запис<br />перенесено</> : past ? <>Візит<br />завершено</> : asked ? <>Запит<br />надіслано</> : <>Ви<br />записані</>;
+  return <div class="lay s4"><div class="side"><Hero key={bloom} class={cx('done', past && 'pass')} live={!!bloom} title={title} back={back} pill={off ? 'Немає інтернету, показуємо збережене' : null} lily={past ? { turn: 0, back: 'var(--line)', fold: 'var(--bg)', core: 'var(--line)', stamen: 'var(--line)' } : { turn: 0, check: !asked, bloom: !!bloom }} foot={<p style="font-size:18px;line-height:26px">{v.business}</p>} /></div>
+    <div class="main"><div class="body"><Top back={back} />
+      <Details v={v} biz={biz} />{!past && !asked && <Links v={v} url={token && visitUrl(id, token)} />}
+      {token && !past && (claimed ? getSession() && <a class="row-b" style="margin-top:8px;background:var(--blu2);color:var(--ink)" {...href(BASE + '#me')}><Icon n="check" /><span class="grow t2">Запис у вашому кабінеті</span><Icon n="next" s={20} /></a> : <Btn kind="card" class="full" style="margin-top:8px;justify-content:flex-start;height:64px;border-radius:20px;padding:0 16px" onClick={claim}><Icon n="user" /><span class="grow">Зберегти в мій кабінет</span><Icon n="next" s={20} /></Btn>)}
+      <div style="display:flex;justify-content:center;margin-top:8px"><a class="quiet" {...href(services)}><Icon n="plus" s={18} />Записатися ще</a></div>
+    </div>
+    <div class="bar">{past ? <a class="btn pri full" {...href(againUrl(v, biz))}>Записатися знову</a> : mode === 'ask' ? <div role="alertdialog" aria-label="Скасувати запис?" class="in"><h2 class="t1" style="margin:2px 4px 0">Скасувати запис?</h2><p class="p dim" style="margin:4px 4px 16px">{full(v.local_start)}, {time(v.local_start)}. Цей час одразу стане вільним для інших.</p><div class="two"><Btn kind="sec" class="m" onClick={() => setMode('')}>Залишити</Btn><Btn class="m kill" onClick={cancel}>Так, скасувати</Btn></div></div>
+      : <><Cal v={v} url={token && visitUrl(id, token)} />{late ? <><p class="sm dim" role={asked ? 'status' : undefined} style="margin:12px auto;text-align:center;max-width:340px">{asked ? 'Запит надіслано. Заклад підтвердить скасування' : started ? 'Візит уже почався' : 'Самостійно змінити запис уже не можна, тому скасування підтверджує заклад'}</p><div class={phone && !asked && !started ? 'two w' : ''}>{phone && <a class="btn sec m" href={'tel:' + phone}><Icon n="phone" s={20} />Подзвонити</a>}{!asked && !started && <Btn kind="sec" class="m red full" style="padding:0 8px" onClick={cancel}>Попросити скасувати</Btn>}</div></>
+        : <div class="two" style="margin-top:8px"><Btn kind="sec" class="m" disabled={off} onClick={() => { setMode('move'); window.scrollTo(0, 0); }}>Перенести</Btn><Btn kind="sec" class="m red" disabled={off} onClick={() => setMode('ask')}>Скасувати запис</Btn></div>}</>}</div></div></div>;
+}
+const Top = ({ back }) => <div class="only-d" style="margin-bottom:12px"><button type="button" class="quiet" style="padding-left:0" onClick={back[1]}><Icon n="back" s={18} />{back[0]}</button></div>;
+
+function Move({ v, biz, token, now, close, moved, stale }) {
+  const today = now.slice(0, 10), last = addDays(today, biz?.max_advance_days || 90), [day, setDay] = useState(v.local_start.slice(0, 10) >= today ? v.local_start.slice(0, 10) : null), [slot, setSlot] = useState(null), [note, setNote] = useState('');
+  const sl = useSlots(biz ? { p_business_id: biz.id, p_items: [], p_visit_id: v.visit_id, ...(token ? { p_token: token } : {}) } : null, today, last), same = slot && Date.parse(slot.at) === Date.parse(v.starts_at), who = rows(v, biz).filter(w => !w.room);
+  const save = async () => {
+    if (same) return close();
+    try { moved(await call('reschedule_booking', { p_visit_id: v.visit_id, p_new_start: slot.at, p_expected_version: v.version, ...(token ? { p_token: token } : {}) })); sl.dropAll(); }
+    catch (e) { if (['WRONG_STATUS', 'TOO_LATE'].includes(e.code)) { toast(errVy(e)); close(); return stale(); } if (e.code === 'VERSION_CONFLICT') stale(); else if (e.code !== 'OFFLINE') { setSlot(null); sl.dropAll(); } setNote(errVy(e) + (e.code === 'OFFLINE' || e.code === 'VERSION_CONFLICT' ? '.' : '. Оберіть, будь ласка, інший. Ваш запис лишається на місці.')); window.scrollTo(0, 0); }
+  };
+  return <div class="lay s2"><div class="side"><Hero title={v.business} sub={v.address} foot={<div style="border-top:1px solid var(--card);padding-top:16px;font-size:15px;line-height:22px" class="w5"><div class="sm" style="color:var(--ti2);margin-bottom:6px">Зараз ви записані</div>{full(v.local_start)}, {time(v.local_start)}<br />{v.items.map(i => i.service).join(', ')}</div>} /></div>
+    <div class="main"><Head back={close} title="Новий час" focus /><div class="body go">
+      {note ? <p class="note warn" role="alert" style="margin-bottom:16px"><Icon n="clock" s={20} /><span>{note}</span></p> : <p class="note" style="margin-bottom:16px"><span>Зараз ви записані на {onDay(v.local_start)}, {time(v.local_start)}. Цей час звільниться, щойно ви підтвердите новий.</span></p>}
+      {who.map(w => <div class="card" key={w.id} style="border-radius:20px;padding:12px 14px;margin-bottom:8px"><Who name={w.name} sub={w.sub || 'Ваш майстер'} i={w.i} /></div>)}
+      {biz ? <TimePick biz={biz} sl={sl} today={today} last={last} day={day} setDay={setDay} slot={slot} setSlot={setSlot} need={len(Math.round((Date.parse(v.ends_at) - Date.parse(v.starts_at)) / 60000))} /> : <Skeleton h={76} n={3} />}
+    </div>
+    <div class="bar"><div class="line"><div class="grow" aria-live="polite" style="padding-left:4px"><div class="t1 cut">{slot ? `${slot.local.slice(11)}, ${money(v.total, v.currency)}` : 'Оберіть час'}</div><div class="sm dim cut" style="margin-top:2px">{slot ? same ? 'це ваш теперішній час' : full(slot.local) : v.items.map(i => i.service).join(', ')}</div></div><Btn disabled={!slot} onClick={save}>{same ? 'Залишити' : 'Перенести'}</Btn></div></div></div></div>;
+}
