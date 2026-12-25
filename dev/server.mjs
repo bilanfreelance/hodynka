@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { ROOT, startPg, createDb } from './pg.mjs';
+import { ROOT, startPg, createDb } from './pg.mjs'; import { fakePay, payFunction } from './pay.mjs';
 
 const N = +(process.env.PORT_BASE || 0), P = { api: 54321 + N, web: 5173 + N, pg: 54329 + N }, H = '127.0.0.1';
 const DIST = path.join(ROOT, 'dist'), TTL = +(process.env.TOKEN_TTL || 3600), SECRET = 'hodynka-dev';
@@ -21,6 +21,7 @@ for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(0));
 try {
   await createDb(srv, 'app');
   pool = new pg.Pool({ ...srv.conn('app'), max: 20 }); pool.on('error', () => {});
+  await pool.query(`update internal.prepay_site set pay_url=$1, hook_url=$2, domain='127.0.0.1'`, [`http://${H}:${P.api}/dev/wayforpay`, `http://${H}:${P.api}/functions/v1/pay`]);      // несправжній WayForPay
   if (process.argv.includes('--seed')) { const { seed } = await import('./seed.mjs'); console.log(await seed(pool)); const D = path.join(ROOT, 'dev', 'demo'); for (const f of fs.existsSync(D) ? fs.readdirSync(D).filter(x => x.endsWith('.mjs')).sort() : []) await (await import(path.join(D, f))).default(pool); }
 } catch (e) { console.error(e.message, e.detail || '', e.where || ''); await stop(1); }
 
@@ -83,10 +84,10 @@ async function rpc(req, fn, args) {
   let claims = null;
   if (bearer.includes('.')) {                                                // sb_publishable_… означає гостя
     claims = read(bearer);
-    if (!claims?.sub) return { status: 401, body: { code: 'PGRST301', message: 'JWSError JWSInvalidSignature', details: null, hint: null } };
+    if (!claims?.sub && claims?.role !== 'service_role') return { status: 401, body: { code: 'PGRST301', message: 'JWSError JWSInvalidSignature', details: null, hint: null } };
     if (claims.exp < now()) return { status: 401, body: { code: 'PGRST303', message: 'JWT expired', details: null, hint: null } };
   }
-  const role = claims ? 'authenticated' : 'anon', names = Object.keys(args || {});
+  const role = claims ? claims.sub ? 'authenticated' : 'service_role' : 'anon', names = Object.keys(args || {});
   const f = (await pool.query(`select p.proretset, p.provolatile, p.prorettype = 'void'::regtype is_void, t.typtype = 'c' or p.prorettype = 'record'::regtype composite,
       p.proargnames[1:p.pronargs] names, array(select format_type(x, null) from unnest(p.proargtypes) with ordinality a(x, o) order by o) types, p.pronargs - p.pronargdefaults req
     from pg_proc p join pg_type t on t.oid = p.prorettype where p.pronamespace = 'public'::regnamespace and p.proname = $1`, [fn])).rows
@@ -113,6 +114,8 @@ async function rpc(req, fn, args) {
   } finally { c.release(); }
 }
 
+const pay = await payFunction({ SUPABASE_URL: `http://${H}:${P.api}`, SUPABASE_SERVICE_ROLE_KEY: sign({ role: 'service_role', exp: now() + 1e7 }), WEB_URL: `http://${H}:${P.web}/` });
+setInterval(() => pool.query('select internal.tick_prepay()').catch(() => {}), 20000).unref();
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, cache-control, x-client-info, prefer, accept, accept-profile, content-profile, range', 'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'Access-Control-Max-Age': '3600' };
 // Сховище фото: файли в пам'яті, права перевіряють справжні політики бази
 const photos = new Map();
@@ -136,6 +139,8 @@ api = http.createServer(async (req, res) => {
     const st = url.pathname.match(/^\/storage\/v1\/object\/(public\/|list\/)?photos\/?(.*)$/);
     if (st) { const o = await storage(req, st[1] || '', decodeURIComponent(st[2])); if (o.file) { res.writeHead(200, { ...CORS, 'Content-Type': 'image/jpeg' }); return res.end(o.file); } if (!process.env.QUIET) console.log(`${o.status} сховище ${req.method}${o.status >= 400 ? ' ' + o.body.message : ''}`); return send(o); }
     let text = ''; req.setEncoding('utf8'); for await (const ch of req) text += ch;
+    if (url.pathname === '/functions/v1/pay') { const r = await pay(new Request(url, { method: req.method, headers: { 'content-type': req.headers['content-type'] || '' }, ...(req.method === 'POST' && { body: text }) })); res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(await r.text()); }
+    if (url.pathname.startsWith('/dev/wayforpay')) { const o = await fakePay(pool, url.pathname, text); res.writeHead(o.status, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(o.html); }
     let body; try { body = text ? JSON.parse(text) : {}; } catch { return send({ status: 400, body: { code: 'PGRST102', message: 'Empty or invalid json', details: null, hint: null } }); }
     if (req.method === 'GET' && url.pathname === '/dev/last-link') { const link = links.get((url.searchParams.get('email') || '').trim().toLowerCase()); return send(link ? { status: 200, body: { url: link } } : { status: 404, body: { message: 'Листа з посиланням ще не було' } }); }
     const m = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z0-9_]+)$/);
