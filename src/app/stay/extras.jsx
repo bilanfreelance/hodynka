@@ -54,6 +54,7 @@ function SeasonForm({ a, s }) {
 const PERS = { once: ['Один раз', 'за все бронювання', 'за раз'], night: ['Щоночі', 'за кожну ніч', 'за ніч'], guest: ['За гостя', 'з кожного один раз', 'за гостя'], guest_night: ['За гостя щоночі', 'з кожного за кожну ніч', 'гість / ніч'] };
 const IDEAS = [['Сніданок', 'pot', 'guest_night'], ['Дрова', 'flame', 'once', 5], ['Мангал', 'grill', 'once'], ['Домашня тварина', 'paw', 'night'], ['Дитяче ліжечко', 'kid', 'once'], ['Трансфер', 'car', 'once'], ['Паркінг', 'parking', 'night'], ['Прикраси до свята', 'gift', 'once']];
 const ICONS = ['pot', 'flame', 'grill', 'paw', 'kid', 'car', 'parking', 'gift', 'heart', 'music', 'washer', 'snow', 'tree', 'sparkle', 'star'];
+const ICON_T = { pot: 'Їжа', flame: 'Вогонь', grill: 'Мангал', paw: 'Тварина', kid: 'Дитина', car: 'Авто', parking: 'Паркінг', gift: 'Подарунок', heart: 'Серце', music: 'Музика', washer: 'Прання', snow: 'Сніжинка', tree: 'Дерево', sparkle: 'Блиск', star: 'Зірка' };
 const iconA = x => x.icon || 'plus';
 const Addons = withCfg('Додаткове', ({ a }) => {
   const b = a.cfg.business, all = b.addons || [];
@@ -74,7 +75,7 @@ function AddonForm({ a, s }) {
     {price > 0 && <Bill title="Приклад: двоє гостей на 3 ночі" rows={[[`${f.name.trim() || 'Послуга'}: ${money(price, cur)}${k[1]}`, money(price * k[0], cur)]]} />}
     {few && <div class="card" style="margin-top:8px;padding:4px 8px 4px 16px"><Step label="Скільки можна взяти" sub={f.max > 1 ? 'Гість обирає кількість' : 'Або бере, або ні'} value={f.max} max={99} onChange={v => up({ max: v })} /></div>}
     <Sec>Де діє</Sec><div data-k="where"><Where cfg={cfg} by="night" value={f.where} onChange={w => up({ where: w })} />{bad('where') && <div class="bad-t" role="alert">{E.where}</div>}</div>
-    <Sec>Значок</Sec><div class="pl-ic" role="group" aria-label="Значок">{ICONS.map(x => <button type="button" key={x} aria-label={x} aria-pressed={f.icon === x} onClick={() => up({ icon: f.icon === x ? null : x })}><Icon n={x} s={24} /></button>)}</div>
+    <Sec>Значок</Sec><div class="pl-ic" role="group" aria-label="Значок">{ICONS.map(x => <button type="button" key={x} aria-label={ICON_T[x]} aria-pressed={f.icon === x} onClick={() => up({ icon: f.icon === x ? null : x })}><Icon n={x} s={24} /></button>)}</div>
     <div class="card" style="margin-top:16px;padding:4px 16px"><Switch label="Пропонувати гостям" sub={f.active ? 'Видно під час бронювання' : 'Поки приховано'} checked={f.active} onChange={v => up({ active: v })} /></div>
     {foot}
   </Screen>;

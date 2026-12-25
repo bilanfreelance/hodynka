@@ -48,7 +48,16 @@ export function Sheet({ title, onClose, footer, children, sub }) {
 
 // ---------- сповіщення внизу ----------
 let push; export const toast = (text, action) => push?.({ text, action, id: Math.random() });
-export function Toasts() { const [t, set] = useState(); push = set; useEffect(() => { if (!t) return; const x = setTimeout(() => set(null), t.action ? 6000 : 3200); return () => clearTimeout(x); }, [t]); return t && <div class="toast" role="status"><div key={t.id}><span>{t.text}</span>{t.action && <button type="button" onClick={() => { set(null); t.action[1](); }}>{t.action[0]}</button>}</div></div>; }
+/** Подвійний дотик: екран уже змінився, і другий дотик потрапляє в чужу кнопку на тому самому місці (скасували й одразу «Забронювати знову»). Такий не рахуємо */
+let tap = null;
+globalThis.addEventListener?.('click', e => {
+  if (!e.isTrusted || !(e.clientX || e.clientY)) return;
+  const el = e.target.closest?.('button,a,label,input'), o = tap; tap = { el, t: e.timeStamp, x: e.clientX, y: e.clientY };
+  if (o?.el && el && o.el !== el && !o.el.isConnected && e.timeStamp - o.t < 400 && Math.hypot(e.clientX - o.x, e.clientY - o.y) < 24) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+/** Де закінчується вільне місце над нижніми кнопками чи меню: сповіщення стає над ними й нічого не закриває */
+const barTop = () => { const S = document.querySelectorAll('.sheet'), l = [...(S.length ? S[S.length - 1].querySelectorAll('.ft') : document.querySelectorAll('.scr-f,.nav,.bar'))].map(e => e.getBoundingClientRect()).filter(r => r.width && r.bottom > innerHeight - 40 && r.top > innerHeight * .45); return l.length ? innerHeight - Math.min(...l.map(r => r.top)) + 12 : 24; };
+export function Toasts() { const [t, set] = useState(), el = useRef(); push = set; useLayoutEffect(() => { if (!t) return; const f = () => { el.current && (el.current.style.bottom = barTop() + 'px'); }, x = setInterval(f, 150); f(); return () => clearInterval(x); }, [t]); useEffect(() => { if (!t) return; const x = setTimeout(() => set(null), t.action ? 6000 : 3200); return () => clearTimeout(x); }, [t]); return t && <div class="toast" role="status" ref={el}><div key={t.id}><span>{t.text}</span>{t.action && <button type="button" onClick={() => { set(null); t.action[1](); }}>{t.action[0]}</button>}</div></div>; }
 
 /** [data, error, reload, setData]; load має бути стабільним за deps */
 export function useLoad(load, deps) {

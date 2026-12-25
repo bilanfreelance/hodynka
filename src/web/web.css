@@ -68,7 +68,7 @@ a.lnk,button.lnk{text-decoration:underline;text-decoration-color:var(--line);tex
 .sheet{background:var(--card)}.mhd{display:flex;align-items:center;justify-content:space-between;height:48px;margin-bottom:8px}.mhd .rb{background:transparent}.mhd .rb[disabled]{opacity:.35;cursor:default}.sheet>.ft{border-radius:0;border-top:1px solid var(--line);margin:0 16px;padding-left:0;padding-right:0}
 
 /* clip, а не hidden: інакше фокус може прокрутити картку вбік до квітки */
-@supports(overflow:clip){.hero,.vc,.sum{overflow:clip!important}}.cab~.toast{bottom:calc(24px + var(--bot))}
+@supports(overflow:clip){.hero,.vc,.sum{overflow:clip!important}}
 
 .sheet .fld{background:var(--bg)}
 
@@ -86,7 +86,7 @@ a.lnk,button.lnk{text-decoration:underline;text-decoration-color:var(--line);tex
 .tile{width:48px;height:56px;border-radius:18px;background:var(--lil);color:var(--ti);flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center}.tile.alt{background:var(--blu)}.tile.off{background:var(--mut);color:var(--ink2)}.tile .xs{line-height:14px}
 .vr{width:100%;min-height:80px;border-radius:28px;background:var(--card);padding:12px 16px 12px 12px;display:flex;align-items:center;gap:14px;text-align:left}
 .favs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fav{height:136px;border-radius:28px;background:var(--lil2);text-decoration:none;padding:16px;display:flex;flex-direction:column;justify-content:space-between;transition:transform .15s var(--ez)}.fav.alt{background:var(--blu2)}.fav:active{transform:scale(.97)}
-.code{position:relative;height:64px}.code>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.code>div>span{height:64px;border-radius:20px;background:var(--card);border:1.5px solid transparent;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:500}.code:focus-within .cur{border-color:var(--vio)}.code.bad>div>span{border-color:var(--red)}.code input{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0 0 0 20px;border-radius:20px;background:transparent;color:transparent;caret-color:transparent;font-size:16px;outline:none}
+.code{position:relative;height:64px}.code>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.code>div>span{height:64px;border-radius:20px;background:var(--card);border:1.5px solid var(--fl);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:500}.code:focus-within .cur{border-color:var(--vio)}.code.bad>div>span{border-color:var(--red)}.code input{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0 0 0 20px;border-radius:20px;background:transparent;color:transparent;caret-color:transparent;font-size:16px;outline:none}
 .menu{position:absolute;right:0;top:56px;width:272px;border-radius:28px;background:var(--card);padding:18px 12px 12px;z-index:9;animation:h-in .2s var(--ez);box-shadow:0 0 0 1px var(--line)}
 .doc h3{font-size:16px;line-height:22px;font-weight:600;margin:18px 0 4px}.doc p{font-size:15px;line-height:22px}.doc p+p{margin-top:8px}
 .go{animation:h-fwd .28s var(--ez)}.back{animation:h-bck .28s var(--ez)}.first{animation:h-in .32s var(--ez)}
@@ -94,7 +94,7 @@ a.lnk,button.lnk{text-decoration:underline;text-decoration-color:var(--line);tex
 
 @media(max-height:720px) and (max-width:899px){.s4 .bar{position:relative;bottom:auto}}
 @media(max-width:359px){.big.m{font-size:29px;line-height:32px}.two.w{grid-template-columns:1fr}.staff{grid-template-columns:repeat(3,minmax(0,1fr))}.big{font-size:42px;line-height:42px}.sum .hr{font-size:48px}.bar .btn.pri{padding:0 18px}}
-@media(min-width:600px){.hero{min-height:320px}.hero.done{min-height:336px}.staff.many{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));margin:0;padding:0;overflow:visible}.times{grid-template-columns:repeat(6,minmax(0,1fr))}.bar{margin:auto 0 0}.toast{bottom:120px}}
+@media(min-width:600px){.hero{min-height:320px}.hero.done{min-height:336px}.staff.many{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));margin:0;padding:0;overflow:visible}.times{grid-template-columns:repeat(6,minmax(0,1fr))}.bar{margin:auto 0 0}}
 @media(min-width:900px){
  .lay{display:grid;grid-template-columns:minmax(360px,5fr) minmax(0,7fr);gap:24px;max-width:1240px;padding:24px;align-items:start}
  .em-inline .lay{padding:0;align-items:stretch}
@@ -114,7 +114,7 @@ a.lnk,button.lnk{text-decoration:underline;text-decoration-color:var(--line);tex
  .lay.cab{display:block;max-width:1040px}.cab .main{min-height:0}.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:32px;align-items:start}.cols>:last-child .sech{margin-top:14px}.cols>:only-child{max-width:600px}
  .sech{margin-top:8px}.wks{margin:0;padding:4px 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible}.wks>a{position:relative;width:auto;height:auto;aspect-ratio:1}.wks>a:nth-child(n+11){display:none}.more{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(24,20,40,.55);color:#fff;font-size:22px;font-weight:600}.times>button:hover:not([aria-pressed=true]),.days>button:hover:not([aria-pressed=true]):not(.off),.staff>button:hover:not([aria-pressed=true]):not([disabled]){background:var(--lil2)}
  .staff,.staff.many{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}.times{grid-template-columns:repeat(4,minmax(0,1fr))}.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}.det{margin-top:0;padding:28px 28px 10px}.det .hr{font-size:44px;line-height:48px}
- .toast{left:auto;right:24px;bottom:136px}
+ .toast{left:auto;right:24px}
 }
 @media(min-width:900px) and (max-width:1119px){.times{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(min-width:1120px){.pick{display:grid;grid-template-columns:minmax(0,372px) minmax(0,1fr);gap:24px;margin-top:20px;align-items:start}.pick .cal{background:var(--card);border-radius:28px;padding:12px 16px 20px;position:sticky;top:24px}.pick .times{grid-template-columns:repeat(3,minmax(0,1fr))}.pick .grp:first-child{margin-top:12px}.pick .dayh{margin-top:0}.pick .none{margin-top:12px}}

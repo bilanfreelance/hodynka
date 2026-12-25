@@ -63,6 +63,9 @@ export default async t => {
   });
 
   await section('QR: послуги й сауна', async () => {
+    { await fresh(); await clear(); const w = await live(C1), pk = (await rpc(U, 'save_package', { p_business_id: B, p: { name: 'З чаном', min_nights: 1, addon_ids: [FOOD, AD], hour_unit_id: SA, hours: 2, price: 900 } })).id; await rpc(U, 'stay_change', { p_visit_id: w.id, p: { package_id: pk } }); let m = await more(w), h = { kind: 'hour', unit_id: SA, start: D(1) + 'T19:00', duration_min: 120 };
+      eq([m.pack_left, m.addons.map(a => [a.name, a.packed, a.left])], [{ unit_id: SA, unit: 'Сауна', min: 120 }, [['Дрова', true, 2], ['Сніданок', true, 0]]], 'що вже входить у пакет'); await err(ask(w, { kind: 'addon', id: FOOD }), 'ADDON_MAX', 'сніданок із пакета вдруге не продаємо');
+      eq((await quote(w, h)).sum, 0, 'години з пакета безкоштовно'); m = await ask(w, h, { sum: 0 }); eq(m.pack_left, null, 'час обрано'); await rpc(U, 'delete_package', { p_id: pk }); await drop(w); }
     await fresh(); await clear(); const v = await live(C1), t0 = v.total, key = uuid(); eq(t0, 3200, '3 ночі по 1000 і прибирання'); let m = await more(v); eq(m.addons.map(a => [a.name, a.times, a.left]), [['Дрова', 1, 3], ['Сніданок', 4, 1]], 'сніданок: двоє на дві ночі, що лишилися');
     await q('delete from internal.outbox'); m = await ask(v, { kind: 'addon', id: AD, qty: 2 }, { key, sum: 300 }); await ask(v, { kind: 'addon', id: AD, qty: 2 }, { key, sum: 300 }); let a = await app(v); eq([a.total, m.asks.length, last(m).sum, last(m).state], [t0 + 300, 1, 300, 'new'], 'додано раз');
     ok((await one(`select count(*) from internal.outbox where kind='push'`)) > 0, 'власникові прийшло'); ok(json(await inbox()).includes('Соломія'), 'команда бачить, хто'); await err(ask(v, { kind: 'addon', id: AD, qty: 2 }), 'ADDON_MAX', 'більше, ніж є'); await err(ask(v, { kind: 'addon', id: AD }, { sum: 1 }), 'PRICE_CHANGED', 'ціну рахує база');

@@ -2,21 +2,21 @@
 // Телефон і планшет цього файла не помічають: Desk малює їм лише верхній екран стосу, як і раніше.
 import './desk.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { cnt } from '../shared/dates.js'; import { Btn, Icon, Sheet, cx, tint, useBack } from '../shared/ui.jsx'; import { BizLogo } from '../shared/photo.jsx'; import { native } from '../shared/config.js';
-import { Ctx, mainAt, useApp, useMedia } from './store.jsx'; import { NAV } from './frame.jsx'; import { useNews } from './day/news.jsx'; import { Ava, mem, openText } from './day/util.jsx';
+import { cnt } from '../shared/dates.js'; import { Btn, Icon, Sheet, cx, useBack } from '../shared/ui.jsx'; import { BizLogo } from '../shared/photo.jsx'; import { native } from '../shared/config.js';
+import { Ctx, mainAt, useApp, useMedia } from './store.jsx'; import { NAV } from './frame.jsx'; import { BizList } from './biz/switch.jsx'; import { useNews } from './day/news.jsx'; import { mem, openText } from './day/util.jsx';
 
 const MORE = [['news', 'bell', 'Події'], ['settings', 'settings', 'Налаштування']], KEYS = [...NAV, ...MORE].map(x => x[0]);
-/** Бізнеси людини: перейти в інший або в налаштування */
+/** Бізнеси людини: перейти в інший, додати ще або в налаштування */
 export function BizPick({ onClose }) {
-  const { me, biz, switchBiz, go, wide, nav } = useApp();
-  return <Sheet title="Твої бізнеси" onClose={onClose}><div class="col g8">{me.businesses.map((b, i) => <button type="button" key={b.id} class="vrow" style="background:var(--card);padding:12px" aria-current={b.id === biz.id || undefined} onClick={() => { onClose(); if (b.id !== biz.id) switchBiz(b.id); }}><Ava name={b.name} t={tint(i)} /><span class="t2 grow cut">{b.name}</span>{b.id === biz.id && <Icon n="check" />}</button>)}<Btn kind="card" icon="settings" onClick={() => { onClose(); wide ? nav('settings') : go('settings'); }}>Налаштування</Btn></div></Sheet>;
+  const { me, go, wide, nav } = useApp(), n = me.businesses.length;
+  return <Sheet title={n > 1 ? 'Обери бізнес' : 'Твої бізнеси'} sub={n > 1 ? 'Записи, клієнти й гроші в кожного свої' : null} onClose={onClose}><div class="col g8"><BizList onGo={onClose} /><Btn kind="card" icon="settings" onClick={() => { onClose(); wide ? nav('settings') : go('settings'); }}>Налаштування</Btn></div></Sheet>;
 }
 export function Side() {
-  const { me, biz, cfg, today, now, stack, nav, goFrom, theme, setTheme } = useApp(), [pick, setPick] = useState(false), news = useNews(), many = me.businesses.length > 1, main = stack[mainAt(stack)], on = KEYS.includes(main.name) ? main.name : 'biz', b = cfg?.business || biz, dark = theme === 'dark';
+  const { me, biz, cfg, today, now, stack, nav, goFrom, theme, setTheme } = useApp(), [pick, setPick] = useState(false), news = useNews(), main = stack[mainAt(stack)], on = KEYS.includes(main.name) ? main.name : 'biz', b = cfg?.business || biz, dark = theme === 'dark';
   // У відкритому дні календаря новий запис одразу на цей день
   const add = () => { const c = mem.cal; goFrom(main.k, 'new', main.name === 'calendar' && c?.view === 'day' && c.date >= today ? { date: c.date } : {}); };
   const item = ([k, i, t]) => <button type="button" key={k} class="sd-i" aria-current={on === k ? 'page' : undefined} onClick={() => nav(k)}><Icon n={i} s={21} /><span class="grow cut">{t}</span>{k === 'news' && news.unread > 0 && <i class="sd-n" role="img" aria-label={cnt(news.unread, 'нова подія', 'нові події', 'нових подій')}>{news.unread > 99 ? '99+' : news.unread}</i>}</button>;
-  return <aside class="sd"><button type="button" class="sd-b" aria-label={many ? `${b.name}, обрати бізнес` : `${b.name}, налаштування`} onClick={() => many ? setPick(true) : nav('settings')}><BizLogo biz={b} /><span class="grow"><span class="row g4"><span class="t2 cut">{b.name}</span>{many && <Icon n="down" s={16} />}</span>{cfg && <span class="xs dim sd-o">{openText(cfg, today, now)}</span>}</span></button>
+  return <aside class="sd"><button type="button" class="sd-b" aria-label={`${b.name}, обрати або додати бізнес`} aria-haspopup="dialog" onClick={() => setPick(true)}><BizLogo biz={b} /><span class="grow"><span class="row g4"><span class="t2 cut">{b.name}</span><Icon n="down" s={16} /></span>{cfg && <span class="xs dim sd-o">{openText(cfg, today, now)}</span>}</span></button>
     <button type="button" class="sd-new" disabled={!cfg} onClick={add}><Icon n="plus" s={22} />Новий запис</button>
     <nav aria-label="Головне меню" class="sd-l">{NAV.map(item)}<span class="sd-gap" />{MORE.map(item)}<button type="button" class="sd-i" onClick={() => setTheme(dark ? 'light' : 'dark')}><Icon n={dark ? 'sun' : 'moon'} s={21} /><span class="grow cut">{dark ? 'Світла тема' : 'Темна тема'}</span></button></nav>
     {pick && <BizPick onClose={() => setPick(false)} />}</aside>;

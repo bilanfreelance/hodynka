@@ -80,7 +80,7 @@ export function Flow({ biz, slug, off, reload, kit }) {
 
   const closed = !biz.accepts_online;
   return <div class={cx('lay', 's' + real, coverClass(biz.cover))} key={real}>
-    <div class="side">{real === 3 ? <Summary biz={biz} slot={slot} pick={pick} list={list} sel={sel} dir={dir} /> : <BizHero biz={biz} off={off} foot={real === 2 && <Chosen biz={biz} list={list} sel={sel} mins={mins} />} />}</div>
+    <div class="side">{real === 3 ? <Summary biz={biz} slot={slot} pick={pick} list={list} sel={sel} dir={dir} fee={kit?.fee} /> : <BizHero biz={biz} off={off} foot={real === 2 && <Chosen biz={biz} list={list} sel={sel} mins={mins} fee={kit?.fee} />} />}</div>
     <div class="main">
       {real === 1 && <><div class={cx('body', dir)}>
         <Mine slug={slug} />
@@ -116,14 +116,15 @@ function Service({ biz, s, on, min, toggle, setMin, kit }) {
   return <div class={cx('svc', on && 'on')}><button type="button" aria-pressed={on} onClick={toggle}>{kit?.lead(s)}<span class="sx"><span class="t2 sn">{s.name}</span><span class="sm dim sd"><Icon n="clock" s={16} />{r ? `${len(r.min)}${r.max > r.min ? ' – ' + len(r.max) : ''}` : len(s.duration_min)}</span><span class="t2 sp">{varies(biz, s) && 'від '}{price}</span></span><span class="mark"><Icon key={on} n={on ? 'check' : 'plus'} s={18} w={on ? 2 : 1.6} /></span></button>
     {on && r && r.max > r.min && <div class="how"><span class="sm grow">Тривалість</span><Round icon="minus" label="Менше часу" disabled={min <= r.min} onClick={() => setMin(Math.max(r.min, min - r.step))} /><span class="t2" aria-live="polite" style="min-width:92px;text-align:center">{len(min)}</span><Round icon="plus" label="Більше часу" disabled={min + r.step > r.max} onClick={() => setMin(min + r.step)} /></div>}{kit?.more(s, on)}</div>;
 }
-const Chosen = ({ biz, list, sel, mins }) => <div style="border-top:1px solid var(--card);padding-top:16px"><div class="sm" style="color:var(--ti2);margin-bottom:8px">Ваш візит, {len(mins)}</div>{list.map(s => <div class="row p w5" style="justify-content:space-between;gap:16px;padding:3px 0"><span>{s.name}</span><span style="white-space:nowrap">{varies(biz, s) && 'від '}{money(fromPrice(biz, s, sel[s.id]), biz.currency)}</span></div>)}</div>;
+const Chosen = ({ biz, list, sel, mins, fee = () => 0 }) => <div style="border-top:1px solid var(--card);padding-top:16px"><div class="sm" style="color:var(--ti2);margin-bottom:8px">Ваш візит, {len(mins)}</div>{list.map(s => <div class="row p w5" style="justify-content:space-between;gap:16px;padding:3px 0"><span>{s.name}</span><span style="white-space:nowrap">{varies(biz, s) && 'від '}{money(fromPrice(biz, s, sel[s.id]), biz.currency)}</span></div>)}{list.some(fee) && <div class="row p w5" style="justify-content:space-between;gap:16px;padding:3px 0"><span>Прибирання</span><span style="white-space:nowrap">{money(list.reduce((a, s) => a + fee(s), 0), biz.currency)}</span></div>}</div>;
 
-function Summary({ biz, slot, pick, list, sel, dir }) {
-  const i = pick ? biz.staff.indexOf(pick) : 0, prices = list.map(s => fromPrice(biz, s, sel[s.id], pick)), one = list.length === 1;
+function Summary({ biz, slot, pick, list, sel, dir, fee = () => 0 }) {
+  const clean = list.reduce((a, s) => a + fee(s), 0);
+  const i = pick ? biz.staff.indexOf(pick) : 0, prices = list.map(s => fromPrice(biz, s, sel[s.id], pick)), one = list.length === 1 && !clean;
   return <section class={cx('sum', dir)} aria-label="Ваш вибір">{isPhoto(biz.cover) ? <Photo src={photoUrl(biz.cover)} /> : <Flower size={520} turn={18} />}
     <div class="row" style="align-items:flex-end;justify-content:space-between;gap:12px"><div><p class="sm d2">{full(slot.local)}</p><p class="hr">{slot.local.slice(11)}</p></div><p class="sm d2" style="margin-bottom:4px">до {endOf(slot)}</p></div>
     <div style="margin-top:18px">{pick ? <Who name={pick.name} photo={pick.photo} i={i} bg="var(--card)" sub={[levelName(pick), biz.name].filter(Boolean).join(', ')} dim="var(--ti2)" /> : <><div class="t2">{biz.name}</div><div class="sm d2">{slot.staff.length > 1 ? 'Кожну послугу виконає вільний майстер' : biz.locations?.[0]?.address || ''}</div></>}</div>
-    <div class="col" style="margin-top:16px;border-top:1px solid var(--card);padding-top:12px;gap:6px">{list.map(s => <div class="ln" key={s.id}><span>{s.name}{range(s) ? ', ' + len(sel[s.id]) : ''}</span>{one && <span>{money(slot.total, biz.currency)}</span>}</div>)}{!one && <div class="ln t1" style="margin-top:4px;font-size:18px;line-height:24px"><span>Разом</span><span>{money(slot.total, biz.currency)}</span></div>}</div>
+    <div class="col" style="margin-top:16px;border-top:1px solid var(--card);padding-top:12px;gap:6px">{list.map(s => <div class="ln" key={s.id}><span>{s.name}{range(s) ? ', ' + len(sel[s.id]) : ''}</span>{one ? <span>{money(slot.total, biz.currency)}</span> : clean > 0 && list.length === 1 && <span>{money(slot.total - clean, biz.currency)}</span>}</div>)}{clean > 0 && <div class="ln"><span>Прибирання</span><span>{money(clean, biz.currency)}</span></div>}{!one && <div class="ln t1" style="margin-top:4px;font-size:18px;line-height:24px"><span>Разом</span><span>{money(slot.total, biz.currency)}</span></div>}</div>
   </section>;
 }
 
@@ -138,7 +139,7 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
     if (busy.current) return;
     const ceE = biz.extra?.cert && certErr(f);
     if (nameE || phE || emE || ceE || !f.agree) { setTried(true); setTimeout(() => document.getElementById(nameE ? 'name' : phE ? 'phone' : emE ? 'email' : ceE ? 'cert' : 'agree')?.focus(), 0); return; }
-    if (trap.current?.checked) return setErr((stay ? 'Не вдалося забронювати' : 'Не вдалося записатися') + '. Зателефонуйте, будь ласка, у заклад.');             // невидиме поле заповнюють лише боти
+    if (trap.current?.checked) return setErr((stay || rent ? 'Не вдалося забронювати' : 'Не вдалося записатися') + '. Зателефонуйте, будь ласка, у заклад.');             // невидиме поле заповнюють лише боти
     busy.current = true; setErr(null);
     try { if (prove && !(acct && getSession())) { if (!getSession()) { await sendCode(f.email); busy.current = false; return setAsk(true); } await join(); } } catch (e) { busy.current = false; return setErr(errVy(e) + '.'); }
     const client = { name: f.name.trim(), ...(by === 'phone' && { phone: phoneFull(f.phone) }), ...(f.email.trim() && { email: f.email.trim().toLowerCase(), ...(f.promo && { promo: true }) }), ...plusClient(biz, f, friend) };
@@ -164,7 +165,7 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
   };
   const show = tried, mailF = <Field2 id="email" icon={<Mark n="mail" ok={!mailErr(f.email)} a={by === 'phone' ? 'var(--lem)' : 'var(--blu)'} />} label={by === 'phone' && !mailMust ? 'Пошта, необовʼязково' : 'Електронна пошта'} type="email" inputMode="email" autoComplete="email" placeholder={mailMust ? 'На неї прийде код' : by === 'phone' ? 'Для підтвердження' : 'name@example.com'} value={f.email} onInput={v => put({ email: v })} error={show && emE} />;
   return <><form class={cx('body', dir)} onSubmit={e => { e.preventDefault(); document.getElementById('send')?.click(); }} noValidate>
-    {price != null && <p class="note warn" role="alert" style="margin:0 0 12px"><Icon n="card" s={20} /><span>Поки ви {stay || rent ? 'бронювали' : 'записувалися'}, ціна змінилася: було {nb(money(price, biz.currency))}, тепер {nb(money(slot.total, biz.currency))}. Якщо все гаразд, натисніть «{stay ? 'Забронювати' : 'Записатися'}» ще раз.</span></p>}
+    {price != null && <p class="note warn" role="alert" style="margin:0 0 12px"><Icon n="card" s={20} /><span>Поки ви {stay || rent ? 'бронювали' : 'записувалися'}, ціна змінилася: було {nb(money(price, biz.currency))}, тепер {nb(money(slot.total, biz.currency))}. Якщо все гаразд, натисніть «{stay || rent ? 'Забронювати' : 'Записатися'}» ще раз.</span></p>}
     <FriendNote biz={biz} friend={friend} hints={hints} />
     <div class="form" style="margin-top:var(--ft,0)">
       {need === 'any' && <Segmented label="Як з вами звʼязатися" value={f.by} options={[['phone', 'Телефон'], ['email', 'Пошта']]} onChange={v => put({ by: v })} />}
@@ -176,10 +177,10 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
       <CertField biz={biz} f={f} put={put} show={show} />
     </div>
     <label class={cx('ok', show && !f.agree && 'bad')} style="margin-top:8px"><input id="agree" type="checkbox" checked={f.agree} onChange={e => put({ agree: e.currentTarget.checked })} aria-invalid={show && !f.agree || undefined} /><i><Icon n="check" s={18} w={2.2} /></i><span>{stay?.agree || 'Погоджуюся на обробку моїх даних.'} <a class="lnk" href={EMBED ? BASE + '#privacy' : '#privacy'} {...(EMBED ? outside : {})}>{stay ? 'обробкою моїх даних' : 'Докладніше'}</a></span></label>
-    {show && !f.agree && <p class="err" role="alert" style="padding:0 4px 0 42px">Поставте позначку: без згоди ми не можемо зберегти {stay ? 'бронювання' : 'запис'}</p>}
+    {show && !f.agree && <p class="err" role="alert" style="padding:0 4px 0 42px">Поставте позначку: без згоди ми не можемо зберегти {stay || rent ? 'бронювання' : 'запис'}</p>}
     <PromoAgree f={f} put={put} />
     <PayNote biz={biz} total={slot.total} stay={!!stay} />
-    <Clock tz={biz.tz} at={slot.at} />
+    {!stay && <Clock tz={biz.tz} at={slot.at} />}
     <input ref={trap} type="checkbox" name="confirm_all" tabIndex={-1} aria-hidden="true" style="position:absolute;left:-9999px;opacity:0" />
     <button type="submit" hidden />
   </form>
