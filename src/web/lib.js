@@ -165,6 +165,9 @@ const ACC = ['понеділок', 'вівторок', 'середу', 'четв
 /** «на середу, 13 січня» */
 export const onDay = s => `${ACC[wd(s) - 1]}, ${dm(s)}`;
 
+/** Дати проживання: «9–11 січня», «30 грудня – 2 січня» */
+export const span = (a, b) => a.slice(0, 7) === b.slice(0, 7) ? `${+a.slice(8)}–${dm(b)}` : `${nb(dm(a))} – ${nb(dm(b))}`;
+
 export { phoneErr, phoneFull, phoneParse, showPhone } from '../shared/phone.jsx';
 export const mailErr = v => !v.trim() ? 'Напишіть адресу пошти' : !v.includes('@') ? 'В адресі бракує знака @' : /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) ? '' : 'Перевірте адресу, після @ має бути щось на зразок gmail.com';
 
@@ -172,7 +175,7 @@ export const mailErr = v => !v.trim() ? 'Напишіть адресу пошт�
 const stamp = s => new Date(s).toISOString().replace(/[-:]|\.\d{3}/g, '');
 const esc = s => String(s).replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
 const fold = line => { const out = []; let cur = '', n = 0; for (const c of line) { const b = new TextEncoder().encode(c).length; if (n + b > 74) { out.push(cur); cur = ' '; n = 1; } cur += c; n += b; } out.push(cur); return out.join('\r\n'); };
-const what = v => v.items.map(i => i.service).join(', ');
+export const what = v => v.items.map(i => i.service).join(', ');
 const whoAll = v => [...new Set(v.items.flatMap(i => i.resources).filter(r => r.kind === 'staff').map(r => r.name))];
 export { whoAll };
 export const icsText = (v, url) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Hodynka//Booking//UK', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${v.visit_id}@hodynka`, `SEQUENCE:${v.version || 0}`, `DTSTAMP:${stamp(Date.now())}`, `DTSTART:${stamp(v.starts_at)}`, `DTEND:${stamp(v.ends_at)}`, `SUMMARY:${esc(v.business + ': ' + what(v))}`, `DESCRIPTION:${esc([whoAll(v).join(', '), url && 'Перенести чи скасувати: ' + url].filter(Boolean).join('\n'))}`, ...(v.address ? [`LOCATION:${esc(v.address)}`] : []), ...(url ? [`URL:${url}`] : []), 'STATUS:CONFIRMED', 'END:VEVENT', 'END:VCALENDAR', ''].map(fold).join('\r\n');

@@ -54,12 +54,12 @@ export function Works({ biz }) {
     <div class="wks">{all.map((w, i) => <a key={w} href={photoUrl(w)} target="_blank" rel="noopener" aria-label={`Робота ${i + 1} з ${all.length}`} onClick={e => { if (EMBED === 'inline') return; e.preventDefault(); open(i); }}><img src={photoUrl(w)} alt="" loading="lazy" decoding="async" />{i === 9 && all.length > 10 && <span class="more">+{all.length - 9}</span>}</a>)}</div>
     {at != null && <Viewer all={all} at={at} close={() => open(null)} />}</section>;
 }
-function Viewer({ all, at, close }) {
+export function Viewer({ all, at, close, word = 'Робота' }) {
   const el = useRef(), [n, set] = useState(at); useBack(close);
   const to = i => el.current?.children[i]?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
   useLayoutEffect(() => { const was = document.activeElement, o = document.body.style.overflow; el.current.scrollLeft = at * el.current.clientWidth; el.current.focus(); document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = o; was?.focus?.(); }; }, []);
-  return createPortal(<div class="vw" role="dialog" aria-modal="true" aria-label={`Робота ${n + 1} з ${all.length}`} onKeyDown={e => { if (e.key === 'ArrowRight') { e.preventDefault(); to(n + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); to(n - 1); } }}>
-    <div class="vws" ref={el} tabIndex={-1} onScroll={e => set(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>{all.map((w, i) => <div key={w} onClick={e => e.target === e.currentTarget && close()}><img src={photoUrl(w)} alt={`Робота ${i + 1}`} loading={Math.abs(i - at) < 2 ? 'eager' : 'lazy'} /></div>)}</div>
+  return createPortal(<div class="vw" role="dialog" aria-modal="true" aria-label={`${word} ${n + 1} з ${all.length}`} onKeyDown={e => { if (e.key === 'ArrowRight') { e.preventDefault(); to(n + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); to(n - 1); } }}>
+    <div class="vws" ref={el} tabIndex={-1} onScroll={e => set(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>{all.map((w, i) => <div key={w} onClick={e => e.target === e.currentTarget && close()}><img src={photoUrl(w)} alt={`${word} ${i + 1}`} loading={Math.abs(i - at) < 2 ? 'eager' : 'lazy'} /></div>)}</div>
     <span class="pill vwn">{n + 1} з {all.length}</span><Round icon="x" label="Закрити" class="vwx" onClick={close} />{all.length > 1 && <><Round icon="back" label="Попереднє" class="vwa l" disabled={!n} onClick={() => to(n - 1)} /><Round icon="next" label="Наступне" class="vwa r" disabled={n === all.length - 1} onClick={() => to(n + 1)} /></>}
   </div>, document.body);
 }

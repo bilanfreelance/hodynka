@@ -1,0 +1,68 @@
+// Крок «Ваше проживання»: про місце, пакети, додаткові послуги, сауна чи чан на годину. Ціну щоразу рахує база
+import { useMemo, useState } from 'preact/hooks';
+import { ICONS } from '../../shared/icons.js'; import { Btn, Icon, Round, Sheet, Skeleton, cx } from '../../shared/ui.jsx'; import { addDays, cnt, diffDays, dayNum, dur as len, full, money, wd, WD } from '../../shared/dates.js';
+import { errVy, nb, range, useSlots } from '../lib.js'; import { AMEN, Fields, Near, Photos, Pic, at, cancelText, fits, plus, rulesOf, why } from './kit.jsx';
+
+const PER = { once: '', night: ' за ніч', guest: ' з гостя', guest_night: ' з гостя за ніч' };
+export const packFits = (k, u, n) => (!k.unit_ids.length || k.unit_ids.includes(u.id)) && n >= k.min_nights;
+/** Чи час у межах проживання */
+export const inside = (h, w) => h.start >= `${w.from}T${w.ci}` && plus(h.start, h.duration_min) <= `${w.to}T${w.co}`;
+const ico = n => ICONS[n] ? n : 'sparkle';
+
+export const Rules = ({ u }) => <ul class="su-r">{rulesOf(u).map(([i, t, ok]) => <li key={i} class={ok ? '' : 'no'}><Icon n={i} s={20} />{t}</li>)}</ul>;
+/** Умови одним списком: у картці місця й у шторці «правила проживання» */
+export const Terms = ({ u, q, now, cur }) => <dl class="su-d"><div><Icon n="key" /><dt>Заїзд</dt><dd>з {q?.check_in || u.check_in}</dd></div><div><Icon n="door" /><dt>Виїзд</dt><dd>до {q?.check_out || u.check_out}</dd></div>
+  <div><Icon n="repeat" /><dt>Змінити чи скасувати</dt><dd>{q ? cancelText(q.cancel_until, now) : 'за правилами закладу'}</dd></div>{(q?.deposit ?? u.deposit) > 0 && <div><Icon n="lock" /><dt>Застава</dt><dd>{money(q?.deposit ?? u.deposit, cur)}<small>Не входить у суму. Повертають після виїзду, якщо все ціле</small></dd></div>}</dl>;
+export const RulesSheet = ({ u, q, now, cur, biz, onClose }) => <Sheet title="Правила проживання" sub={u.name} onClose={onClose}><Terms u={u} q={q} now={now} cur={cur} /><Rules u={u} />{q?.prepay && <p class="p dim" style="margin-top:16px">Щоб підтвердити бронювання, треба сплатити {money(q.prepay.amount, cur)} онлайн.</p>}{biz.phone && <p class="p dim" style="margin-top:12px">Маєте питання? Зателефонуйте в заклад: <a class="lnk" href={'tel:' + biz.phone}>{nb(biz.phone)}</a></p>}</Sheet>;
+
+function Packs({ list, u, n, cur, value, set, units, left, hoursOf }) {
+  return <section aria-label="Пакети"><div class="sech"><h2 class="h2">Пакети</h2></div><div class="col g8" role="group" aria-label="Пакет">{list.map(k => {
+    const ok = n >= k.min_nights, on = value === k.id, h = k.hour_unit_id && units.find(x => x.id === k.hour_unit_id);
+    return <div key={k.id} class={cx('su-pk', on && 'on', !ok && 'off')}><button type="button" aria-pressed={on} disabled={!ok} onClick={() => set(on ? null : k.id)}><span class="su-ci" style="background:var(--lem);color:var(--ti)"><Icon n="gift" s={20} /></span><span class="grow"><span class="t2" style="display:block">{k.name}</span>{k.text && <span class="sm dim" style="display:block">{k.text}</span>}<span class="t2" style="display:block;margin-top:4px">+{money(k.price, cur)}{!ok && <span class="sm dim">, від {k.min_nights} ночей</span>}</span></span><span class="su-o"><Icon n="check" s={16} w={2.2} /></span></button>
+      {on && h && left > 0 && <div class="su-pl"><p class="sm">У пакет входить {nb(len(k.hours * 60))}: {h.name}. Час ще не обрано.</p><Btn class="dark s" onClick={() => hoursOf(h)}>Обрати час</Btn></div>}</div>;
+  })}</div></section>;
+}
+function Adds({ list, cur, adds, set, inPack }) {
+  return <section aria-label="Додатково"><div class="sech"><h2 class="h2">Додати до проживання</h2></div><div class="su-as">{list.map(a => {
+    const v = adds[a.id] || 0, free = inPack.includes(a.id), txt = <span class="grow"><span class="t2" style="display:block">{a.name}</span><span class="sm dim">{free ? 'Уже входить у пакет' : money(a.price, cur) + PER[a.per]}</span></span>, i = <span class="su-ci"><Icon n={ico(a.icon)} s={20} /></span>;
+    if (free) return <div class="su-c" key={a.id}>{i}{txt}<Icon n="check" /></div>;
+    return a.max_qty > 1 ? <div class="su-c" key={a.id}>{i}{txt}<Round icon="minus" label={a.name + ': менше'} disabled={!v} onClick={() => set({ ...adds, [a.id]: v - 1 })} /><span class="t1" aria-live="polite">{v}</span><Round icon="plus" label={a.name + ': більше'} disabled={v >= a.max_qty} onClick={() => set({ ...adds, [a.id]: v + 1 })} /></div>
+      : <button type="button" class={cx('su-c', v && 'on')} key={a.id} aria-pressed={!!v} onClick={() => set({ ...adds, [a.id]: v ? 0 : 1 })}>{i}{txt}<span class="su-o"><Icon n="check" s={16} w={2.2} /></span></button>;
+  })}</div></section>;
+}
+/** Година сауни чи чана в межах проживання */
+export function HourSheet({ biz, h, w, picks, left, add, onClose }) {
+  const s = biz.services.find(x => x.id === h.service_id), r = s && range(s) || { min: h.min_hours * 60, max: h.max_hours * 60, step: 60 }, cur = biz.currency, today = w.today;
+  const [m, setM] = useState(Math.min(r.max, Math.max(r.min, left || r.min))), ds = useMemo(() => Array.from({ length: Math.min(60, diffDays(w.from, w.to) + 1) }, (_, i) => addDays(w.from, i)), [w.from, w.to]);
+  const [day, setDay] = useState(null), [slot, setSlot] = useState(null), sl = useSlots({ p_business_id: biz.id, p_items: [{ service_id: h.service_id, duration_min: m }] }, today, w.to);
+  const mine = picks.filter(p => p.unit_id === h.id), of = d => { const x = sl.day(d); return { ...x, list: x.list.filter(t => inside({ start: t.local, duration_min: m }, w) && !mine.some(p => p.start < plus(t.local, m + h.gap_min) && plus(p.start, p.duration_min + h.gap_min) > t.local)) }; };
+  const auto = day || ds.find(d => of(d).list.length) || ds[0], x = of(auto), wait = !day && ds.some(d => of(d).busy) && !x.list.length, on = slot && x.list.find(t => t.at === slot.at), paid = Math.max(0, m - left);
+  return <Sheet title={h.name} sub={[fits(h.guests), money(h.price, cur) + ' за годину', h.cleaning > 0 && 'прибирання ' + nb(money(h.cleaning, cur))].filter(Boolean).join(', ')} onClose={onClose} footer={<><div class="grow" aria-live="polite" style="padding-left:4px"><div class="t1">{on ? left >= m ? 'У пакеті' : '+' + (left > 0 ? nb(money(Math.round(on.total * paid / m), cur)) : money(on.total, cur)) : 'Оберіть час'}</div><div class="sm dim">{on ? at(on.local) : len(m)}</div></div><Btn disabled={!on} onClick={() => { add({ unit_id: h.id, start: on.local, duration_min: m }); onClose(); }}>Додати</Btn></>}>
+    {left > 0 && <p class="note warn" style="margin-bottom:12px"><Icon n="gift" s={20} /><span>{nb(len(left))} входить у ваш пакет. Довше можна з доплатою.</span></p>}
+    {r.max > r.min && <div class="su-c"><span class="grow t2">Скільки часу</span><Round icon="minus" label="Менше часу" disabled={m <= r.min} onClick={() => { setM(m - r.step); setSlot(null); }} style="background:var(--mut)" /><span class="t2" aria-live="polite" style="min-width:52px;text-align:center">{len(m)}</span><Round icon="plus" label="Більше часу" disabled={m + r.step > r.max} onClick={() => { setM(m + r.step); setSlot(null); }} style="background:var(--mut)" /></div>}
+    <div class="scroll-x" role="group" aria-label="День" style="margin-top:12px">{ds.map(d => <button type="button" class="chip su-day" key={d} aria-pressed={d === auto} onClick={() => { setDay(d); setSlot(null); }}>{WD[wd(d) - 1]}, {dayNum(d)}</button>)}</div>
+    <h3 class="t2" style="margin:16px 4px 10px">{full(auto)}</h3>
+    {x.e ? <p class="err" role="alert">{errVy(x.e)}. <button type="button" class="lnk" onClick={sl.retry}>Спробувати ще</button></p> : x.busy || wait ? <Skeleton h={48} n={2} /> : x.list.length ? <div class="times">{x.list.map(t => <button type="button" key={t.at} aria-pressed={slot?.at === t.at} onClick={() => setSlot(t)}>{t.local.slice(11, 16)}</button>)}</div>
+      : <p class="p dim" style="padding:4px 4px 12px">{auto === w.from ? `Цього дня після заїзду о ${w.ci} вільного часу немає. Оберіть інший день.` : auto === w.to ? `Цього дня до виїзду о ${w.co} вільного часу немає. Оберіть інший день.` : 'Цього дня вільного часу немає. Оберіть інший.'}</p>}
+  </Sheet>;
+}
+
+export function Place({ biz, u, st, q, now, note, fields, near, set, openHour, all }) {
+  const cur = biz.currency, r = q.d, n = diffDays(st.from, st.to), packs = (biz.packages || []).filter(k => !k.unit_ids.length || k.unit_ids.includes(u.id)), adds = (biz.addons || []).filter(a => !a.unit_ids.length || a.unit_ids.includes(u.id)), hours = biz.units.filter(x => x.by === 'hour');
+  const pack = st.pack, bad = r?.why === 'SLOT_TAKEN' || r?.why === 'OUTSIDE_HOURS', left = r?.package_min_left || 0;
+  return <>{note && <p class="note warn" role="alert" style="margin-bottom:12px"><Icon n="bell" s={20} /><span>{note}</span></p>}
+    <div class="su-top"><Pic u={u} s={88} off={r && !r.ok && r.why === 'DATES_TAKEN'} /><div class="grow"><p class="t2">{fits(u.guests)}</p>{u.note && <p class="p dim" style="margin-top:2px;overflow-wrap:anywhere">{u.note}</p>}</div></div>
+    <Photos u={u} />
+    <Fields {...fields} />
+    {q.e && !r && <p class="note warn" role="alert"><Icon n="wifi" s={20} /><span>{errVy(q.e)}. <button type="button" class="lnk" onClick={q.again}>Спробувати ще</button></span></p>}
+    {r?.why && !bad && <div class="su-bad" role="alert"><p class="t2">{why(r, u)}</p><Near list={r.near} cur={cur} pick={near} />{!r.near?.length && r.why === 'DATES_TAKEN' && <p class="sm">Найближчим часом вільних дат немає</p>}{all && <Btn kind="sec" class="s" style="margin-top:10px" onClick={all}>Подивитися інші місця</Btn>}</div>}
+    <section aria-label="Умови" class="card su-box"><Terms u={u} q={r} now={now} cur={cur} /></section>
+    {u.amenities.length > 0 && <section aria-label="Зручності"><div class="sech"><h2 class="h2">Зручності</h2></div><ul class="su-r">{u.amenities.map(a => <li key={a}><Icon n={a} s={20} />{AMEN[a] || a}</li>)}</ul></section>}
+    <section aria-label="Правила"><div class="sech"><h2 class="h2">Правила</h2></div><Rules u={u} /></section>
+    {packs.length > 0 && <Packs list={packs} u={u} n={n} cur={cur} value={pack?.id} set={x => set({ pkg: x })} units={biz.units} left={left} hoursOf={openHour} />}
+    {adds.length > 0 && <Adds list={adds} cur={cur} adds={st.adds} set={x => set({ adds: x })} inPack={pack?.addon_ids || []} />}
+    {hours.length > 0 && <section aria-label="На годину"><div class="sech"><h2 class="h2">{hours.length === 1 ? hours[0].name + ' на час' : 'Відпочинок на годину'}</h2></div><div class="su-as">{hours.map(h => { const mine = st.hrs.filter(x => x.unit_id === h.id); return <div key={h.id} class="su-hr"><div class="su-c"><Pic u={h} s={44} /><span class="grow"><span class="t2" style="display:block">{h.name}</span><span class="sm dim">{money(h.price, cur)} за годину{h.min_hours > 1 && `, від ${nb(h.min_hours + " год")}`}</span></span><button type="button" class="chip" aria-label={h.name + ': обрати час'} onClick={() => openHour(h)}><Icon n="plus" s={18} />Час</button></div>
+      {mine.map(x => { const no = bad && r.hint?.slice(0, 16) === x.start; return <div class={cx('su-x', no && 'bad')} key={x.start}><Icon n={no ? 'bell' : 'clock'} s={18} /><span class="grow">{at(x.start)}, {len(x.duration_min)}{no && <b>{why(r)}</b>}</span><Round icon="x" s={18} label={`Прибрати: ${h.name}, ${at(x.start)}`} onClick={() => set({ hrs: st.all.filter(y => y !== x) })} /></div>; })}</div>; })}</div>
+      {st.lost > 0 && <p class="sm dim" style="margin:8px 4px 0">{cnt(st.lost, 'обраний час не потрапляє', 'обрані години не потрапляють', 'обраних годин не потрапляють')} в нові дати, тому в суму не входить.</p>}</section>}
+  </>;
+}

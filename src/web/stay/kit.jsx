@@ -1,0 +1,70 @@
+// Спільне для сторінки оренди: назви, картинка місця, правила, рядки ціни, запити
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { ICONS } from '../../shared/icons.js'; import { photoUrl } from '../../shared/photo.jsx'; import { Icon, Round, cx } from '../../shared/ui.jsx'; import { addDays, cnt, diffDays, dm, mins, money, WDF, wd } from '../../shared/dates.js';
+import { call, errVy, nb, outside, span } from '../lib.js'; import { Viewer } from '../parts.jsx';
+
+const TONE = { cabin: 'lil', flat: 'blu', bed: 'lem', bunk: 'lil', dome: 'blu', tent: 'lem', sauna: 'lil', tub: 'blu', gazebo: 'lem', pool: 'lil', other: 'blu' };
+export const kindIcon = k => ICONS[k] ? k : 'home';
+export const NIGHTS = ['ніч', 'ночі', 'ночей'], GUESTS = ['гість', 'гості', 'гостей'];
+export const nights = n => cnt(n, ...NIGHTS);
+export const people = (g, k) => [cnt(g - k, 'дорослий', 'дорослі', 'дорослих'), k > 0 && cnt(k, 'дитина', 'дитини', 'дітей')].filter(Boolean).join(', ');
+/** Скільки вміщує: «До 4 гостей» */
+export const fits = n => n === 1 ? 'Для 1 гостя' : `До ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'гостя' : 'гостей'}`;
+export const AMEN = { net: 'Wi-Fi', parking: 'Парковка', pot: 'Кухня', shower: 'Душ', flame: 'Камін', grill: 'Мангал', snow: 'Кондиціонер', tv: 'Телевізор', washer: 'Пральна', view: 'Краєвид', pool: 'Басейн', tree: 'Зелений двір' };
+/** Правила місця: [іконка, текст, дозволено] */
+export const rulesOf = u => { const r = u.rules || {}; return [['paw', r.pets ? 'Можна з тваринами' : 'Без тварин', r.pets], ['smoke', r.smoking ? 'Можна курити' : 'Не курити', r.smoking], ['kid', r.kids === false ? 'Лише дорослі' : 'Можна з дітьми', r.kids !== false], ['music', r.party ? 'Можна святкувати' : 'Без вечірок', r.party], ...(r.quiet ? [['moon', 'Тиша після ' + r.quiet, true]] : [])]; };
+export const wdShort = d => WDF[wd(d) - 1].toLowerCase();
+/** «9 січня о 14:00» із місцевого часу */
+export const at = l => `${dm(l)} о\u00a0${l.slice(11, 16)}`;
+export const cancelText = (until, now) => !until || until.slice(0, 16) <= now ? 'Лише через заклад' : 'Самостійно до ' + at(until);
+export const plus = (local, min) => { const m = mins(local) + min; return addDays(local.slice(0, 10), Math.floor(m / 1440)) + `T${String(Math.floor(m % 1440 / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+
+/** Картинка місця: перше фото, якщо воно є, інакше іконка виду. Решту фото просимо, лише коли їх відкрили */
+export function Pic({ u, s = 72, off }) {
+  const [bad, set] = useState(false), p = u.photos?.[0];
+  return <span class={cx('su-p', off && 'off')} aria-hidden="true" style={{ width: s, height: s, '--a': `var(--${TONE[u.kind] || 'lil'})` }}><Icon n={kindIcon(u.kind)} s={Math.round(s * .44)} />{p && !bad && <img src={photoUrl(p)} alt="" loading="lazy" decoding="async" onError={() => set(true)} />}</span>;
+}
+export function Photos({ u }) {
+  const [on, set] = useState(false), n = u.photos?.length || 0, ig = /(^|\.)instagram\.com$/.test((() => { try { return new URL(u.link).hostname; } catch { return ''; } })());
+  if (!n && !u.link) return null;
+  return <div class="su-ph">{n > 0 && <button type="button" class="chip" aria-haspopup="dialog" onClick={() => set(true)}><Icon n="image" s={20} />{n === 1 ? 'Відкрити фото' : cnt(n, 'фото', 'фото', 'фото')}</button>}
+    {u.link && <a class="chip" href={u.link} {...outside}>{n ? 'Більше фото' : 'Фото'}{ig ? ' в Instagram' : ' на сайті'}<Icon n="arrow" s={18} /></a>}
+    {on && <Viewer all={u.photos} at={0} word="Фото" close={() => set(false)} />}</div>;
+}
+export const Feats = ({ u, few, line }) => <span class="su-f" role="img" aria-label={[...u.amenities.map(a => AMEN[a]), ...(u.rules?.pets ? ['можна з тваринами'] : ['без тварин'])].filter(Boolean).join(', ')}>{u.amenities.slice(0, few || 6).map(a => <Icon key={a} n={a} s={20} />)}{line && u.amenities.length > 0 && <i />}{u.rules?.pets ? <Icon n="paw" s={20} /> : <span class="no"><Icon n="paw" s={20} />без тварин</span>}</span>;
+
+export const Count = ({ label, sub, value, min = 0, max, set, icon }) => <div class="su-c">{icon && <span class="su-ci"><Icon n={icon} s={20} /></span>}<span class="grow"><span class="t2" style="display:block">{label}</span>{sub && <span class="sm dim">{sub}</span>}</span><Round icon="minus" label={label + ': менше'} disabled={value <= min} onClick={() => set(value - 1)} /><span class="t1" aria-live="polite">{value}</span><Round icon="plus" label={label + ': більше'} disabled={value >= max} onClick={() => set(value + 1)} /></div>;
+/** Дорослі й діти. max: скільки людей узагалі; noKids: тут лише дорослі */
+export function Guests({ g, set, max, noKids, more }) {
+  return <div class="su-gs"><Count icon="user" label="Дорослі" value={g.a} min={1} max={Math.max(1, max - g.k)} set={a => set({ ...g, a })} />
+    {noKids ? <p class="sm dim" style="padding:12px 0">Тут приймають лише дорослих</p> : <Count icon="kid" label="Діти" value={g.k} max={Math.max(0, max - g.a)} set={k => set({ ...g, k })} />}
+    {g.a + g.k >= max && <p class="sm dim" style="padding:12px 0 4px">{more || `Тут уміщується не більше ніж ${max}.`}</p>}</div>;
+}
+/** Два поля зверху, як у макеті: дати й гості */
+export const Fields = ({ from, to, g, onDates, onGuests }) => <div class="su-q"><button type="button" aria-haspopup="dialog" onClick={onDates}><span class="xs dim">Дати</span><span class="t2 cut">{from && to ? `${span(from, to)}, ${nights(diffDays(from, to))}` : 'Оберіть дати'}</span></button><button type="button" aria-haspopup="dialog" onClick={onGuests}><span class="xs dim">Гості</span><span class="t2 cut" aria-label={people(g.a + g.k, g.k)}>{g.k ? cnt(g.a + g.k, 'гість', 'гості', 'гостей') : people(g.a, 0)}</span></button></div>;
+
+/** Рядки ціни з бази: «Проживання: 2 × 2 200 ₴» */
+const many = l => l.price != null && l.price > 0 && (l.n !== 1 || l.kind === 'hour') ? `${String(l.n).replace('.', ',')}${['night', 'weekend', 'season'].includes(l.kind) ? ' ' + cnt(l.n, ...NIGHTS).split(' ')[1] : l.kind === 'hour' ? ' год' : ''} × ` : '';
+export const Lines = ({ lines, cur }) => lines.map((l, i) => <div class="su-l" key={i}><span>{l.t}{l.kind === 'hour' ? <small>{String(l.n).replace('.', ',')} год</small> : many(l) && <small>{many(l)}{money(l.price, cur)}</small>}</span><span>{l.kind === 'included' ? 'у пакеті' : money(l.sum, cur)}</span></div>);
+/** Коротко під сумою: «2 ночі + прибирання 500 ₴» */
+export const brief = (r, n, cur) => { const c = r.lines?.find(l => l.kind === 'clean'), g = r.lines?.find(l => l.kind === 'guest'); return [nights(n), g && 'додаткові гості', c && 'прибирання ' + nb(money(c.sum, cur))].filter(Boolean).join(' + '); };
+
+const WHY = { DATES_TAKEN: 'На ці дати вже зайнято', TOO_SOON: 'До заїзду лишилося замало часу', TOO_FAR: 'Так далеко бронювання ще не відкрито', KIDS_NOT_ALLOWED: 'Тут приймають лише дорослих', SLOT_TAKEN: 'Обраний час уже зайняли', OUTSIDE_HOURS: 'У цей час тут не приймають', OUTSIDE_STAY: 'Обраний час не потрапляє в дати проживання' };
+export const why = (r, u) => r.why === 'MIN_NIGHTS' ? `На ці дати потрібно щонайменше ${nights(+(r.hint || r.min_nights))}` : r.why === 'TOO_MANY_GUESTS' ? `Тут уміщується не більше ніж ${r.hint || u?.guests}` : r.why === 'PACKAGE_NIGHTS' ? `Цей пакет діє від ${r.hint} ${+r.hint === 1 ? 'ночі' : 'ночей'}` : WHY[r.why] || 'Ці дати недоступні';
+const ERR = { ...WHY, UNKNOWN_UNIT: 'Цього місця вже немає', ADDON_UNFIT: 'Перелік додаткових послуг щойно змінився', PACKAGE_UNFIT: 'Цей пакет більше не діє', AGREE_REQUIRED: 'Потрібна ваша згода з правилами', VISIT_PAID: 'Бронювання вже оплачено, тому змінити його може лише заклад', WAITS_PREPAY: 'Спершу завершіть оплату', PREPAID_MORE: 'Ви вже сплатили більше за нову суму. Зменшити бронювання може лише заклад', TOO_LATE: 'Самостійно змінити бронювання вже не можна', WRONG_STATUS: 'Це бронювання вже змінено', VERSION_CONFLICT: 'Бронювання щойно змінили. Показуємо свіжі дані' };
+export const errStay = e => ERR[e?.code] || errVy(e);
+/** Найближчі вільні дати одним дотиком */
+export const Near = ({ list, cur, pick }) => list?.length > 0 && <div class="su-n"><span class="sm">Найближчі вільні дати</span><div>{list.map(n => <button type="button" key={n.from} onClick={() => pick(n)}><span class="t2">{span(n.from, n.to)}</span><span class="sm">{nights(diffDays(n.from, n.to))}, {money(n.total, cur)}</span></button>)}</div></div>;
+
+/** Відповідь бази на args (рядок-ключ). Стара лишається на екрані, поки йде нова; запізніла не затре свіжої */
+export function useAsk(fn, args, delay = 0) {
+  const [s, set] = useState({}), n = useRef(0), [again, poke] = useState(0), key = args && JSON.stringify(args);
+  useEffect(() => {
+    const id = ++n.current; if (!key) return set({}); set(x => ({ ...x, busy: true }));
+    const t = setTimeout(() => call(fn, JSON.parse(key)).then(d => id === n.current && set({ d, key }), e => id === n.current && set(x => ({ e, key }))), delay);
+    return () => clearTimeout(t);
+  }, [key, again]);
+  return { ...s, fresh: s.key === key && !s.busy, again: () => poke(x => x + 1) };
+}
+/** Чи місце годиться людям, про яких пошук за датами не знає */
+export const kidsNo = (u, g) => g.k > 0 && u.rules?.kids === false;

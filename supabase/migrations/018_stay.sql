@@ -565,14 +565,26 @@ begin
   return jsonb_build_object('from', p_from, 'to', p_to, 'nights', p_to - p_from, 'guests', p_guests, 'currency', b.currency, 'units', res);
 end $$;
 
-create function public.stay_days(p_business_id uuid, p_unit_id uuid, p_from date, p_to date, p_visit_id uuid default null, p_token text default null) returns jsonb
+create function public.stay_days(p_business_id uuid, p_unit_id uuid, p_from date, p_to date, p_visit_id uuid default null, p_token text default null, p_guests int default 1) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, internal, pg_temp as $$
 -- Один рядок = одна ніч, що починається цього дня. free: ніч вільна. Виїхати можна й у день, коли ніч уже зайнята.
+-- Без p_unit_id: календар усього закладу. free: вільне хоч одне місце на стільки гостей; price і min: найменші серед вільних (рахуємо пʼять найдешевших, тож сотня номерів не гальмує).
 declare b public.businesses; pub boolean := internal.stay_public(p_business_id); u public.units; tz_ text := internal.unit_tz(p_business_id); busy tstzmultirange; s public.stays;
 begin
   select * into b from public.businesses where id = p_business_id;
   if p_visit_id is not null then s := internal.stay_of(p_business_id, p_visit_id, p_token); elsif pub then perform internal.online_ok(b); end if;
   if p_from is null or p_to is null or p_to - p_from not between 0 and 400 then perform internal.fail('BAD_INPUT', 'range: up to 400 days'); end if;
+  if p_unit_id is null then
+    return jsonb_build_object('unit_id', null, 'days', (
+      with un as materialized (select x as r, internal.unit_busy(x.resource_id, (p_from - 2)::timestamp at time zone tz_, (p_to + 3)::timestamp at time zone tz_, null) as taken
+        from public.units x where x.business_id = b.id and x.mode = 'night' and x.gone_at is null and (not x.hidden or not pub) and x.guests >= coalesce(p_guests, 1))
+      select coalesce(jsonb_agg(jsonb_build_object('d', q.d, 'price', z.price, 'min', z.need, 'free', z.n > 0) order by q.d), '[]')
+      from (select g::date d from generate_series(p_from, p_to, interval '1 day') g) q
+      cross join lateral (select count(*) n, min((internal.unit_rate(y.r, q.d) ->> 'p')::bigint) price, min(internal.stay_min(y.r, q.d, q.d + 1)) need from (
+          select un.r from un cross join lateral (select internal.night_range(q.d, (un.r).check_in, q.d + 1, (un.r).check_out, (un.r).gap_min, tz_) w) k
+            where not un.taken && k.w and (not pub or lower(k.w) >= now() + make_interval(mins => b.min_notice_min) and lower(k.w) <= now() + make_interval(days => b.max_advance_days))
+            order by least((un.r).price, (un.r).price_weekend), (un.r).id limit 5) y) z));
+  end if;
   select * into u from public.units where id = p_unit_id and business_id = b.id and mode = 'night' and gone_at is null and (not hidden or not pub or id = s.unit_id);
   if u.id is null then perform internal.fail('UNKNOWN_UNIT'); end if;
   busy := internal.unit_busy(u.resource_id, (p_from - 2)::timestamp at time zone tz_, (p_to + 3)::timestamp at time zone tz_, p_visit_id);

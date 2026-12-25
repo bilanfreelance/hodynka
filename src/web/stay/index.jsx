@@ -1,0 +1,129 @@
+// Сторінка клієнта для закладів з орендою. Кроки: дати й гості → місце → подробиці → контакти. Погодинні місця й майстри йдуть звичайним записом (Flow)
+import './stay.css';
+import { useEffect, useMemo, useState, useRef } from 'preact/hooks';
+import { Btn, Icon, Sheet, cx, toast } from '../../shared/ui.jsx'; import { coverClass, isPhoto, Photo, photoUrl, Flower } from '../../shared/photo.jsx'; import { addDays, diffDays, dm, dur as len, money, toUtc } from '../../shared/dates.js';
+import { EMBED, nb, span, tell } from '../lib.js'; import { BizHero, Head, Title, useNow, useWide } from '../parts.jsx'; import { About, Contacts, Flow, Mine, settle, useContacts } from '../book.jsx'; import { Done } from '../visit.jsx';
+import { FriendNote, useFriend, useHints } from '../extra/plus.jsx';
+import { Fields, Guests, Lines, Pic, errStay, fits, nights, people, rulesOf, useAsk } from './kit.jsx';
+import { Dates, DatesSheet, dropDays } from './calendar.jsx'; import { MapView, Picked, Places, hasMap, listOf } from './places.jsx'; import { HourSheet, Place, RulesSheet, inside, packFits } from './place.jsx';
+export { StayVisit } from './visit.jsx';
+
+const names = l => l.map(x => x.name).join(', '), query = () => new URLSearchParams(location.search), DATE = /^\d{4}-\d\d-\d\d$/;
+
+export function Stay({ biz, slug, off, reload }) {
+  const night = useMemo(() => biz.units.filter(u => u.by === 'night'), [biz]), hour = useMemo(() => biz.units.filter(u => u.by === 'hour'), [biz]);
+  // Послуги, які створило саме місце, серед звичайних не показуємо
+  const own = useMemo(() => new Set(biz.units.map(u => u.service_id)), [biz]), svc = useMemo(() => biz.services.filter(s => !own.has(s.id) && !s.is_class), [biz]);
+  const kinds = [night.length && 'stay', hour.length && 'hour', svc.length && 'svc'].filter(Boolean), q = query(), s0 = (q.get('s') || '').split(/[~,]/)[0];
+  const deep = night.some(u => u.id === q.get('u')) ? 'stay' : hour.some(u => u.service_id === s0) ? 'hour' : svc.some(s => s.id === s0) ? 'svc' : kinds.length === 1 ? kinds[0] : null;
+  const [g, setG] = useState(() => kinds.includes(history.state?.g) && !EMBED ? history.state.g : deep), [pre, setPre] = useState('');
+  usePop(() => { if (location.hash) return; const s = history.state; if (s?.g) setG(s.g); else if (!s?.s) setG(deep); });
+  const open = (k, p = '') => { setPre(p); setG(k); if (!EMBED) history.pushState({ g: k, s: 1 }, ''); window.scrollTo(0, 0); tell('step'); };
+  const back = kinds.length > 1 ? () => { if (!EMBED && history.state?.g) history.back(); else { setG(null); window.scrollTo(0, 0); tell('step'); } } : null;
+  const part = useMemo(() => g === 'hour' ? { ...biz, staff: [], services: biz.services.filter(s => hour.some(u => u.service_id === s.id)) } : g === 'svc' ? { ...biz, services: svc } : biz, [biz, g]);
+  const of = s => hour.find(u => u.service_id === s.id), cur = biz.currency;
+  if (g === 'stay') return <StayFlow {...{ biz, slug, off, reload, night, hour, back }} toHour={h => open('hour', h ? h.service_id : '')} />;
+  if (g === 'svc') return <Flow key="svc" {...{ biz: part, slug, off, reload }} kit={{ title: 'Оберіть послуги', back, pre, lead: () => null, more: () => null, fee: () => 0, plain: true }} />;
+  if (g === 'hour') return <Flow key="hour" {...{ biz: part, slug, off, reload }} kit={{ title: 'Що бронюємо?', back, pre, fee: s => of(s)?.cleaning || 0, lead: s => of(s) && <Pic u={of(s)} s={52} />,
+    more: (s, on) => { const u = of(s); return on && u && <div class="su-hm"><p class="sm">{[fits(u.guests), u.price_weekend != null && u.price_weekend !== u.price && `у вихідні ${nb(money(u.price_weekend, cur))} за годину`, u.cleaning > 0 && `прибирання ${nb(money(u.cleaning, cur))} один раз`, u.deposit > 0 && `застава ${nb(money(u.deposit, cur))} окремо`, ...rulesOf(u).filter(r => !r[2] || r[0] === 'moon').map(r => r[1].toLowerCase())].filter(Boolean).join(', ')}</p>{u.note && <p class="sm">{u.note}</p>}</div>; } }} />;
+  const T = ({ k, icon, tone, title, text }) => <button type="button" class="su-g" onClick={() => open(k)}><span style={{ background: `var(--${tone})` }}><Icon n={icon} s={26} /></span><span class="grow"><span class="t1" style="display:block">{title}</span><span class="sm dim clamp2">{text}</span></span><Icon n="next" s={22} /></button>;
+  return <div class={cx('lay s1 st1', coverClass(biz.cover))}><div class="side"><BizHero biz={biz} off={off} /></div><div class="main"><div class="body first"><Mine slug={slug} />
+    <div class="sech"><Title class="h2">Що бронюємо?</Title></div>
+    <div class="col g8">{night.length > 0 && <T k="stay" icon={night[0].kind === 'other' ? 'home' : night[0].kind} tone="lil" title="Проживання" text={names(night)} />}{hour.length > 0 && <T k="hour" icon={hour[0].kind === 'other' ? 'clock' : hour[0].kind} tone="blu" title="На кілька годин" text={names(hour)} />}{svc.length > 0 && <T k="svc" icon="sparkle" tone="lem" title={biz.staff.length ? 'Послуги майстрів' : 'Послуги'} text={names(svc)} />}</div>
+    <About biz={biz} /></div></div></div>;
+}
+
+/** Один слухач на весь час: якщо чіпляти його наново щоразу, «Назад» одразу після відповіді бази губиться */
+function usePop(h) { const r = useRef(); r.current = h; useEffect(() => { const f = () => r.current(); window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f); }, []); }
+const KEEP = 'hdk.stay.', keep = { get: id => { try { return JSON.parse(sessionStorage.getItem(KEEP + id)) || {}; } catch { return {}; } }, set: (id, v) => { try { sessionStorage.setItem(KEEP + id, JSON.stringify(v)); } catch { /* приватний режим */ } } };
+
+function StayFlow({ biz, slug, off, reload, night, hour, back, toHour }) {
+  const now = useNow(biz.tz), today = now.slice(0, 10), last = addDays(today, biz.max_advance_days || 90), cur = biz.currency, wide = useWide('(min-width:900px)');
+  const start = useMemo(() => { const q = query(), k = keep.get(biz.id), a = q.get('from') || k.from, b = q.get('to') || k.to, ok = DATE.test(a) && a >= today && a <= last, n = v => Math.min(50, Math.max(0, parseInt(v) || 0)); return { from: ok ? a : null, to: ok && DATE.test(b) && b > a && diffDays(a, b) < 91 ? b : null, g: { a: Math.max(1, n(q.get('g')) || k.g?.a || 2), k: n(q.get('k')) || k.g?.k || 0 }, uid: night.find(u => u.id === q.get('u'))?.id }; }, []);
+  const [step, setStep] = useState(1), [dir, setDir] = useState('first'), [{ from, to }, setD] = useState({ from: start.from, to: start.to }), [g, setG] = useState(start.g), [uid, setUid] = useState(start.uid || (night.length === 1 ? night[0].id : null)), [lock, setLock] = useState(!!start.uid || night.length === 1);
+  const [pkg, setPkg] = useState(null), [adds, setAdds] = useState({}), [hrs, setHrs] = useState([]), [note, setNote] = useState(null), [done, setDone] = useState(null), [view, setView] = useState('map'), [sel, setSel] = useState(null), [sheet, setSheet] = useState(null), [over, setOver] = useState(null), [f, setF] = useContacts(biz), hints = useHints(biz), friend = useFriend(biz);
+  const u = night.find(x => x.id === uid) || null, n = from && to ? diffDays(from, to) : 0, max = lock && u ? u.guests : Math.max(...night.map(x => x.guests)), noKids = lock && u ? u.rules?.kids === false : night.every(x => x.rules?.kids === false);
+  useEffect(() => { keep.set(biz.id, { from, to, g }); }, [from, to, g]);
+  useEffect(() => { if (g.a + g.k > max || noKids && g.k) setG({ a: Math.min(g.a, max), k: noKids ? 0 : Math.max(0, Math.min(g.k, max - Math.min(g.a, max))) }); }, [max, noKids]);
+
+  // Пакет, додаткове й години, що не годяться до нового місця чи дат, просто не беремо; повернуть дати, і вони повернуться
+  const w = { from, to, today, ci: u?.check_in, co: u?.check_out }, pack = u && (biz.packages || []).find(k => k.id === pkg && packFits(k, u, n)) || null, live = n ? hrs.filter(h => inside(h, w)) : [];
+  const p = u && n ? { unit_id: u.id, from, to, guests: g.a + g.k, kids: g.k, addons: (biz.addons || []).filter(a => adds[a.id] && (!a.unit_ids.length || a.unit_ids.includes(u.id)) && !pack?.addon_ids.includes(a.id)).map(a => ({ id: a.id, qty: adds[a.id] })), package_id: pack?.id || null, hours: live } : null;
+  const q = useAsk('stay_quote', step > 2 && p ? { p_business_id: biz.id, p } : null, 150), s = useAsk('stay_search', step === 2 && n ? { p_business_id: biz.id, p_from: from, p_to: to, p_guests: g.a + g.k } : null);
+  useEffect(() => { setOver(null); }, [q.d]);
+  // Перелік щойно змінили в закладі: перечитуємо сторінку, зайве зникне саме
+  useEffect(() => { if (['ADDON_UNFIT', 'PACKAGE_UNFIT', 'UNKNOWN_UNIT', 'BAD_DURATION'].includes(q.e?.code)) { reload(); setNote(errStay(q.e) + '.'); if (q.e.code === 'UNKNOWN_UNIT' && !lock) down(2); if (q.e.code === 'BAD_DURATION') setHrs([]); } }, [q.e]);
+  const total = over ?? q.d?.total, good = q.d?.ok && q.fresh;
+
+  const to_ = (k, b) => { setDir(b ? 'back' : 'go'); setStep(k); setSheet(null); if (!EMBED) b ? history.replaceState({ g: 'stay', s: k }, '') : history.pushState({ g: 'stay', s: k }, ''); window.scrollTo(0, 0); tell('step'); };
+  const prev = step === 3 && lock ? 1 : step - 1, backTo = () => { if (!EMBED && history.state?.s === step) history.back(); else to_(prev, true); };
+  /** Вниз на вже пройдений крок: саме кроком історії, щоб «Назад» потім не доводилося тиснути двічі */
+  const down = k => { if (!EMBED && history.state?.s === step) history.go(k - step); else to_(k, true); };
+  const limit = !n ? 1 : !u ? 2 : 4;
+  usePop(() => { if (location.hash) return; const x = document.querySelector('.sheet .hd button'); if (x && step > 1) { x.click(); history.pushState({ g: 'stay', s: step }, ''); return; } const k = Math.min(history.state?.s || 1, limit), z = k === 2 && lock ? 1 : k; if (z !== step) { setDir(z < step ? 'back' : 'go'); setStep(z); setSheet(null); window.scrollTo(0, 0); } });
+
+  const open = x => { setUid(x.id); setNote(null); to_(3); }, near = (x, d) => { setD({ from: d.from, to: d.to }); setNote(null); if (x && step === 2) { setUid(x.id); to_(3); } };
+  const list = listOf(s, night, g), hrsMap = hour.filter(h => h.map), map = step === 2 && hasMap(biz, night);
+  useEffect(() => { if (step === 2 && !wide && s.d && !list.some(x => x.u.id === sel) && !hour.some(h => h.id === sel)) setSel(list.find(x => x.r.free && x.u.map)?.u.id || null); }, [s.d, step]);
+
+  if (done) return <Done visit={done.visit} token={done.token} biz={biz} again={() => { setDone(null); setUid(night.length === 1 ? uid : null); setHrs([]); setAdds({}); setPkg(null); setD({ from: null, to: null }); setStep(1); }} />;
+  const finish = v => { dropDays(); const here = settle(v, slug); setF(x => ({ ...x, comment: '', cert: '', agree: false })); setD({ from: null, to: null }); keep.set(biz.id, { g }); if (here) setDone({ visit: v, token: v.manage_token }); };
+  /** База відмовила під час бронювання: що саме сталося, і крок, на якому це можна виправити. Контакти лишаються */
+  const fail = e => {
+    if (e.code === 'PRICE_CHANGED' && +e.detail > 0 || !['DATES_TAKEN', 'SLOT_TAKEN', 'MIN_NIGHTS', 'TOO_MANY_GUESTS', 'KIDS_NOT_ALLOWED', 'TOO_SOON', 'TOO_FAR', 'PACKAGE_NIGHTS', 'OUTSIDE_STAY', 'OUTSIDE_HOURS', 'UNKNOWN_UNIT', 'ADDON_UNFIT', 'PACKAGE_UNFIT', 'BAD_DURATION'].includes(e.code)) return false;
+    dropDays(); q.again(); if (['UNKNOWN_UNIT', 'ADDON_UNFIT', 'PACKAGE_UNFIT', 'BAD_DURATION'].includes(e.code)) reload();
+    setNote(e.code === 'DATES_TAKEN' ? 'Поки ви заповнювали форму, ці дати забронював хтось інший. Оберіть інші: ваші контакти збережено.' : e.code === 'SLOT_TAKEN' ? 'Поки ви заповнювали форму, час на годину забронював хтось інший. Приберіть його або оберіть інший: решту збережено.' : errStay(e) + '. Виправте, будь ласка: решту збережено.');
+    down(e.code === 'UNKNOWN_UNIT' && !lock ? 2 : 3); return true;
+  };
+  const steps = lock ? 3 : 4, num = step === 1 ? 1 : lock ? step - 1 : step, count = `${num} з ${steps}`;
+  const datesSheet = sheet === 'dates' && <DatesSheet {...{ biz, unit: step === 3 ? u : null, guests: g.a + g.k, today, last, from, to }} onClose={() => setSheet(null)} onPick={(a, b) => { setD({ from: a, to: b }); setNote(null); setSheet(null); }} />;
+  const guestSheet = sheet === 'guests' && <GuestSheet g={g} max={step === 3 && u ? u.guests : max} noKids={step === 3 && u ? u.rules?.kids === false : noKids} onClose={() => setSheet(null)} onPick={x => { setG(x); setNote(null); setSheet(null); }} />;
+  const fields = { from, to, g, onDates: () => setSheet('dates'), onGuests: () => setSheet('guests') };
+  const sum = q.d && u && <Sum biz={biz} u={u} q={q.d} total={total} g={g} dir={dir} busy={!q.fresh} />;
+
+  return <div class={cx('lay stay', 's' + (step === 1 ? 1 : step === 4 ? 3 : 2), step === 1 && 'st1', coverClass(biz.cover))} key={step}>
+    <div class="side">{step === 4 ? sum : step === 3 && wide && sum ? sum : map && wide ? <div class="su-side"><MapView biz={biz} list={list.length ? list : night.map(x => ({ u: x }))} hours={hrsMap.map(x => ({ u: x }))} sel={sel} pick={id => hour.some(h => h.id === id) ? toHour(hour.find(h => h.id === id)) : setSel(id)} cur={cur} /><p class="sm dim">Натисніть місце на карті, і воно підсвітиться у списку</p></div> : <BizHero biz={biz} off={off} />}</div>
+    <div class="main">
+      {step === 1 && <><div class={cx('body', dir)}><Mine slug={slug} />
+        <div class="sech" style={back && 'align-items:center'}>{back && <button type="button" class="rb" aria-label="Назад" onClick={back}><Icon n="back" /></button>}<Title class="h2 grow">Коли приїдете?</Title><span class="sm dim">{count}</span></div>
+        <FriendNote biz={biz} friend={friend} hints={hints} />
+        {lock && u && <div class="su-one"><Pic u={u} s={52} /><span class="grow"><span class="t2" style="display:block">{u.name}</span><span class="sm dim">{fits(u.guests)}</span></span>{night.length > 1 && <button type="button" class="chip" onClick={() => { setLock(false); setUid(null); }}>Усі місця</button>}</div>}
+        <Dates {...{ biz, unit: lock ? u : null, guests: g.a + g.k, today, last, from, to }} set={(a, b) => setD({ from: a, to: b })} />
+        <div class="sech"><h2 class="h2">Хто їде?</h2></div><div class="card su-box"><Guests g={g} set={setG} max={max} noKids={noKids} more={max > 1 && !lock ? `Найбільше місце вміщує ${max}. Для більшої компанії забронюйте кілька місць.` : null} /></div>
+        <About biz={biz} /></div>
+        <div class="bar"><div class="line"><div class="grow" aria-live="polite" style="padding-left:4px"><div class="t1 cut">{n ? span(from, to) : from ? 'Оберіть виїзд' : 'Оберіть дати'}</div><div class="sm dim cut" style="margin-top:2px">{[n && nights(n), people(g.a + g.k, g.k)].filter(Boolean).join(', ')}</div></div><Btn disabled={!n} style="padding:0 20px 0 26px" onClick={() => { setNote(null); to_(lock ? 3 : 2); }}>{lock ? 'Далі' : 'Показати місця'}<Icon n="next" s={20} /></Btn></div></div></>}
+
+      {step === 2 && <><Head back={backTo} title="Оберіть місце" count={count} focus />
+        <div class={cx('body', dir)}><Fields {...fields} />{note && <p class="note warn" role="alert" style="margin-bottom:12px"><Icon n="bell" s={20} /><span>{note}</span></p>}
+          <Places {...{ biz, s, units: night, hours: hour, g, wide, view, setView, sel, setSel, open, near, toHour }} nightsN={n} /></div>
+        {map && !wide && view !== 'list' && s.d && <div class="bar su-bar" aria-live="polite"><Picked {...{ list, hours: hour, sel, n, cur, open, near, toHour }} /></div>}</>}
+
+      {step === 3 && u && <><Head back={backTo} title={u.name} count={count} focus />
+        <div class={cx('body', dir)}><Place {...{ biz, u, q, now, note, fields }} st={{ from, to, pack, adds, hrs: live, all: hrs, lost: hrs.length - live.length }} near={d => near(null, d)} all={lock ? night.length > 1 ? () => { setLock(false); setNote(null); to_(2, true); } : null : backTo}
+          set={x => { setNote(null); if ('pkg' in x) setPkg(x.pkg); if (x.adds) setAdds(x.adds); if (x.hrs) setHrs(x.hrs); }} openHour={h => setSheet({ h })} /></div>
+        <div class="bar"><div class="line"><div class="grow" aria-live="polite" aria-busy={!q.fresh} style={{ paddingLeft: '4px', opacity: q.fresh ? 1 : .55 }}><div class="su-t">{q.d ? money(total, cur) : 'Рахуємо'}</div><div class="xs dim">{q.d ? [nights(n), q.d.lines.length > 1 && 'з усім обраним', q.d.deposit > 0 && `застава ${nb(money(q.d.deposit, cur))} окремо`].filter(Boolean).join(', ') : nights(n)}</div></div><Btn disabled={!good} style="padding:0 20px 0 26px" onClick={() => q.d.package_min_left > 0 && pack?.hour_unit_id ? setSheet('left') : to_(4)}>Далі<Icon n="next" s={20} /></Btn></div></div></>}
+
+      {step === 4 && u && q.d && <><Head back={backTo} label="Назад до подробиць" title="Майже готово" count={count} focus />
+        <Contacts biz={biz} friend={friend} hints={hints} f={f} setF={setF} slot={{ at: toUtc(`${from}T${q.d.check_in}`, biz.tz), total }} setSlot={x => { setOver(x.total); q.again(); }} items={[]} dir={dir} finish={finish} reload={reload} drop={() => {}}
+          stay={{ p, fail, agree: <>Погоджуюся з <button type="button" class="lnk" onClick={e => { e.preventDefault(); setSheet('rules'); }}>правилами проживання</button> й </> }} /></>}
+    </div>
+    {datesSheet}{guestSheet}
+    {sheet === 'rules' && u && <RulesSheet u={u} q={q.d} now={now} cur={cur} biz={biz} onClose={() => setSheet(null)} />}
+    {sheet?.h && <HourSheet biz={biz} h={sheet.h} w={w} picks={live} left={pack?.hour_unit_id === sheet.h.id ? q.d?.package_min_left || 0 : 0} onClose={() => setSheet(null)} add={x => { setHrs(l => [...l, x]); setNote(null); toast('Додано до проживання'); }} />}
+    {sheet === 'left' && pack && <Sheet title="Час ще не обрано" onClose={() => setSheet(null)} footer={<div class="two" style="flex:1"><Btn kind="sec" class="m" style="padding:0 8px" onClick={() => to_(4)}>Обрати пізніше</Btn><Btn class="m" style="padding:0 8px" onClick={() => setSheet({ h: hour.find(h => h.id === pack.hour_unit_id) })}>Обрати час</Btn></div>}><p class="p">У ваш пакет «{pack.name}» входить {nb(len(q.d.package_min_left))}: {hour.find(h => h.id === pack.hour_unit_id)?.name}. Оберіть час зараз, поки він вільний, або домовтеся із закладом після бронювання.</p></Sheet>}
+  </div>;
+}
+
+function GuestSheet({ g, max, noKids, onPick, onClose }) {
+  const [x, set] = useState(g);
+  return <Sheet title="Хто їде?" onClose={onClose} footer={<Btn class="full" onClick={() => onPick(x)}>Готово</Btn>}><Guests g={x} set={set} max={Math.max(max, 1)} noKids={noKids} /></Sheet>;
+}
+/** Підсумок: місце, дати, усі рядки ціни */
+export function Sum({ biz, u, q, total, g, dir, busy }) {
+  const cur = biz.currency;
+  return <section class={cx('sum su-sum', dir)} aria-label="Ваше бронювання" aria-busy={busy}>{isPhoto(biz.cover) ? <Photo src={photoUrl(biz.cover)} /> : <Flower size={520} turn={18} />}
+    <div><p class="sm d2">{u.name}, {people(g.a + g.k, g.k)}</p><p class="su-dt">{span(q.from, q.to)}</p><p class="sm d2">{nights(q.nights)}. Заїзд з {q.check_in}, виїзд до {q.check_out}</p></div>
+    <div class="su-ls"><Lines lines={q.lines} cur={cur} /><div class="su-l su-all"><span>Разом</span><span>{money(total ?? q.total, cur)}</span></div></div>
+    {q.deposit > 0 && <p class="sm d2">Застава {money(q.deposit, cur)} окремо. Повертають після виїзду, якщо все ціле</p>}{q.package_min_left > 0 && <p class="sm d2">Час із пакета ({len(q.package_min_left)}) оберете разом із закладом</p>}
+  </section>;
+}
