@@ -13,11 +13,22 @@ export const rows = (v, biz) => { const m = new Map(); v.items.forEach(i => { co
 /** Ті самі послуги для «Записатися знову» */
 export const againUrl = (v, biz) => bookUrl(v.slug, v.items.map(i => { const s = biz?.services?.find(x => x.id === i.service_id); return { id: i.service_id, min: s && range(s) ? Math.round((Date.parse(i.ends_at) - Date.parse(i.starts_at)) / 60000) : 0 }; }), (() => { const st = [...new Set(v.items.flatMap(i => i.resources).filter(r => r.kind === 'staff').map(r => r.id))]; return st.length === 1 ? st[0] : null; })());
 
-export function Details({ v, biz }) {
+/** Знижка, абонемент, передоплата і скільки лишилося. Звичайний запис цього не показує */
+function Pay({ v, token }) {
+  const [m, set] = useState(), c = v.covered || 0, d = v.discount || 0, p = v.prepaid || 0, due = Math.max(0, v.total - p), s = x => money(x, v.currency);
+  useEffect(() => { if (!c) return set(null); let on = true; call('get_visit_money', { p_visit_id: v.visit_id, ...(token ? { p_token: token } : {}) }).then(r => on && set(r), () => {}); return () => { on = false; }; }, [v.visit_id, c, token]);
+  if (!(c || d || p)) return null;
+  const uses = m?.covered === c ? m.uses : [], has = k => uses.some(u => u.kind === k), by = has('visits') && has('money') ? 'абонементом і сертифікатом' : has('visits') ? 'абонементом' : has('money') ? 'сертифікатом' : '';
+  const ln = (t, sub, x, k) => <div key={k} style="display:flex;justify-content:space-between;gap:14px;padding-top:8px"><span>{t}{sub && <span class="sm dim" style="display:block">{sub}</span>}</span><span style="white-space:nowrap">−{s(x)}</span></div>;
+  return <div class="r" style="display:block;padding-top:6px">{d > 0 && ln('Знижка', null, d, 'd')}{c > 0 && (uses.length ? uses.map((u, i) => ln(u.kind === 'visits' ? 'Абонемент' : 'Сертифікат', u.kind === 'visits' ? `${u.name}, лишилося ${u.left}` : `лишилося ${s(u.left)}`, u.amount, i)) : ln('Уже сплачено', null, c, 'c'))}{p > 0 && ln('Сплачено онлайн', null, p, 'p')}
+    <div class="t2" style="display:flex;justify-content:space-between;gap:14px;padding-top:12px">{due > 0 ? <><span>До сплати на місці</span><span style="white-space:nowrap">{s(due)}</span></> : <span class="row g8"><Icon n="check" s={18} />{c > 0 ? `Оплачено ${p > 0 ? '' : by}`.trim() : p > 0 ? 'Оплачено онлайн' : 'Платити не потрібно'}</span>}</div></div>;
+}
+export function Details({ v, biz, token }) {
   const who = rows(v, biz);
   return <section class="det" aria-label="Деталі запису"><p class="sm dim">{full(v.local_start)}</p><p class="hr">{time(v.local_start)}–{endLocal(v)}</p>
     {who.map(w => <div class="r" key={w.id}>{w.room ? <><Icon n="door" style="color:var(--ink2);flex:none" /><span>{w.name}</span></> : <Who name={w.name} photo={w.photo} sub={w.sub} i={w.i} />}</div>)}
-    <div class="r" style="align-items:flex-start;justify-content:space-between"><div style="line-height:22px">{v.items.map(i => <div key={i.item_id}>{i.service}</div>)}</div><div style="text-align:right;white-space:nowrap"><div class="t2">{money(v.total, v.currency)}</div><div class="sm dim">оплата на місці</div></div></div>
+    <div class="r" style="align-items:flex-start;justify-content:space-between"><div style="line-height:22px">{v.items.map(i => <div key={i.item_id}>{i.service}</div>)}</div><div style="text-align:right;white-space:nowrap"><div class="t2">{money(v.total + (v.discount || 0) + (v.covered || 0), v.currency)}</div>{!(v.discount || v.covered || v.prepaid) && <div class="sm dim">оплата на місці</div>}</div></div>
+    <Pay v={v} token={token} />
     {v.address && <a class="r" href={mapUrl(v.business, v.address)} target="_blank" rel="noopener"><Icon n="pin" style="color:var(--ink2);flex:none" /><span class="grow"><span class="t2" style="display:block">{v.business}</span><span class="dim">{v.address}</span></span><Icon n="arrow" s={18} /></a>}
     {v.client_comment && <div class="r"><Icon n="chat" style="color:var(--ink2);flex:none" /><span style="overflow-wrap:anywhere">{v.client_comment}</span></div>}
     {biz?.tz && <div style="padding-bottom:14px"><Clock tz={biz.tz} at={v.starts_at} /></div>}
@@ -70,7 +81,7 @@ export function Visit({ id, token, move }) {
   return <div class={cx('lay s4', !past && skin(biz))}><div class="side"><Hero key={bloom} photo={!past && shot(biz)} class={cx('done', past && 'pass')} live={!!bloom} title={title} back={back} pill={off ? 'Немає інтернету, показуємо збережене' : null} lily={past ? { turn: 0, back: 'var(--line)', fold: 'var(--bg)', core: 'var(--line)', stamen: 'var(--line)' } : { turn: 0, check: !asked, bloom: !!bloom }} foot={<p style="font-size:18px;line-height:26px">{v.business}</p>} /></div>
     <div class="main"><div class="body"><Top back={back} />
       <PayGate v={v} biz={biz} token={mine} reload={reload} />{past && <><ReviewCard v={v} biz={biz} token={mine} reload={reload} /><Again v={v} biz={biz} /></>}
-      <Details v={v} biz={biz} />{!past && !asked && <Links v={v} url={token && visitUrl(id, token)} />}
+      <Details v={v} biz={biz} token={mine} />{!past && !asked && <Links v={v} url={token && visitUrl(id, token)} />}
       {token && !past && (claimed ? getSession() && <a class="row-b" style="margin-top:8px;background:var(--blu2);color:var(--ink)" {...href(BASE + '#me')}><Icon n="check" /><span class="grow t2">Запис у вашому кабінеті</span><Icon n="next" s={20} /></a> : <Btn kind="card" class="full" style="margin-top:8px;justify-content:flex-start;height:64px;border-radius:20px;padding:0 16px" onClick={claim}><Icon n="user" /><span class="grow">Зберегти в мій кабінет</span><Icon n="next" s={20} /></Btn>)}
       <div style="display:flex;justify-content:center;margin-top:8px"><a class="quiet" {...href(services)}><Icon n="plus" s={18} />Записатися ще</a></div>
     </div>

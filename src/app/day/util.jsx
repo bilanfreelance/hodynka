@@ -72,8 +72,14 @@ export function lanes(list, min = 20) {
   for (const x of [...list].sort((p, q) => p.a - q.a || q.b - p.b)) { const b = Math.max(x.b, x.a + min); if (x.a >= end) { close(); end = -1; } const used = group.filter(g => g.end > x.a).map(g => g.lane); let lane = 0; while (used.includes(lane)) lane++; group.push({ ...x, lane, end: b }); end = Math.max(end, b); }
   close(); return res;
 }
-export const cash = l => l.filter(v => v.status !== 'no_show').reduce((s, v) => s + (v.total || 0), 0);
-export const paidSum = l => l.filter(v => v.paid).reduce((s, v) => s + (v.total || 0), 0);
+// total = платить клієнт за цей візит (без знижки й абонемента); prepaid = частина total, яку вже внесли онлайн
+/** Скільки ще взяти на місці */
+export const toPay = v => Math.max(0, (v.total || 0) - (v.prepaid || 0));
+/** Скільки грошей за візит уже є */
+export const got = v => v.paid ? v.total || 0 : Math.min(v.prepaid || 0, v.total || 0);
+/** Каса дня: усе, що мають заплатити, а з неприходу лише те, що справді лишилося */
+export const cash = l => l.reduce((s, v) => s + (v.status === 'no_show' ? got(v) : v.total || 0), 0);
+export const paidSum = l => l.reduce((s, v) => s + got(v), 0);
 export const services = v => v.items.map(i => i.service).join(', ');
 export const who = v => { const r = v.items.flatMap(i => i.resources), s = [...new Set(r.filter(x => x.kind === 'staff').map(x => first(x.name)))]; return (s.length ? s : [...new Set(r.filter(x => x.kind === 'room').map(x => x.name))]).join(', '); };
 export const place = v => [...new Set(v.items.flatMap(i => i.resources).filter(r => r.kind === 'room').map(r => r.name))].join(', ');
