@@ -6,10 +6,10 @@ export function Hub() {
   const { cfg, isDesk, isAdmin, isOwner, go } = useApp(), b = cfg.business; let i = 0;
   const G = [
     ['Як ідуть справи', [isAdmin && ['stats', 'chart', 'Аналітика', 'Виручка, послуги, години', 'lil'], isOwner && ['money', 'wallet', 'Гроші', 'Прибуток, витрати, зарплата', 'lem']]],
-    ['Щоб поверталися', [isDesk && ['lapsed', 'heart', 'Час повернутися', 'Хто давно не був', 'lil'], isDesk && ['waitlist', 'hourglass', 'Лист очікування', 'Хто чекає на вільний час', 'blu', b.waitlist_on], isDesk && ['passes', 'gift', 'Абонементи', 'І подарункові сертифікати', 'lem'], isDesk && ['reviews', 'star', 'Відгуки', 'Що кажуть клієнти', 'blu', b.reviews_on]]],
-    ['Як працює бізнес', [['services', 'scissors', 'Послуги', 'Ціни й тривалість'], ['team', 'users', 'Команда', 'Майстри й доступ'], ['schedule', 'clock', 'Графік', 'Робочі години'], ['rooms', 'door', 'Зали', 'Місця й кабінети'], isAdmin && ['share', 'link', 'Посилання й QR', 'Для клієнтів і сайту'], isOwner && ['prepay', 'card', 'Передоплата', 'Оплата під час запису', 'mut', b.prepay_on]]],
+    ['Робота з клієнтами', [isDesk && ['lapsed', 'heart', 'Хто давно не був', 'Запроси їх знову', 'lil'], isDesk && ['waitlist', 'hourglass', 'Лист очікування', 'Хто чекає на вільний час', 'blu', b.waitlist_on], isDesk && ['passes', 'gift', 'Абонементи й сертифікати', 'Візити наперед і подарунки', 'lem'], isDesk && ['reviews', 'star', 'Відгуки', 'Оцінки від клієнтів', 'blu', b.reviews_on]]],
+    ['Усе для запису', [['services', 'scissors', 'Послуги', 'Ціни й тривалість', 'lil'], ['team', 'users', 'Команда', 'Майстри й адміністратори', 'blu'], ['schedule', 'clock', 'Графік', 'Робочі години й вихідні', 'lem'], ['rooms', 'door', 'Зали', 'Кабінети й оренда', 'blu'], isAdmin && ['share', 'link', 'Посилання для запису', 'QR-код і кнопка на сайт', 'lil'], isOwner && ['prepay', 'card', 'Передоплата', 'Частину платять одразу', 'lem', b.prepay_on]]],
   ];
-  return <Screen nav title="Бізнес" right={<button type="button" class="rb" aria-label="Налаштування" onClick={() => go('settings')}><Icon n="settings" /></button>}>
+  return <Screen nav title="Бізнес" class="ln" right={<button type="button" class="rb" aria-label="Налаштування" onClick={() => go('settings')}><Icon n="settings" /></button>}>
     {G.map(([t, l]) => { const xs = l.filter(Boolean); return xs.length > 0 && <section key={t}><h2 class="t1" style="margin:20px 4px 10px">{t}</h2><div class="hub">{xs.map(([to, icon, title, text, tone, on]) => <Card key={to} {...{ to, icon, title, text, tone, on }} i={i++} />)}</div></section>; })}
   </Screen>;
 }

@@ -18,7 +18,8 @@ export const withCfg = (title, C, { nav, can } = {}) => () => {
   if (can && !can(a)) return <Screen title={title} back nav={nav}><Empty icon="user" title="Немає доступу" text="Ці налаштування змінює власник бізнесу" /></Screen>;
   return <C key={a.cfg.business.id} a={a} p={a.cur.p || {}} />;
 };
-export const AddBtn = p => <Btn kind="card" size="s" icon="plus" {...p}>Додати</Btn>;
+/** Додати нове: у шапці екрана акцентна, біля підзаголовка (soft) лілова */
+export const AddBtn = ({ soft, ...p }) => <Btn size={soft ? 'xs' : 's'} class={soft ? 'soft' : 'add'} icon="plus" {...p}>Додати</Btn>;
 export const Sec = ({ children, right }) => <div class="b-sec"><h2 class="t1">{children}</h2>{right && <span class="sm dim row g8">{right}</span>}</div>;
 export const Tick = () => <span class="b-tick"><Icon n="check" s={14} w={2.4} /></span>;
 /** Рядок із перемикачем: клікається весь */

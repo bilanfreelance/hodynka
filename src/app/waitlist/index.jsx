@@ -26,8 +26,8 @@ function Waitlist({ a }) {
   };
   const remove = async w => { if (!await attempt(() => rpc('remove_wait', { p_id: w.id }))) return; setD({ ...d, total: d.total - 1, items: d.items.filter(x => x.id !== w.id) }); toast('Прибрано з листа', ['Повернути', async () => { await attempt(() => rpc('remove_wait', { p_id: w.id, p_back: true })); reload(); }]); };
   const text = w => { const f = firstDay(w); return `Вітаємо! Це ${b.name}. ${f ? `Звільнився час на «${w.services}»: ${near(f.d, a.today)}${/\d/.test(near(f.d, a.today)) ? '' : `, ${dm(f.d)}`}, ${hours(f.l.slice(0, 4))}. Записати вас?` : `Ви чекаєте на «${w.services}». Напишіть, будь ласка, коли вам зручно.`}${f && b.online_enabled ? ` Можна й самостійно: ${bookingUrl(b.slug)}` : ''}`; };
-  const now = d?.items.filter(w => w.free_n > 0) || [], later = d?.items.filter(w => !w.free_n) || [], plus = <AddBtn onClick={() => setAdd(true)} />, card = w => <Wait key={w.id} {...{ w, a, book, remove }} sms={() => setSms(w)} />;
-  return <Screen back title="Лист очікування">
+  const now = d?.items.filter(w => w.free_n > 0) || [], later = d?.items.filter(w => !w.free_n) || [], plus = <AddBtn soft aria-label="Додати в чергу" onClick={() => setAdd(true)} />, card = w => <Wait key={w.id} {...{ w, a, book, remove }} sms={() => setSms(w)} />;
+  return <Screen back title="Лист очікування" class="ln">
     <div class="card" style="padding:4px 16px">{a.isAdmin ? <Switch label="Клієнти стають у чергу самі" sub={on ? 'Хто лишив пошту, отримає лист, коли звільниться час. Решті зателефонуєш ти, ми підкажемо' : 'Кому не підійшов час, той залишить контакт на сторінці запису'} checked={on} onChange={toggle} /> : <p class="b-line sm">{on ? 'Клієнти можуть самі стати в чергу на сторінці запису' : 'Черга на сторінці запису вимкнена. Увімкнути її може власник'}</p>}</div>
     {on && !b.online_enabled && <p class="b-note" style="margin-top:8px">Онлайн-запис вимкнено, тому клієнти сюди самі не потраплять. Вільний час теж доведеться шукати вручну.</p>}
     {!d ? <div style="margin-top:20px">{e ? <Fail e={e} retry={reload} /> : <Skeleton h={148} n={3} />}</div> : <>
@@ -64,8 +64,8 @@ function AddWait({ a, onClose, onDone }) {
   return <Sheet title="Хто чекає" sub="Наприклад, людина зателефонувала, а часу немає" onClose={onClose} footer={<Btn class="grow" onClick={save}>Додати</Btn>}><div class="col g8">
     <Field label="Імʼя" value={name} onInput={sN} error={bad.name} maxLength={120} autocomplete="off" />
     <PhoneField value={phone} onInput={sP} error={bad.phone} auto="off" />
-    <Field label="Пошта, щоб лист прийшов сам" type="email" inputmode="email" value={email} onInput={sE} error={bad.email} autocomplete="off" />
-    <h3 class="t2" style="margin:12px 4px 0">На що</h3>
+    <Field label="Пошта, туди прийде лист про вільний час" type="email" inputmode="email" value={email} onInput={sE} error={bad.email} autocomplete="off" />
+    <h3 class="t2" style="margin:12px 4px 0">На яку послугу</h3>
     <div class="b-chips">{shown.map(s => <button type="button" key={s.id} class="chip wl-s" aria-pressed={svc.includes(s.id)} onClick={() => { setBad({ ...bad, svc: null }); setSvc(x => x.includes(s.id) ? x.filter(y => y !== s.id) : [...x, s.id]); }}>{svc.includes(s.id) && <Icon n="check" s={16} w={2.2} />}<span class="cut">{s.name}</span></button>)}{shown.length < live.length && <button type="button" class="chip" onClick={() => setAll(true)}>Ще {live.length - shown.length}<Icon n="down" s={16} /></button>}</div>
     {bad.svc && <p class="bad-t" role="alert">{bad.svc}</p>}
     {can.length > 1 && <Field label="Майстер" as="select" value={who} onInput={setStaff}><option value="">Будь-хто</option>{can.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</Field>}

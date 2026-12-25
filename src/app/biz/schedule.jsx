@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { useMaps } from '../store.jsx'; import { BizTabs, Screen } from '../frame.jsx';
 import { Btn, Empty, Field, Icon, Round, Segmented, Sheet, cx } from '../../shared/ui.jsx';
 import { WD, WDF, cnt, dm, dur, hm, relDay, wd } from '../../shared/dates.js';
-import { Confirm, Conflicts, DatePick, Go, Sec, Switch, Times, attempt, axisOf, ownWeek, rng, rpc, say, weekDay, withCfg } from './lib.jsx';
+import { AddBtn, Confirm, Conflicts, DatePick, Go, Sec, Switch, Times, attempt, axisOf, ownWeek, rng, rpc, say, weekDay, withCfg } from './lib.jsx';
 import { firstName } from './team.jsx';
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -54,18 +54,18 @@ function ExSheet({ a, id, x, onSave, onDrop, onClose }) {
 
 // ---------- правила запису ----------
 const T = m => m >= 1440 && m % 1440 === 0 ? cnt(m / 1440, 'день', 'дні', 'днів') : dur(m);
-const CONTACT = { phone: 'Телефон', email: 'Пошта', any: 'Будь-що' };
+const CONTACT = { phone: 'Телефон', email: 'Пошту', any: 'Одне з двох' };
 const RULES = [
   ['min_notice_min', 'Записатися\nне пізніше ніж за', [0, 30, 60, 120, 180, 360, 720, 1440, 2880], v => v ? T(v) : 'Одразу', 'Щоб ніхто не зʼявився зненацька'],
   ['cancel_deadline_min', 'Скасувати\nне пізніше ніж за', [0, 60, 120, 360, 720, 1440, 2880], v => v ? T(v) : 'Будь-коли', 'Пізніше клієнт лише попросить, а вирішиш ти'],
-  ['max_advance_days', 'Запис відкрито наперед', [7, 14, 30, 60, 90, 180, 365], v => cnt(v, 'день', 'дні', 'днів'), 'На скільки днів уперед видно вільний час'],
-  ['contact_required', 'Контакт клієнта', ['phone', 'email', 'any'], v => CONTACT[v] || v, 'Що клієнт має лишити, щоб записатися'],
+  ['max_advance_days', 'Запис відкрито\nна найближчі', [7, 14, 30, 60, 90, 180, 365], v => cnt(v, 'день', 'дні', 'днів'), 'На скільки днів уперед видно вільний час'],
+  ['contact_required', 'Клієнт має\nлишити', ['phone', 'email', 'any'], v => CONTACT[v] || v, 'Щоб ти міг звʼязатися. «Одне з двох»: телефон або пошту, на вибір клієнта'],
 ];
 function Rules({ a }) {
   const [k, set] = useState(null), b = a.cfg.business, r = RULES.find(x => x[0] === k), El = a.isAdmin ? 'button' : 'div';
   const pick = async v => { if (v === b[k] || await attempt(async () => { await rpc('save_business', { p_business_id: a.biz.id, p: { [k]: v } }); await a.reload(); }, 'Збережено')) set(null); };
-  return <><section aria-label="Правила запису" style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px">{RULES.map(([key, l, , f]) => <El type={a.isAdmin ? 'button' : undefined} class={cx('b-rule', a.isAdmin && 'press')} key={key} onClick={a.isAdmin ? () => set(key) : undefined}><span class="xs dim" style="white-space:pre-line">{l}</span><span class="h2">{f(b[key])}</span></El>)}</section>
-    {r && <Sheet title={r[1]} sub={r[4]} onClose={() => set(null)}><Pick opts={[...new Set([...r[2], b[k]])].sort((x, y) => x - y)} value={b[k]} f={r[3]} onPick={pick} /></Sheet>}</>;
+  return <><Sec>Правила онлайн-запису</Sec><section aria-label="Правила онлайн-запису" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">{RULES.map(([key, l, , f]) => <El type={a.isAdmin ? 'button' : undefined} class={cx('b-rule', a.isAdmin && 'press')} key={key} onClick={a.isAdmin ? () => set(key) : undefined}><span class="xs dim" style="white-space:pre-line">{l}</span><span class="h2">{f(b[key])}</span></El>)}</section>
+    {r && <Sheet title={r[1].replace('\n', ' ')} sub={r[4]} onClose={() => set(null)}><Pick opts={[...new Set([...r[2], b[k]])].sort((x, y) => x - y)} value={b[k]} f={r[3]} onPick={pick} /></Sheet>}</>;
 }
 export function Pick({ opts, value, f, onPick }) { const [w, set] = useState(null); return <div class="b-chips">{opts.map(v => <button type="button" class="chip" key={String(v)} disabled={w !== null} aria-pressed={(w !== null ? w[0] : value) === v} onClick={async () => { set([v]); try { await onPick(v); } finally { set(null); } }}>{f(v)}</button>)}</div>; }
 
@@ -86,8 +86,8 @@ export const Schedule = withCfg('Графік', ({ a, p }) => {
     {who && !can && <p class="sm dim" style="margin:0 4px 12px">{own ? 'Свій графік.' : 'Графік як у бізнесу.'}{mine && ' Змінити його може власник'}</p>}
     <Week week={week} today={wd(a.today)} onDay={can && (!who || own) ? setDay : null} />
     {!who && <Rules a={a} />}
-    <Sec right={can && <button type="button" class="b-lnk" onClick={() => setEx({})}>Додати</button>}>Особливі дні</Sec>
-    <div class="card b-list" style="padding:4px 16px">{list.map(e => exRow(e, can))}{all.length > 0 && who && all.map(e => <div class="b-line" key={e.id}><span class="grow"><span class="t2" style="display:block">{dm(e.date)}{e.note && `, ${e.note}`}</span><span class="sm dim" style="display:block;margin-top:2px">Для всього бізнесу, {e.closed ? 'вихідний' : e.intervals.map(i => i.join('–')).join(', ')}</span></span></div>)}{!list.length && !all.length && <p class="sm dim" style="padding:16px 0">{who ? 'Дні, коли графік інший, зʼявляться тут' : 'Свята й скорочені дні зʼявляться тут'}</p>}</div>
+    <Sec right={can && <AddBtn soft aria-label="Додати особливий день" onClick={() => setEx({})} />}>{who ? 'Особливі дні' : 'Свята й особливі дні'}</Sec>
+    <div class="card b-list" style="padding:4px 16px">{list.map(e => exRow(e, can))}{all.length > 0 && who && all.map(e => <div class="b-line" key={e.id}><span class="grow"><span class="t2" style="display:block">{dm(e.date)}{e.note && `, ${e.note}`}</span><span class="sm dim" style="display:block;margin-top:2px">Для всього бізнесу, {e.closed ? 'вихідний' : e.intervals.map(i => i.join('–')).join(', ')}</span></span></div>)}{!list.length && !all.length && <p class="sm dim" style="padding:16px 0">{!can ? 'Поки немає' : !who ? 'Додай свято або день, коли працюєте не так, як завжди' : mine ? 'Додай дату, коли працюєш не так, як завжди' : 'Додай дату, коли майстер працює не так, як завжди'}</p>}</div>
     {off && team.length > 0 && <Btn icon="sun" style="width:100%;margin-top:16px;padding:0 12px" onClick={() => a.go('timeoff', who ? { resource_id: who } : {})}>Додати відпустку або вихідний</Btn>}
     {day && <DaySheet n={day} week={week} onSave={save} onClose={() => setDay(null)} />}
     {ex && <ExSheet a={a} id={who || null} x={ex.id != null ? ex : null} onClose={() => setEx(null)} onDrop={() => { setDrop(ex); setEx(null); }} onSave={x => act('save_exception', { p_business_id: a.biz.id, p: x }, 'Збережено')} />}

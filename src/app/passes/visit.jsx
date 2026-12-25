@@ -36,7 +36,7 @@ function Discount({ v, full, rate, onClose, onSave }) {
 function Cert({ v, due, onClose, onSave }) {
   const [c, set] = useState(''), [bad, setBad] = useState(), clean = c.replace(/[^0-9A-Za-zА-Яа-яІіЇїЄє]/g, '');
   const send = async () => { setBad(await onSave(c)); };
-  return <Sheet title="Сертифікат" sub={`До сплати ${money(due, v.currency)}`} onClose={onClose} footer={<Btn class="grow" disabled={clean.length !== 8} onClick={send}>Списати</Btn>}>
+  return <Sheet title="Оплатити сертифікатом" sub={`До сплати ${money(due, v.currency)}`} onClose={onClose} footer={<Btn class="grow" disabled={clean.length !== 8} onClick={send}>Списати</Btn>}>
     <Field class="ps-in" label="Код із сертифіката" value={c} error={bad} maxLength={12} placeholder="XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck={false} onInput={x => { setBad(null); const y = x.toUpperCase().replace(/[^0-9A-ZА-ЯІЇЄ]/g, '').slice(0, 8); set(y.length > 4 ? y.slice(0, 4) + '-' + y.slice(4) : y); }} onKeyDown={e => { if (e.key === 'Enter' && clean.length === 8) send(); }} />
     <p class="sm dim" style="padding:10px 4px 0;line-height:20px">Спишемо не більше, ніж треба за цей запис. Решта залишиться на сертифікаті.</p></Sheet>;
 }
