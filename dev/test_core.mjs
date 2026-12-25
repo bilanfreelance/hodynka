@@ -471,7 +471,7 @@ await section('Контакт клієнта: телефон, пошта, без
   const a = await st('11:00', {}), b = await st('11:30', {}); eq([a.client_name, b.client_name], ['Без імені', 'Без імені'], 'власник записує без імені й телефону');
   eq(await db.one(`select count(distinct client_id) from visits where id = any($1)`, [[a.visit_id, b.visit_id]]), 2, 'безіменні не зливаються в одну людину');
   await err(st('11:00', {}), 'SLOT_TAKEN', 'але накладки й тут немає');
-  await set({ contact_required: 'phone', max_open_per_client: 3 }); const c = { name: 'Спам', phone: '+380670000001' }, T = ['12:00', '12:30', '13:00', '13:30', '14:00', '14:30', '15:00', '15:30'];
+  await set({ contact_required: 'phone', max_open_per_client: 3 }); const c = { name: 'Спам', phone: '+380670000002' }, T = ['12:00', '12:30', '13:00', '13:30', '14:00', '14:30', '15:00', '15:30'];
   const r = tally(await Promise.allSettled(T.map(t => B.book(it, `${day(0)} ${t}`, { client: c })))); eq(r, { ok: 3, TOO_MANY_BOOKINGS: 5 }, '8 одночасних з одного номера → рівно 3');
   ok(!!await B.book(it, `${day(0)} 16:00`, { client: { name: 'Інша', phone: '+380670000001' } }), 'іншій людині не заважає');
 });
@@ -571,6 +571,8 @@ await section('Supabase: дефолтні GRANT-и роздали все — м�
   if (await db.one(`select count(*) from pg_proc where pronamespace='public'::regnamespace and proname='app_money'`) > 0) MEMBER.push('app_stats', 'app_money', 'save_expense', 'delete_expense', 'save_pay_rule', 'add_pay_entry', 'delete_pay_entry'); // 011
   if (await db.one(`select to_regclass('public.pass_types') is not null`)) { GUEST.push('get_visit_money'); GUEST.sort(); MEMBER.push('save_pass_type', 'sell_pass', 'cancel_pass', 'app_passes', 'app_pass', 'use_pass', 'return_pass', 'set_visit_discount', 'set_client_discount'); }   // 013
   if (await db.one(`select to_regclass('public.waits') is not null or exists (select from pg_proc where proname='join_waitlist')`)) { GUEST.push('join_waitlist', 'get_wait', 'leave_waitlist', 'get_promo', 'stop_promo'); GUEST.sort(); MEMBER.push('app_waitlist', 'save_wait', 'remove_wait', 'wait_hint', 'app_lapsed', 'lapsed_count', 'lapsed_invite', 'lapsed_stop', 'lapsed_mark', 'save_return_text'); }   // 012
+  if (await db.one(`select count(*) from pg_proc where proname='leave_review'`) > 0) { GUEST.push('leave_review'); GUEST.sort(); MEMBER.push('app_reviews', 'set_review'); }   // 014
+  if (await db.one(`select count(*) from pg_proc where proname='prepay_state'`) > 0) { GUEST.push('prepay_state', 'prepay_form', 'prepay_drop'); GUEST.sort(); MEMBER.push('prepay_settings', 'prepay_connect', 'prepay_disconnect', 'prepay_set', 'prepay_visit', 'prepay_waive', 'prepay_return'); }   // 015
   const fns = r => db.q(`select proname::text n from pg_proc where pronamespace='public'::regnamespace and has_function_privilege($1,oid,'execute') order by 1`, [r]).then(x => x.map(y => y.n));
   eq(await fns('anon'), GUEST, 'anon: рівно дозволені функції'); eq(await fns('authenticated'), [...GUEST, ...MEMBER].sort(), 'authenticated: рівно дозволені'); eq(await db.one(`select count(*) from pg_proc where pronamespace='internal'::regnamespace and has_function_privilege('anon',oid,'execute')`), 0, 'internal: anon — жодної');
   eq(await db.q(`select relname, p from pg_class, unnest('{select,insert,update,delete,truncate,references,trigger}'::text[]) p where relnamespace='public'::regnamespace and relkind in ('r','v','m','p') and has_table_privilege('anon',oid,p)`), [], 'anon: 0 привілеїв на всі таблиці');
