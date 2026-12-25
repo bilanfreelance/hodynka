@@ -181,3 +181,12 @@ line   = {t,n,price|null,sum,kind:'night'|'weekend'|'season'|'guest'|'clean'|'pa
 - Лише власник: `app_cash(p_business_id, p_month?, p_till? 'cash'|'card'|'none', p_limit?)` → `{month, current, today, tills:{cash,card:{now,start,end,any,visits,passes,expenses,payouts,put,took,swap}}, list:[{kind,id,till,sum,date,name,note}], more, none:{n,in,out}, online:{got,n,back}, from:{total,cash,card,online,none,unpaid}}`; `from.total` = `app_money.revenue`.
 - `save_cash_move(p_business_id, p{kind:'in'|'out'|'swap', till, amount, date, note, new_id|id})`, `delete_cash_move(p_business_id, p_id)`, `set_till(p_business_id, p_kind 'visit'|'expense'|'payout'|'pass', p_id, p_till|null)`.
 - `save_expense`, `add_pay_entry`, `sell_pass`, `app_money` тепер обгортки над `internal.expense_core / pay_core / sell_core / app_money_core`: далі змінюй саме `*_core`. Екран: `src/app/cash/`, вибір каси `TillPick`, оплата візиту `VisitPay` (`cash/pick.jsx`).
+
+## Сторінка гостя: оренда (`src/web/stay/`)
+- `stay_days(…, p_guests? = 1)`: `p_unit_id null` = календар усього закладу (`free` = вільне хоч одне місце на стільки гостей; `price`, `min` = найменші серед вільних).
+- Окрема частина `dist/stay-<відбиток>.js` вантажиться, лише коли `get_public_business.units` не порожній (`stay/load.jsx`: `useStay`, `StayPart`). Спільні модулі вона бере зі сторінки: `build.mjs` сам збирає їх з `import {…}` у `src/web/stay/*.jsx` (модуль `stay:host`, `globalThis.__hdk`). Стилі `stay.css` їдуть усередині. **У docs/ файл `stay-*.js` копіюйте разом зі сторінкою**, старий видаляйте.
+- Імпорти в цій теці лише іменовані (`import { a, b } from`), інакше збирання не побачить модуль.
+- `book.jsx`: `Flow` має `kit {title, back, pre, lead(s), more(s,on), fee(s), plain}` (місця на години й послуги поруч з орендою), `Contacts` має `stay {p, fail(e), agree}` (кличе `create_stay`) і `rent` (слова «забронювати»). `PayNote` має `stay`.
+- Посилання: `?b=<slug>&u=<unit_id>&from=&to=&g=<дорослі>&k=<діти>` веде одразу до місця; `&s=<service_id>` місця на години відкриває вибір часу.
+- `stay/visit.jsx` (`StayVisit {Details, Change, Arrival, Tail}`) = бронювання в `visit.jsx`. **`stay/tail.jsx`** порожній: місце для продовження й пізнього виїзду, отримує `{v, biz, token, reload}`.
+- `usePop` в `index.jsx`: один слухач «Назад» на весь час. Слухач, що чіпляється наново щоразу, губить подію одразу після відповіді бази.

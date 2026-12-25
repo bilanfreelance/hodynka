@@ -13,6 +13,7 @@ import { BadLink, Visit } from './visit.jsx';
 import { Me } from './me.jsx';
 import { seo } from './seo.js';
 import { PayBack } from './extra/pay.jsx'; import { LeaveWait } from './extra/wait.jsx'; import { Unsubscribe } from './extra/promo.jsx';
+import 'stay:host';                                  // що сторінка віддає частині оренди, див. build.mjs
 setClient('hodynka-web');
 ICONS.minus = '<path d="M5 12h14"/>';
 

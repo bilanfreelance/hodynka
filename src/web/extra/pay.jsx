@@ -9,7 +9,7 @@ export const prepaySum = (biz, total) => biz?.prepay_percent && biz.currency ===
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** Перед кнопкою «Записатися»: скільки треба сплатити зараз. biz.prepay_percent */
-export const PayNote = ({ biz, total }) => { const now = prepaySum(biz, total), rest = total - now; return now > 0 && <div class="note" style="margin-top:12px"><Icon n="card" s={20} /><span>Щоб підтвердити запис, треба сплатити {money(now)} онлайн.{rest > 0 && ` Решту ${money(rest)} на місці.`}<span class="pay-s">На оплату буде 20 хвилин, цей час ми потримаємо за вами. Якщо плани зміняться, про повернення грошей домовляйтеся із закладом.</span></span></div>; };
+export const PayNote = ({ biz, total, stay }) => { const now = prepaySum(biz, total), rest = total - now; return now > 0 && <div class="note" style="margin-top:12px"><Icon n="card" s={20} /><span>Щоб підтвердити {stay ? 'бронювання' : 'запис'}, треба сплатити {money(now)} онлайн.{rest > 0 && ` Решту ${money(rest)} на місці.`}<span class="pay-s">На оплату буде 20 хвилин, {stay ? 'ці дати' : 'цей час'} ми потримаємо за вами. Якщо плани зміняться, про повернення грошей домовляйтеся із закладом.</span></span></div>; };
 
 /** Стан оплати: s = відповідь prepay_state, left = секунд до кінця. Питаємо рідко, а після повернення з оплати частіше */
 export function usePay(v, token, changed) {
@@ -55,10 +55,10 @@ export function PayGate({ v, token, pay, drop }) {
       : over ? <><T>Час на оплату минув</T><p class="p pay-d">Зараз оновимо сторінку.</p><div class="pay-w"><Spin /></div></>
       : <><div class="row" style="justify-content:space-between;gap:12px"><T>{money(s.amount)}</T><span class="pay-t" role="timer" aria-label={`Лишилося ${Math.ceil(left / 60)} хв`}><Icon n="clock" s={18} />{clock(left)}</span></div>
         {s.state === 'declined' && <p class="pay-x" role="alert">{s.no_page ? 'Сторінка оплати не відкрилася. Спробуйте ще раз за хвилину.' : 'Оплата не пройшла. Спробуйте ще раз або візьміть іншу картку.'}</p>}
-        <p class="p pay-d">Сплатіть, щоб підтвердити запис. {rest > 0 ? `Решту ${money(rest)} сплатите на місці. ` : ''}Поки йде час, його ніхто не займе.</p>{btn()}
+        <p class="p pay-d">Сплатіть, щоб підтвердити {v.stay ? 'бронювання' : 'запис'}. {rest > 0 ? `Решту ${money(rest).replace(/ /g, '\u00a0')} сплатите на місці. ` : ''}{v.stay ? 'Поки йде час, ваші дати ніхто не займе.' : 'Поки йде час, його ніхто не займе.'}</p>{btn()}
         <p class="xs pay-n"><Icon n="lock" s={14} />Оплата на захищеній сторінці {s.via === 'mono' ? 'monobank' : 'WayForPay'}</p></>}
-    {!over && s.state !== 'pending' && !check && !EMBED && drop && (sure ? <div role="alertdialog" aria-label="Не записуватися?" class="in" style="margin-top:12px"><p class="p" style="margin-bottom:10px">Не записуватися? Час одразу стане вільним для інших.</p><div class="two"><Btn kind="sec" class="m" onClick={() => setSure(false)}>Залишити</Btn><Btn class="m kill" onClick={drop}>Не записуватися</Btn></div></div>
-      : <button type="button" class="quiet" style="display:flex;margin:4px auto -8px" onClick={() => setSure(true)}>Передумали? Звільнити час</button>)}
+    {!over && s.state !== 'pending' && !check && !EMBED && drop && (sure ? <div role="alertdialog" aria-label={v.stay ? 'Не бронювати?' : 'Не записуватися?'} class="in" style="margin-top:12px"><p class="p" style="margin-bottom:10px">{v.stay ? 'Не бронювати? Дати одразу стануть вільними для інших.' : 'Не записуватися? Час одразу стане вільним для інших.'}</p><div class="two"><Btn kind="sec" class="m" onClick={() => setSure(false)}>Залишити</Btn><Btn class="m kill" onClick={drop}>Не записуватися</Btn></div></div>
+      : <button type="button" class="quiet" style="display:flex;margin:4px auto -8px" onClick={() => setSure(true)}>Передумали? {v.stay ? 'Звільнити дати' : 'Звільнити час'}</button>)}
   </section>;
 }
 
