@@ -203,11 +203,13 @@ create function internal.package_json(k public.packages) returns jsonb language 
   select jsonb_build_object('id', k.id, 'name', k.name, 'text', k.text, 'unit_ids', k.unit_ids, 'min_nights', k.min_nights, 'addon_ids', k.addon_ids, 'hour_unit_id', k.hour_unit_id, 'hours', k.hours, 'price', k.price, 'active', k.active) $$;
 
 create or replace function internal.cfg_stay(p_business uuid, p_admin boolean) returns jsonb language plpgsql stable as $$
--- Немає оренди = немає й ключів: решта закладів нічого не помічає
-declare t jsonb := (select territory from public.businesses where id = p_business);
+-- Немає оренди = немає й ключів: решта закладів нічого не помічає. units_gone: видалені місця, їхні послуги й кімнати застосунок теж має прибрати зі старих списків
+declare t jsonb := (select territory from public.businesses where id = p_business); g jsonb;
 begin
-  if t is null and not exists (select from public.units where business_id = p_business and gone_at is null) then return '{}'; end if;
-  return jsonb_build_object('territory', t,
+  select jsonb_build_object('units_gone', jsonb_agg(jsonb_build_object('service_id', u.service_id, 'resource_id', u.resource_id, 'name', u.name, 'kind', u.kind) order by u.gone_at, u.id)) into g
+    from public.units u where u.business_id = p_business and u.gone_at is not null having count(*) > 0;
+  if t is null and not exists (select from public.units where business_id = p_business and gone_at is null) then return coalesce(g, '{}'); end if;
+  return coalesce(g, '{}') || jsonb_build_object('territory', t,
     'units', (select coalesce(jsonb_agg(internal.unit_json(u, true) order by u.sort, u.created_at, u.id), '[]') from public.units u where u.business_id = p_business and u.gone_at is null),
     'seasons', (select coalesce(jsonb_agg(internal.season_json(s) order by s.from_d, s.id), '[]') from public.seasons s where s.business_id = p_business),
     'addons', (select coalesce(jsonb_agg(internal.addon_json(a) order by a.created_at, a.id), '[]') from public.addons a where a.business_id = p_business),
@@ -836,6 +838,12 @@ create function internal.unit_kind(p_kind text) returns jsonb language sql immut
     when 'gazebo' then '{"by":"hour","name":"Альтанка","guests":10,"price":250,"min_hours":2,"gap_min":30}' when 'pool' then '{"by":"hour","name":"Басейн","guests":10,"price":500,"gap_min":15}' when 'other' then '{"by":"night","name":"Місце","guests":2,"price":1000}' end::jsonb
 $$;
 
+-- Від якого числа нумерувати нові «Номер 1, Номер 2…»: видалене чи перейменоване місце не дає двох однакових назв
+create function internal.unit_base(p_business uuid, p_name text) returns int language sql stable as $$
+  select greatest(coalesce(max(case when starts_with(u.name, p_name || ' ') and substr(u.name, length(p_name) + 2) ~ '^[0-9]{1,6}$' then substr(u.name, length(p_name) + 2)::int end), 0), coalesce(max((u.name = p_name)::int), 0))
+  from public.units u where u.business_id = p_business and u.gone_at is null
+$$;
+
 create function public.save_unit(p_business_id uuid, p jsonb) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
 -- Форма unit з API.md; чого немає в p, те не змінюється. Нове: досить {kind}; count = скільки однакових одразу.
@@ -914,8 +922,8 @@ begin
     if (select count(*) from public.units where business_id = p_business_id) + n > 5000 then perform internal.fail('LIMIT_REACHED', 'units'); end if;      -- лише запобіжник від зациклення
     l := (internal.main_location(p_business_id)).id; nm := u.name;
     if nm is null then
-      nm := t ->> 'name'; select count(*) into base from public.units where business_id = p_business_id and kind = u.kind and gone_at is null;
-    end if;
+      nm := t ->> 'name'; base := internal.unit_base(p_business_id, nm);
+    elsif n > 1 then base := internal.unit_base(p_business_id, nm); end if;
     for i in 1 .. n loop
       u.id := case when i = 1 then coalesce(internal.juuid(p, 'new_id'), gen_random_uuid()) else gen_random_uuid() end;
       if exists (select from public.units where id = u.id) then perform internal.fail('BAD_INPUT', 'new_id'); end if;
@@ -946,6 +954,20 @@ begin
   update public.services set name = u.name, online = u.mode = 'hour' and not u.hidden, price = u.price, price_per_hour = u.mode = 'hour', buffer_after_min = u.gap_min, step_min = 30, duration_step_min = 60,
     min_duration_min = case when u.mode = 'hour' then u.min_hours * 60 end, max_duration_min = case when u.mode = 'hour' then u.max_hours * 60 end, spans_closed_hours = u.mode = 'night', cancel_deadline_min = u.cancel_hours * 60 where id = u.service_id;
   update public.service_segments set minutes = case when u.mode = 'hour' then u.min_hours * 60 else 1440 end where service_id = u.service_id;
+end $$;
+
+create function public.order_units(p_business_id uuid, p_ids uuid[]) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
+-- Порядок у списку й на сторінці гостя, одним запитом. Місця, яких немає в p_ids (щойно додав хтось інший), лишаються в кінці
+declare n int;
+begin
+  perform internal.config_lock(p_business_id);
+  if p_ids is null or cardinality(p_ids) > 5000 or exists (select from unnest(p_ids) x group by x having count(*) > 1 or x is null) then perform internal.fail('BAD_INPUT', 'ids'); end if;
+  if exists (select from unnest(p_ids) x where not exists (select from public.units u where u.id = x and u.business_id = p_business_id and u.gone_at is null)) then perform internal.fail('UNKNOWN_UNIT', 'ids'); end if;
+  update public.units u set sort = q.k from (select w.id, row_number() over (order by array_position(p_ids, w.id) nulls last, w.sort, w.created_at, w.id) k from public.units w where w.business_id = p_business_id and w.gone_at is null) q
+    where u.id = q.id and u.sort <> q.k;
+  get diagnostics n = row_count;
+  return jsonb_build_object('moved', n);
 end $$;
 
 create function public.delete_unit(p_id uuid) returns jsonb
@@ -1060,12 +1082,12 @@ alter function public.start_business(text, text, text, text, text, text, boolean
 alter function public.start_core(text, text, text, text, text, text, boolean) set schema internal;
 create function public.start_business(p_name text, p_slug text, p_sphere text, p_owner_name text default null, p_address text default null, p_phone text default null, p_owner_works boolean default true, p_units jsonb default null) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
--- p_units: [{kind:'cabin', count:3, …поля save_unit}] або просто ["cabin","sauna"]. Послуги спеціалістів за сферою створюються, як і раніше
+-- p_units: [{kind:'cabin', count:3, …поля save_unit}] або просто ["cabin","sauna"]. Порожній список: «здаю, але місця додам пізніше». Послуги спеціалістів за сферою створюються, як і раніше
 declare r jsonb; b uuid; e jsonb; svc uuid;
 begin
   if coalesce(jsonb_typeof(p_units), 'null') not in ('array', 'null') or jsonb_typeof(p_units) = 'array' and jsonb_array_length(p_units) > 30 then perform internal.fail('BAD_INPUT', 'units'); end if;
   r := internal.start_core(p_name, p_slug, p_sphere, p_owner_name, p_address, p_phone, p_owner_works); b := (r ->> 'business_id')::uuid;
-  if coalesce(jsonb_typeof(p_units), 'null') = 'null' or jsonb_array_length(p_units) = 0 then return r; end if;
+  if coalesce(jsonb_typeof(p_units), 'null') = 'null' then return r; end if;
   if p_sphere = 'rooms' then                                                       -- зразковий «Зал» потрібен лише тим, хто не сказав, що саме здає
     for svc in select id from public.services where business_id = b loop delete from public.services where id = svc; end loop;
     delete from public.resources where business_id = b and kind = 'room';
@@ -1140,7 +1162,7 @@ end $$;
 -- ---------- Права ----------------------------------------------------------
 do $$ declare f record;
   guest text[] := array['stay_search', 'stay_days', 'stay_quote', 'create_stay', 'stay_info', 'stay_change'];
-  member text[] := array['app_stays', 'save_unit', 'delete_unit', 'save_season', 'delete_season', 'save_addon', 'delete_addon', 'save_package', 'delete_package', 'staff_stay', 'stay_state', 'unit_clean', 'block_unit', 'start_business', 'app_calendar'];
+  member text[] := array['app_stays', 'save_unit', 'order_units', 'delete_unit', 'save_season', 'delete_season', 'save_addon', 'delete_addon', 'save_package', 'delete_package', 'staff_stay', 'stay_state', 'unit_clean', 'block_unit', 'start_business', 'app_calendar'];
 begin
   for f in select p.oid::regprocedure s, p.proname::text n from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any (guest || member) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.s);
@@ -1149,7 +1171,7 @@ begin
   end loop;
   for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'internal'::regnamespace and p.proname = any (array['hm', 'jtime', 'jnum', 'only_keys', 'unit_tz', 'stay_public', 'unit_guard', 'forget_units', 'unit_json', 'season_json', 'addon_json',
       'package_json', 'cfg_stay', 'pub_stay', 'vis_stay', 'save_stay', 'tick_stay', 'territory', 'unit_rate', 'stay_min', 'unit_busy', 'night_range', 'prep', 'prep_core', 'rate_plan', 'plan', 'stay_input', 'stay_calc', 'stay_near', 'stay_hinted', 'stay_of',
-      'stay_store', 'stay_resources', 'put_stay', 'team_unit', 'unit_kind', 'put_unit', 'unit_ids', 'own_id', 'drop_row', 'start_core', 'replan_items', 'replan_core', 'prepay_restore', 'prepay_restore_core']) loop
+      'stay_store', 'stay_resources', 'put_stay', 'team_unit', 'unit_kind', 'unit_base', 'put_unit', 'unit_ids', 'own_id', 'drop_row', 'start_core', 'replan_items', 'replan_core', 'prepay_restore', 'prepay_restore_core']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.s);
   end loop;
 end $$;

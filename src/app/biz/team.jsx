@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useMaps } from '../store.jsx'; import { BizTabs, Screen } from '../frame.jsx';
 import { Avatar, Btn, Empty, Field, Icon, Round, Segmented, Sheet, Skeleton, cx, tint, toast, useLoad } from '../../shared/ui.jsx';
-import { FacePick } from './face.jsx'; import { ApiError, cached } from '../../shared/api.js'; import { inviteUrl } from '../../shared/config.js';
+import { FacePick } from './face.jsx'; import { onlyRent } from '../stay/tidy.js'; import { ApiError, cached } from '../../shared/api.js'; import { inviteUrl } from '../../shared/config.js';
 import { addDays, cnt, diffDays, dm, dur, hm, mins, money, time } from '../../shared/dates.js';
 import { AddBtn, Confirm, Fail, Go, Sec, Switch, Tick, attempt, axisOf, blockSpans, copy, dayHours, local, offText, ownWeek, priceOf, rpc, say, share, useAuto, visitSpans, withCfg } from './lib.jsx';
 
@@ -47,7 +47,7 @@ export const Team = withCfg('Команда', ({ a }) => {
     {team.length > 0 && <div class="b-sec" style="margin-top:0"><h2 class="t1">Хто сьогодні зайнятий</h2><Now now={a.now} /></div>}
     {err && !cal && <div class="card" style="margin-bottom:8px"><Fail e={err} retry={retry} /></div>}
     <div class="col g8">{!cal && !err ? <Skeleton h={138} n={Math.max(1, team.length)} /> : team.map(s => { const p = { s, a, cal, ax, i: m.staffIndex(s.id), level: s.title || m.levels[s.level_id]?.name, invited: !!pend(s) }; return can(s) ? <button type="button" class="card press" key={s.id} style="display:block;width:100%" onClick={() => a.go('member', { id: s.id })}><Day {...p} /></button> : <article class="card" key={s.id}><Day {...p} /></article>; })}
-      {!team.length && <Empty icon="users" title="У команді ще нікого" text={a.isAdmin ? 'Додай себе або майстра, щоб відкрити запис' : null}>{a.isAdmin && <Btn icon="plus" onClick={() => setAdd(true)}>Додати в команду</Btn>}</Empty>}
+      {!team.length && <Empty icon="users" title="У команді ще нікого" text={!a.isAdmin ? null : onlyRent(cfg) ? 'Додай тих, хто приймає гостей або прибирає' : 'Додай себе або майстра, щоб відкрити запис'}>{a.isAdmin && <Btn icon="plus" onClick={() => setAdd(true)}>Додати в команду</Btn>}</Empty>}
       {desk.map(x => <article class="card row g12" key={x.user_id}><Avatar name={x.name} bg="var(--lem)" /><span class="grow"><span class="t2" style="display:block;overflow-wrap:anywhere">{x.name}</span><span class="dim" style="display:block;margin-top:2px;font-size:13px;line-height:16px;font-weight:500">{ROLE[x.role] || 'Має вхід'}, без свого календаря</span></span>{x.role !== 'owner' && x.user_id !== a.uid && <button type="button" class="b-lnk" aria-label={`Забрати доступ: ${x.name}`} onClick={() => setWho(x)}>Забрати</button>}</article>)}
       {rest.map(i => { const old = local(i.expires_at, a.tz) <= a.now; return <article class="b-dash" key={i.id}><Avatar name={i.name} bg="var(--mut)" fg="var(--ink2)" /><span class="grow"><span class="t2" style="display:block;overflow-wrap:anywhere">{i.name}</span><span class="dim" style="display:block;margin-top:2px;font-size:13px;line-height:16px;font-weight:500">{old ? 'Запрошення вже не діє' : `${i.role === 'receptionist' ? 'Адміністратор, запрошено' : 'Запрошено'} до ${dm(local(i.expires_at, a.tz))}`}</span></span><button type="button" class="b-lnk" aria-label={`Скасувати запрошення: ${i.name}`} onClick={() => setDrop(i)}>{old ? 'Прибрати' : 'Скасувати'}</button></article>; })}
       {a.isAdmin && gone.length > 0 && <Back a={a} list={gone} />}</div>

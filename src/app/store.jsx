@@ -1,7 +1,7 @@
 // Спільний стан застосунку бізнесу. Екрани отримують усе через useApp().
 import { createContext } from 'preact'; import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { rpc, cached, store, getSession, onSession, signOut } from '../shared/api.js'; import { native } from '../shared/config.js'; import { nowIn } from '../shared/dates.js'; import { backsDepth, isEsc, goBack, useBack, toast } from '../shared/ui.jsx';
-import { turnOff } from './webpush.jsx';
+import { turnOff } from './webpush.jsx'; import { tidy } from './stay/tidy.js';
 export const Ctx = createContext(); export const useApp = () => useContext(Ctx);
 
 /** Екрани з нижнім меню: перехід між ними не росте в глибину */
@@ -30,7 +30,7 @@ export function AppProvider({ children }) {
   const loadMe = useCallback(() => cached('me.' + uid, () => net(rpc('app_me')), v => { setMe(v); setMeErr(null); }).catch(setMeErr), [uid]);
   useEffect(() => { if (uid) loadMe(); }, [uid, loadMe]);
   const biz = me?.businesses.find(b => b.id === bizId) || me?.businesses[0];
-  const reload = useCallback(() => biz && cached('cfg.' + biz.id, () => net(rpc('app_config', { p_business_id: biz.id })), (v, m) => { setCfg(v); setCfgErr(null); if (!m.stale) setOff(false); }).catch(e => { setCfgErr(e); }), [biz?.id]);
+  const reload = useCallback(() => biz && cached('cfg.' + biz.id, () => net(rpc('app_config', { p_business_id: biz.id })), (v, m) => { setCfg(tidy(v)); setCfgErr(null); if (!m.stale) setOff(false); }).catch(e => { setCfgErr(e); }), [biz?.id]);
   useEffect(() => { if (cfg && cfg.business.id !== biz?.id) setCfg(undefined); reload(); }, [reload]);
   const cur = stack[stack.length - 1];
   const wide = useMedia(WIDE), draft = useRef(0), leave = useRef(null);
@@ -59,5 +59,5 @@ export function AppProvider({ children }) {
     isDesk: ['owner', 'admin', 'receptionist'].includes(cfg?.me.role), isAdmin: ['owner', 'admin'].includes(cfg?.me.role), /** гроші, зарплату й прибуток бачить лише власник; сервер перевіряє сам */ isOwner: cfg?.me.role === 'owner', seesAll: !!cfg && (cfg.me.role !== 'staff' || cfg.me.can_see_all) };
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
 }
-/** Довідники з cfg за id */
-export const useMaps = () => { const { cfg } = useApp(); return useMemo(() => { const by = a => Object.fromEntries((a || []).map(x => [x.id, x])); return { staff: by(cfg?.staff), rooms: by(cfg?.rooms), services: by(cfg?.services), levels: by(cfg?.levels), staffIndex: id => (cfg?.staff || []).findIndex(s => s.id === id) }; }, [cfg]); };
+/** Довідники з cfg за id. Тут є й приховані послуги та кімнати місць оренди (див. stay/tidy.js): назва в старому записі має знайтися */
+export const useMaps = () => { const { cfg } = useApp(); return useMemo(() => { const by = a => Object.fromEntries((a || []).map(x => [x.id, x])); return { staff: by(cfg?.staff), rooms: by((cfg?.all || cfg)?.rooms), services: by((cfg?.all || cfg)?.services), levels: by(cfg?.levels), staffIndex: id => (cfg?.staff || []).findIndex(s => s.id === id) }; }, [cfg]); };
