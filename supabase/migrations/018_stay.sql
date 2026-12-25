@@ -749,6 +749,7 @@ begin
   if ds <> 'none' and s.deposit = 0 then perform internal.fail('BAD_INPUT', 'deposit_state'); end if;
   update public.stays set state = st, deposit_state = ds where visit_id = v.id;
   if st = 'out' and s.state <> 'out' then update public.units set dirty = true where id = s.unit_id; end if;
+  if st = 'in' and s.state <> 'in' then update public.units set dirty = false where id = s.unit_id and dirty; end if;                       -- гості вже всередині: прибирати нема чого, хоч «Готово» й забули натиснути
   return public.app_visit(v.id);
 end $$;
 

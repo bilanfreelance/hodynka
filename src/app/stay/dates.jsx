@@ -1,0 +1,100 @@
+// Спільне для екранів оренди: місця, дані сітки, тексти, вибір дат, рядки ціни.
+import './stay.css';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { cached, rpc } from '../../shared/api.js'; import { addDays, addMonths, cnt, dayNum, diffDays, dm, dur, full, money, monthTitle, plural, relDay, time, wd } from '../../shared/dates.js';
+import { Btn, Icon, MonthGrid, Round, cx, toast, useLoad } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { remember, say } from '../day/util.jsx';
+
+export const unitsOf = cfg => cfg?.business.units || [];
+export const nights = cfg => unitsOf(cfg).filter(u => u.by === 'night'), hourly = cfg => unitsOf(cfg).filter(u => u.by === 'hour');
+/** Чи є в закладі щось, крім ночей: тоді потрібні й звичайні День / Тиждень / Місяць */
+export const hasVisits = cfg => { const n = new Set(nights(cfg).map(u => u.service_id)); return cfg.services.some(s => !n.has(s.id)); };
+
+/** Сітка місць за дати [from, to]. Поки їдуть нові дати, попередні лишаються на екрані */
+export function useStays(from, to) {
+  const { biz, cfg, rev, setOffline } = useApp(), on = unitsOf(cfg).length > 0, k = biz && `stays.${biz.id}.${from}.${to}`, last = useRef();
+  const [d, e, reload] = useLoad(set => !on ? new Promise(() => {}) : cached(k, () => rpc('app_stays', { p_business_id: biz.id, p_from: from, p_to: to }).then(v => { setOffline(false); remember(k); return v; }, x => { if (x.code === 'OFFLINE') setOffline(true); throw x; }), set), [k, on, rev]);
+  if (d) last.current = { b: biz.id, d }; return [d || (last.current?.b === biz?.id ? last.current.d : undefined), e, reload];
+}
+
+// ---------- тексти ----------
+export const nightsText = n => cnt(n, 'ніч', 'ночі', 'ночей'), guestsText = n => cnt(n, 'гість', 'гості', 'гостей');
+export const whoText = (g, k) => guestsText(g) + (k ? `, з них ${cnt(k, 'дитина', 'дитини', 'дітей')}` : '');
+export const upTo = n => `До ${cnt(n, 'гостя', 'гостей', 'гостей')}`;
+/** «26–28 грудня», «30 грудня – 2 січня» */
+export const range = (a, b) => a.slice(0, 7) === b.slice(0, 7) ? `${dayNum(a)}–${dm(b)}` : `${dm(a)} – ${dm(b)}`;
+export const near = (d, today) => Math.abs(diffDays(today, d)) < 2 ? relDay(d, today).toLowerCase() : dm(d);
+/** Що зараз із бронюванням: [текст, важливо] */
+export function stayText(v, today) {
+  const s = v.stay, n = diffDays(today, s.from);
+  if (v.status === 'cancelled') return 'Скасовано'; if (v.status === 'no_show') return 'Не приїхали'; if (v.status === 'cancel_requested') return 'Просить скасувати'; if (v.pay_until) return 'Чекає на оплату';
+  if (s.state === 'out' || v.status === 'completed') return 'Виїхали'; if (s.state === 'in') return s.to <= today ? 'Виїзд сьогодні' : 'Живуть зараз';
+  return n < 0 ? 'Ще не приїхали' : n === 0 ? 'Заїзд сьогодні' : n === 1 ? 'Заїзд завтра' : 'Заброньовано';
+}
+export const stayOver = v => v.stay.state === 'out' || ['completed', 'no_show', 'cancelled'].includes(v.status);
+const hello = b => `Вітаємо! Це ${b.name}. `, where = b => b.address ? ` Адреса: ${b.address}.` : '', stay = v => `${v.stay.unit}, ${range(v.stay.from, v.stay.to)}, ${nightsText(v.stay.nights)}`;
+/** Готові SMS гостю */
+export const STAY_TEXTS = {
+  remind: (v, b) => `${hello(b)}Чекаємо на вас: ${stay(v)}. Заїзд від ${v.stay.check_in}, виїзд до ${v.stay.late_out || v.stay.check_out}.${where(b)} До зустрічі!`,
+  created: (v, b) => `${hello(b)}Ваше бронювання: ${stay(v)}. Заїзд від ${v.stay.check_in}, виїзд до ${v.stay.check_out}.${where(b)} До зустрічі!`,
+  moved: (v, b) => `${hello(b)}Ваше бронювання змінено: ${stay(v)}. Якщо щось не підходить, напишіть нам.`,
+  cancelled: (v, b) => `${hello(b)}На жаль, ваше бронювання (${stay(v)}) скасовано. Напишіть нам, підберемо інші дати.`,
+};
+export const WARN = { MIN_NIGHTS: q => `Зазвичай тут від ${q.min_nights} ${plural(q.min_nights, 'ночі', 'ночей', 'ночей')}`, TOO_MANY_GUESTS: (q, u) => `Місце розраховане ${upTo(u?.guests || 1).toLowerCase()}`, KIDS_NOT_ALLOWED: () => 'Тут приймають лише дорослих', PACKAGE_NIGHTS: () => 'Пакет розрахований на більше ночей', OUTSIDE_STAY: () => 'Обраний час поза датами проживання' };
+/** Стан місця одним рядком під назвою */
+export const UnitDot = ({ u, s = 44, i = 20 }) => <span class="av" aria-hidden="true" style={{ width: s, height: s, background: 'var(--lil)' }}><Icon n={ICON(u.kind)} s={i} /></span>;
+export const ICON = k => k === 'other' ? 'home' : k;
+
+// ---------- ціна ----------
+const qty = l => l.kind === 'hour' ? dur(Math.round(l.n * 60)) : l.n;
+/** Рядки ціни: «Проживання 2 × 2 200 ₴ … 4 400 ₴» */
+export const Lines = ({ lines, total, cur, deposit, label = 'Разом' }) => <div class="sy-ln">{lines.map((l, i) => <div key={i}><span class="grow">{l.t}{l.kind !== 'included' && (l.n !== 1 || l.kind === 'hour') && <span class="sm dim"> {l.price != null && l.kind !== 'hour' ? <span class="nw">{qty(l)} × {money(l.price, cur)}</span> : qty(l)}</span>}</span><span class={cx('nw', l.kind === 'included' && 'sm dim')}>{l.kind === 'included' ? 'у пакеті' : money(l.sum, cur)}</span></div>)}
+  {total != null && <div class="sum"><b class="grow t2">{label}</b><b class="t1 nw">{money(total, cur)}</b></div>}{deposit > 0 && <div class="sm dim"><span class="grow">Застава окремо, після виїзду повертається</span><span class="nw">{money(deposit, cur)}</span></div>}</div>;
+/** Менше або більше */
+export const Count = ({ label, sub, value, min = 0, max = 99, onChange, big }) => <div class={cx('sy-c', big && 'card')}><span class="grow"><span class="t2" style="display:block">{label}</span>{sub && <span class="sm dim" style="display:block">{sub}</span>}</span><Round icon="minus" label={`${label}: менше`} disabled={value <= min} onClick={() => onChange(value - 1)} /><b aria-live="polite">{value}</b><Round icon="plus" label={`${label}: більше`} disabled={value >= max} onClick={() => onChange(value + 1)} /></div>;
+
+// ---------- вибір дат ----------
+/** Заїзд і виїзд на одному місяці. Зайняті ночі закреслено, під числом ціна ночі. unit: без нього просто календар.
+ *  visit_id: бронювання, яке змінюють (його власні ночі вільні). lock: заїзд уже був, міняємо лише виїзд */
+export function StayDates({ unit, visit_id, from, to, lock, min, onChange }) {
+  const { biz, today, rev } = useApp(), lo = min || addDays(today, -1), [m, setM] = useState((from || today).slice(0, 7) + '-01'), [by, setBy] = useState({}), [busy, setBusy] = useState(false), sig = unit && `${unit}.${visit_id || ''}`, n = useRef(0);
+  useEffect(() => { if (from) setM(from.slice(0, 7) + '-01'); }, [from && !to ? null : from]);
+  useEffect(() => { if (!sig) return setBy({}); const k = ++n.current; setBusy(true);
+    rpc('stay_days', { p_business_id: biz.id, p_unit_id: unit, p_from: addDays(m, -31), p_to: addDays(addMonths(m, 1), 62), p_visit_id: visit_id || null }).then(r => { if (k === n.current) { setBy(o => ({ ...(o.sig === sig ? o : {}), sig, ...Object.fromEntries(r.days.map(x => [x.d, x])) })); setBusy(false); } }, e => { if (k === n.current) { setBusy(false); toast(say(e)); } });
+    return () => { n.current++; }; }, [sig, m, rev]);
+  const free = d => !sig || by.sig !== sig || by[d]?.free !== false, open = from && !to, end = open && (() => { let d = from, i = 0; while (i++ < 370 && free(d)) d = addDays(d, 1); return d; })();
+  const tap = d => { if ((open || lock) && d > from && (d <= (lock ? edge : end))) return onChange({ from, to: d }); if (!lock && free(d)) onChange({ from: d, to: null }); };
+  const edge = lock && (() => { let d = from, i = 0; while (i++ < 370 && free(d)) d = addDays(d, 1); return d; })();
+  return <div class="card sy-cal" aria-busy={busy}><div class="row" style="margin-bottom:8px"><span class="t2 grow" aria-live="polite" style="padding-left:6px">{monthTitle(m)} {m.slice(0, 4)}</span><Round icon="back" label="Попередній місяць" s={20} disabled={m <= lo} onClick={() => setM(addMonths(m, -1))} /><Round icon="next" label="Наступний місяць" s={20} onClick={() => setM(addMonths(m, 1))} /></div>
+    <MonthGrid month={m} cell={(d, inside, num) => { if (!inside) return <span class="sy-d" />; const x = by.sig === sig && by[d], out = (open && d > from && d <= end) || (lock && d > from && d <= edge), off = !out && (lock || d < lo || !free(d)), on = d === from || d === to, mid = to && d > from && d < to;
+      return <button type="button" class={cx('sy-d', d === today && 'now', mid && 'mid', on && to && (d === from ? 'a' : 'z'), x && !x.free && 'busy')} disabled={off} aria-pressed={on} aria-label={`${full(d)}${on ? d === from ? ', заїзд' : ', виїзд' : ''}${x ? x.free ? `, ${money(x.price)}` : ', зайнято' : ''}`} onClick={() => tap(d)}><b>{num}</b>{x && x.free && d >= lo && <small>{x.price >= 10000 ? `${Math.round(x.price / 100) / 10}т` : x.price}</small>}</button>; }} />
+    <p class="sm dim" style="padding:10px 6px 2px">{lock ? 'Гості вже заїхали, тож можна змінити лише день виїзду.' : open ? 'Тепер натисни день виїзду.' : from ? 'Щоб змінити дати, натисни новий день заїзду.' : 'Натисни день заїзду.'}</p></div>;
+}
+/** Дві плашки «Заїзд» і «Виїзд», календар відкривається дотиком */
+export function DatesField({ from, to, unit, times, open: on0, ...p }) {
+  const [open, set] = useState(!!on0 || !to), F = (t, d, h) => <span class="sy-f"><span class="xs dim">{t}</span><b class="t1">{d ? dm(d) : 'Обери'}</b><span class="xs dim">{d ? `${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'][wd(d) - 1]}${h ? `, ${h}` : ''}` : 'день'}</span></span>;
+  return <div><button type="button" class="sy-ft" aria-expanded={open} aria-label={from && to ? `${range(from, to)}, змінити дати` : 'Обрати дати'} onClick={() => set(!open)}>{F('Заїзд', from, times?.[0] && `від ${times[0]}`)}<Icon n="next" s={16} />{F('Виїзд', to, times?.[1] && `до ${times[1]}`)}<Icon n={open ? 'down' : 'calendar'} s={20} style={`flex:none;${open ? 'transform:rotate(180deg)' : ''}`} /></button>
+    {open && <div style="margin-top:8px"><StayDates unit={unit} from={from} to={to} {...p} onChange={x => { p.onChange(x); if (x.to) set(false); }} /></div>}</div>;
+}
+export { dm, time };
+
+// ---------- ціна наживо ----------
+/** Порахувати бронювання: q = p для stay_quote або null. Повертає [відповідь, помилка, чи рахує] */
+export function useQuote(q) {
+  const { biz, rev } = useApp(), [s, set] = useState({}), n = useRef(0), k = q && JSON.stringify(q);
+  useEffect(() => { const id = ++n.current; if (!k) return set({}); set(o => ({ ...o, busy: true })); const t = setTimeout(() => rpc('stay_quote', { p_business_id: biz.id, p: JSON.parse(k) }).then(r => id === n.current && set({ r }), e => id === n.current && set({ e })), 180); return () => clearTimeout(t); }, [k, rev]);
+  return [s.r, s.e, !!s.busy];
+}
+/** Сауна чи чан під час проживання: день, година, тривалість. hours = [{unit_id, start, duration_min}] */
+export function HourAdd({ hours, from, to, pack, left, onChange, visit_id }) {
+  const { biz, cfg, today } = useApp(), us = hourly(cfg), [open, set] = useState(false), [uid, setU] = useState(pack?.hour_unit_id || us[0]?.id), u = us.find(x => x.id === uid) || us[0], inPack = pack?.hour_unit_id === u.id && pack.hours, [len, setLen] = useState(), mins = len || (inPack ? pack.hours : u.min_hours) * 60, [day, setDay] = useState(from), [l, setL] = useState(), [e, setE] = useState(), n = useRef(0), days = Array.from({ length: Math.min(60, diffDays(from, to) + 1) }, (_, i) => addDays(from, i));
+  useEffect(() => { if (pack?.hour_unit_id) setU(pack.hour_unit_id); setLen(null); }, [pack?.id]); useEffect(() => { setDay(from); }, [from, to]);
+  useEffect(() => { if (!open) return; const k = ++n.current; setL(null); setE(null); rpc('get_free_slots', { p_business_id: biz.id, p_items: [{ service_id: u.service_id, duration_min: mins }], p_from: day, p_to: day }).then(r => k === n.current && setL(r), x => k === n.current && setE(x)); }, [open, uid, mins, day]);
+  const add = x => { onChange([...hours, { unit_id: u.id, start: x.local_start.slice(0, 16), duration_min: mins }]); set(false); }, clash = x => hours.some(h => h.unit_id === u.id && h.start < addMin(x.local_start, mins) && addMin(h.start, h.duration_min) > x.local_start.slice(0, 16));
+  return <><h2 class="t1 nh">{us.length === 1 ? us[0].name : 'На години'}</h2>{hours.map((h, i) => <div key={i} class="sy-u" style="margin-bottom:8px"><UnitDot u={us.find(x => x.id === h.unit_id) || u} /><span class="grow"><span class="t2 cut">{us.find(x => x.id === h.unit_id)?.name || h.unit}</span><span class="sm dim">{dm(h.start)} о {time(h.start)}, {dur(h.duration_min)}</span></span><Round icon="x" s={18} label="Прибрати" onClick={() => onChange(hours.filter((_, k) => k !== i))} /></div>)}
+    {!open ? <button type="button" class="sy-add" onClick={() => set(true)}><Icon n="plus" s={20} />{pack?.hours && left > 0 ? `Обрати час, ${dur(left)} у пакеті` : 'Додати годину'}</button> : <div class="card col g12">{us.length > 1 && <div class="scroll-x">{us.map(x => <button type="button" class="chip sy-chip" key={x.id} aria-pressed={x.id === u.id} onClick={() => { setU(x.id); setLen(null); }}>{x.name}</button>)}</div>}
+      <div class="scroll-x">{days.filter(d => d >= today).map(d => <button type="button" class="chip sy-chip" key={d} aria-pressed={d === day} onClick={() => setDay(d)}>{dm(d)}</button>)}</div>
+      <Count label="Скільки годин" value={mins / 60} min={u.min_hours} max={u.max_hours} onChange={x => setLen(x * 60)} />
+      {e ? <p class="sm dim">Не вдалося отримати вільні години. {say(e)}</p> : !l ? <div class="sk" style="height:44px" /> : <div class="times">{l.filter(x => !clash(x)).map(x => <button type="button" class="tbtn" key={x.starts_at} onClick={() => add(x)}>{time(x.local_start)}</button>)}{!l.length && <p class="sm dim" style="grid-column:1/-1">На цей день вільних годин немає.</p>}</div>}
+      <Btn kind="sec" size="s" onClick={() => set(false)}>Не додавати</Btn></div>}</>;
+}
+const addMin = (l, m) => new Date(Date.parse(l.slice(0, 16) + ':00Z') + m * 6e4).toISOString().slice(0, 16);

@@ -1,0 +1,56 @@
+// Екран візиту для проживання: дати, гості, ціна рядками, застава, «заїхали» й «виїхали», зміна дат із новою ціною.
+import { useState } from 'preact/hooks';
+import { rpc } from '../../shared/api.js'; import { money } from '../../shared/dates.js'; import { Btn, Field, Icon, Sheet, cx } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { digits } from '../biz/lib.jsx'; import { act, say } from '../day/util.jsx';
+import { Count, DatesField, HourAdd, Lines, UnitDot, WARN, nights, nightsText, range, unitsOf, upTo, useQuote, whoText } from './dates.jsx';
+const D = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'], wdOf = d => D[new Date(d + 'T00:00Z').getUTCDay()];
+const setState = (v, p) => () => rpc('stay_state', { p_visit_id: v.visit_id, p });
+
+/** Замість «час і майстер»: заїзд, виїзд, місце, ціна, застава */
+export function StayInfo({ v, run, onChange }) {
+  const { cfg, isDesk, isAdmin, go } = useApp(), s = v.stay, u = unitsOf(cfg).find(x => x.id === s.unit_id), late = s.late_out || s.check_out, can = isDesk && v.status === 'confirmed' && s.state !== 'out' && !v.pay_until, T = can ? 'button' : 'div', cell = (t, d, h) => <span class="sy-f"><span class="xs">{t}</span><b>{range(d, d).split('–')[1]}</b><span class="xs">{wdOf(d)}, {h}</span></span>;
+  const full = v.total + (v.discount || 0) + (v.covered || 0), codes = u && [u.door_code && ['Код дверей', u.door_code], u.wifi_name && ['Wi-Fi', [u.wifi_name, u.wifi_pass].filter(Boolean).join(', ')]].filter(Boolean);
+  return <><section class="sy-top" aria-label="Проживання"><T class="sy-tt" {...(can && { type: 'button', onClick: onChange, 'aria-label': `${range(s.from, s.to)}, змінити` })}>{cell('Заїзд', s.from, `від ${s.check_in}`)}<span class="sy-nt">{nightsText(s.nights)}</span>{cell('Виїзд', s.to, `до ${late}`)}</T>
+    <div class="sy-tu"><UnitDot u={{ kind: s.kind }} /><span class="grow"><span class="t2 cut">{s.unit}</span><span class="sm dim">{whoText(s.guests, s.kids)}{s.late_out && ', пізній виїзд'}</span></span>{can && <Btn kind="sec" size="xs" icon="edit" onClick={onChange}>Змінити</Btn>}</div></section>
+    <section class="card sy-pr" aria-label="Ціна"><h2 class="sm dim">З чого складається ціна</h2><Lines lines={s.lines} total={full} cur={v.currency} />{s.hours.map((h, i) => <p key={i} class="sm dim sy-h1"><Icon n="clock" s={16} />{h.unit}: {range(h.local_start.slice(0, 10), h.local_start.slice(0, 10)).split('–')[1]}, {h.local_start.slice(11)}–{h.local_end.slice(11)}</p>)}</section>
+    {s.deposit > 0 && v.status !== 'cancelled' && <Deposit v={v} run={run} />}
+    {codes?.length > 0 && isDesk && v.status !== 'cancelled' && <section class="card sy-pr" aria-label="Для заселення"><div class="sy-ln">{codes.map(([t, x]) => <div key={t}><span class="grow dim">{t}</span><b class="t2" style="overflow-wrap:anywhere;text-align:right">{x}</b></div>)}</div></section>}</>;
+}
+const DEP = { none: ['Ще не взяли', 'var(--red)'], held: ['Взяли', 'var(--vio)'], returned: ['Повернули гостю', 'var(--ink2)'], kept: ['Лишили собі', 'var(--ink2)'] };
+function Deposit({ v, run }) {
+  const { isDesk } = useApp(), s = v.stay, st = s.deposit_state, to = (x, ok) => run(setState(v, { deposit_state: x }), ok), [t, c] = DEP[st];
+  return <section class="card sy-pr" aria-label="Застава"><div class="row g8"><span class="grow"><span class="sm dim" style="display:block">Застава, у ціну не входить</span><b class="t1">{money(s.deposit, v.currency)}</b></span><span class="sm row sy-st" role="status"><i style={{ background: c }} />{t}</span></div>
+    {isDesk && <div class={cx('sy-2', st !== 'held' && 'one')}>{st === 'none' ? <Btn size="s" kind="sec" onClick={() => to('held', 'Заставу взято')}>Взяли заставу</Btn> : st === 'held' ? <><Btn size="s" kind="sec" onClick={() => to('returned', 'Заставу повернено')}>Повернули</Btn><Btn size="s" kind="sec" class="red" onClick={() => to('kept', 'Заставу утримано')}>Лишили собі</Btn></> : <button type="button" class="b-lnk" style="text-align:left" onClick={() => to('held', 'Заставу знову позначено як взяту')}>Помилка, застава ще в нас</button>}</div>}</section>;
+}
+/** Кнопки під сумою */
+export function StayBar({ v, run, status, open, again }) {
+  const { today, isDesk } = useApp(), s = v.stay, go = (st, ok) => run(setState(v, { state: st }), ok), B = (t, on, p) => <Btn kind="sec" size="s" onClick={on} {...p}>{t}</Btn>;
+  if (!isDesk) return null;
+  if (v.status === 'no_show') return <>{B('Гості приїхали', () => status('confirmed'))}{B('Нове бронювання', again)}</>;
+  if (s.state === 'out' || v.status === 'completed') return <>{B('Ще не виїхали', () => go('in', 'Гості ще живуть'))}{B('Забронювати ще', again)}</>;
+  if (s.state === 'in') return <>{B('Виїхали', () => go('out', 'Гості виїхали, місце чекає на прибирання'), { style: 'background:var(--lem);color:var(--ti)' })}{B('Змінити', () => open('move'))}</>;
+  if (s.from <= today && v.status === 'confirmed' && !v.pay_until) return <>{B('Заїхали', () => go('in', 'Гості заїхали'), { style: 'background:var(--lem);color:var(--ti)' })}{B('Не приїхали', () => status('no_show'), { class: 'red' })}</>;
+  return <>{B('Змінити', () => open('move'), { disabled: v.status !== 'confirmed' })}{B('Скасувати', () => open('cancel'), { class: 'red' })}</>;
+}
+/** Інші дати, місце, гості, додаткове й пізній виїзд. Нова ціна видна до підтвердження */
+export function StayChange({ v, onClose, onDone }) {
+  const { cfg } = useApp(), s = v.stay, m = n => money(n, v.currency), lateLine = s.lines.find(l => l.kind === 'late')?.sum || 0, was = { unit_id: s.unit_id, from: s.from, to: s.to, guests: s.guests, kids: s.kids, addons: Object.fromEntries(s.addons.map(a => [a.id, a.qty])), hours: s.hours.map(h => ({ unit_id: h.unit_id, unit: h.unit, start: h.local_start, duration_min: h.duration_min, iso: h.start })), late_out: s.late_out || '', late_fee: lateLine ? String(lateLine) : '' };
+  const [f, setF] = useState(was), up = x => setF(o => ({ ...o, ...x })), [late, setLate] = useState(!!s.late_out), [pick, setPick] = useState(false), all = nights(cfg), u = all.find(x => x.id === f.unit_id), addons = (cfg.business.addons || []).filter(a => (a.active || was.addons[a.id]) && (!a.unit_ids.length || a.unit_ids.includes(f.unit_id)));
+  const same = k => JSON.stringify(f[k]) === JSON.stringify(was[k]), out = u && f.unit_id !== s.unit_id ? u.check_out : s.check_out, p = {};
+  for (const k of ['unit_id', 'from', 'to', 'guests', 'kids']) if (!same(k)) p[k] = f[k]; if (f.guests !== was.guests || f.kids !== was.kids) { p.guests = f.guests; p.kids = f.kids; }
+  const adds = addons.filter(a => f.addons[a.id] > 0).map(a => ({ id: a.id, qty: f.addons[a.id] })); if (JSON.stringify(adds.map(a => a.id + a.qty).sort()) !== JSON.stringify(s.addons.map(a => a.id + a.qty).sort())) p.addons = adds;
+  if (!same('hours')) p.hours = f.hours.map(h => ({ unit_id: h.unit_id, start: h.iso || h.start, duration_min: h.duration_min })); const lo = late && f.late_out > out ? f.late_out : '', fee = lo ? +f.late_fee || 0 : 0; if (lo !== was.late_out) p.late_out = lo || null; if (fee !== lateLine) p.late_fee = fee;
+  const any = Object.keys(p).length > 0, [q, e, busy] = useQuote(any && f.to ? { visit_id: v.visit_id, ...p } : null), full = v.total + (v.discount || 0) + (v.covered || 0), diff = q ? q.total - full : 0, paid = diff !== 0 && v.paid && v.total > (v.prepaid || 0), badLate = late && f.late_out && f.late_out <= out;
+  const pack = (cfg.business.packages || []).find(x => x.id === s.package_id), free = pack?.hours ? pack.hours * 60 - s.hours.filter(h => h.unit_id === pack.hour_unit_id).reduce((n, h) => n + h.duration_min, 0) : 0;
+  const save = async () => { const r = await act(() => rpc('stay_change', { p_visit_id: v.visit_id, p, p_expected_version: v.version, p_expected_total: q.total })); if (r) onDone(r); };
+  return <Sheet title="Змінити бронювання" sub={v.client_name} onClose={onClose} footer={<div class="row g12" style="width:100%"><div class="grow" aria-live="polite" style="padding-left:4px"><div class="t1 cut">{m(q ? q.total : full)}</div><div class="sm dim cut">{!any ? 'Ще нічого не змінено' : q ? diff > 0 ? `на ${m(diff)} більше` : diff < 0 ? `на ${m(-diff)} менше` : 'ціна та сама' : busy ? 'Рахую…' : 'Обери дати'}</div></div><Btn disabled={!q?.ok || busy || paid || badLate} onClick={save}>Зберегти</Btn></div>}><div class="col g12">
+    <DatesField unit={f.unit_id} visit_id={v.visit_id} lock={s.state === 'in'} from={f.from} to={f.to} min={s.from} times={[s.check_in, s.check_out]} onChange={x => up(x)} />
+    {q?.why && <p class="sy-w red" role="alert">{say({ code: q.why })}</p>}{e && <p class="sy-w red" role="alert">{say(e)}</p>}{paid && <p class="sy-w red" role="alert">Оплату вже отримано. Щоб змінити ціну, спершу натисни «Повернути» на екрані бронювання.</p>}{q?.warn.map(w => WARN[w] && <p key={w} class="sy-w">{WARN[w](q, u)}. Зберегти все одно можна.</p>)}
+    <button type="button" class="sy-u" aria-expanded={pick} onClick={() => setPick(!pick)}><UnitDot u={u || { kind: s.kind }} /><span class="grow"><span class="t2 cut">{u?.name || s.unit}</span><span class="sm dim">{upTo(u?.guests || s.guests)}</span></span><span class="sm" style="font-weight:600">{pick ? 'Згорнути' : 'Інше місце'}</span></button>
+    {pick && <div class="scroll-x">{all.filter(x => x.id !== f.unit_id).map(x => <button type="button" class="chip" key={x.id} onClick={() => { up({ unit_id: x.id }); setPick(false); }}>{x.name}</button>)}</div>}
+    <div class="card sy-cs"><Count label="Гостей" value={f.guests} min={1} max={Math.max(f.guests, (u?.guests || 1) + 10)} onChange={g => up({ guests: g, kids: Math.min(f.kids, g - 1) })} /><Count label="З них діти" value={f.kids} max={f.guests - 1} onChange={kids => up({ kids })} />{addons.map(a => <Count key={a.id} label={a.name} value={f.addons[a.id] || 0} max={a.max_qty} onChange={x => up({ addons: { ...f.addons, [a.id]: x } })} />)}</div>
+    {f.to && unitsOf(cfg).some(x => x.by === 'hour') && <div><HourAdd hours={f.hours} from={f.from} to={f.to} pack={pack} left={q ? q.package_min_left : free} onChange={hours => up({ hours })} /></div>}
+    <div class="card sy-cs"><button type="button" role="switch" aria-checked={late} class="b-line" onClick={() => { setLate(!late); if (!late && !f.late_out) up({ late_out: addH(out, 3) }); }}><span class="grow"><span class="t2" style="display:block">Пізній виїзд</span><span class="sm dim">Звичайно до {out}</span></span><span class="tg" aria-hidden="true" aria-checked={late} /></button>
+      {late && <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 0 12px"><Field mut label="До котрої" type="time" value={f.late_out} error={badLate && `Має бути після ${out}`} onInput={x => up({ late_out: x })} /><Field mut label="Доплата" inputMode="numeric" value={f.late_fee} placeholder="0" onInput={x => up({ late_fee: digits(x) })} /></div>}</div>
+    {q && <div class="card"><Lines lines={q.lines} total={q.total} cur={v.currency} />{v.discount > 0 && <p class="sm dim" style="margin-top:6px">Знижка гостя залишиться, її порахуємо від нової ціни.</p>}</div>}</div></Sheet>;
+}
+const addH = (t, h) => `${String(Math.min(23, +t.slice(0, 2) + h)).padStart(2, '0')}:${t.slice(3)}`;
