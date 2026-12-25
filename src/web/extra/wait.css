@@ -1,0 +1,9 @@
+.wt{margin-top:20px;display:flex;flex-direction:column;gap:8px}
+.wt-c{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;padding:12px 16px 12px 14px;border-radius:24px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);text-align:left;color:var(--ink);transition:box-shadow .2s,transform .2s var(--ez)}.wt-c .av{width:48px;height:48px;background:var(--mut);color:var(--ink)}.wt-c.hot .av{background:var(--lil);color:var(--ti)}.wt-c:active{transform:scale(.98)}
+@media(hover:hover) and (pointer:fine){.wt-c:hover{box-shadow:inset 0 0 0 1.5px var(--vio)}}
+.wt-on{display:flex;gap:14px;padding:16px;border-radius:24px;background:var(--lil2);color:var(--ink)}.wt-q{margin:0 0 -10px -12px}.wt-ask{display:flex;align-items:center;gap:8px;margin-top:10px}
+.wt-in{padding:20px 16px}.wt-f{display:flex;flex-direction:column;gap:12px}
+.wt-d{display:flex;align-items:center;gap:8px;text-align:center;padding:8px;border-radius:24px;background:var(--mut)}.wt-d .rb[disabled]{opacity:.4;cursor:default}
+.wt-f .seg>button{padding:0 2px}
+.wt-done{display:flex;flex-direction:column;align-items:center;text-align:center;padding:12px 4px 4px}.wt-b{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.wt-l{width:100%;max-width:480px;margin:0 auto;align-items:center;text-align:center;gap:16px;padding:32px 24px 24px;overflow-wrap:anywhere}.wt-l>.btn{width:100%}.wt-l>.btn+.btn{margin-top:-8px}

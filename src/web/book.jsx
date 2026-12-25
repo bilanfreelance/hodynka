@@ -27,8 +27,12 @@ function Flow({ biz, slug, off, reload }) {
   const all = useMemo(() => biz.services.filter(s => !s.is_class && (s.staff.length || !biz.staff.length || !s.needs_staff)), [biz]);
   const q = useMemo(() => new URLSearchParams(location.search), []);
   const pre = useMemo(() => { const o = {}; (q.get('s') || '').split(',').forEach(x => { const [id, m] = x.split('~'), s = all.find(y => y.id === id); if (s) { const r = range(s); o[id] = r ? Math.min(r.max, Math.max(r.min, +m || r.min)) : 0; } }); return o; }, []);
-  const [step, setStep] = useState(1), [dir, setDir] = useState('first'), [sel, setSel] = useState(pre), [want, setWho] = useState(q.get('w') || 'any'), [day, setDay] = useState(null), [slot, setSlot] = useState(null), [note, setNote] = useState(null), [done, setDone] = useState(null), [find, setFind] = useState('');
+  // &d=2026-01-12 з листа «звільнився час»: одразу до годин цього дня
+  const dayQ = () => { const d = q.get('d'), t = nowIn(biz.tz).slice(0, 10); return /^20\d\d-\d\d-\d\d$/.test(d) && addDays(d, 0) === d && d >= t && d <= addDays(t, biz.max_advance_days || 90) ? d : null; };
+  const [step, setStep] = useState(() => biz.accepts_online && Object.keys(pre).length && dayQ() ? 2 : 1), [dir, setDir] = useState('first'), [sel, setSel] = useState(pre), [want, setWho] = useState(q.get('w') || 'any'), [day, setDay] = useState(dayQ), [slot, setSlot] = useState(null), [note, setNote] = useState(null), [done, setDone] = useState(null), [find, setFind] = useState('');
   const [f, setF] = useState(() => ({ name: '', phone: { cc: biz.currency === 'PLN' ? '48' : '380', d: '' }, email: '', by: biz.contact_required === 'email' ? 'email' : 'phone', ...draft.get(), comment: '', agree: false }));
+  // Посилання з листа (&d=) відкриває одразу крок 2, а «Назад» веде на крок 1
+  useEffect(() => { if (step === 2 && !EMBED && !history.state?.s) { history.replaceState({ s: 1 }, ''); history.pushState({ s: 2 }, ''); } }, []);
   const now = useNow(biz.tz), today = now.slice(0, 10), last = addDays(today, biz.max_advance_days || 90);
   const list = all.filter(s => s.id in sel), staffed = list.filter(s => s.staff.length), team = biz.staff.filter(x => staffed.some(s => s.staff.includes(x.id))), solo = biz.staff.length === 1;
   const okTeam = team.filter(m => able(m, staffed)), who = want !== 'any' && okTeam.some(m => m.id === want) ? want : 'any';
@@ -78,7 +82,7 @@ function Flow({ biz, slug, off, reload }) {
           {note && <p class="note warn" role="alert" style="margin-bottom:16px"><Icon n="clock" s={20} /><span>{note}</span></p>}
           {team.length > 0 && !solo && <StaffPick biz={biz} list={list} team={team} dur={sel} who={who} onPick={w => { setWho(w); setSlot(null); }} />}
           <TimePick biz={biz} sl={sl} today={today} last={last} day={day} setDay={setDay} slot={slot} setSlot={s => { setSlot(s); if (s) { setDay(s.local.slice(0, 10)); setNote(null); } }} need={len(mins)} others={who !== 'any' ? () => { setWho('any'); setSlot(null); } : null} change={() => backTo(1)} />
-          <WaitJoin biz={biz} items={items} list={list} who={who} day={day} today={today} last={last} f={f} setF={setF} />
+          <WaitJoin biz={biz} items={items} list={list} who={who} day={day} today={today} last={last} sl={sl} f={f} setF={setF} />
         </div>
         <div class="bar"><div class="line" style="min-height:64px">{slot && pick && <span class="av" aria-hidden="true" style={{ width: 48, height: 48, fontSize: 16, background: ['var(--lil)', 'var(--blu)', 'var(--lil2)', 'var(--blu2)', 'var(--mut)'][biz.staff.indexOf(pick) % 5] }}>{pick.name.split(/\s+/).slice(0, 2).map(x => x[0]).join('')}{pick.photo && <Face photo={pick.photo} />}</span>}<div class="grow" aria-live="polite" style={{ paddingLeft: slot && pick ? 0 : 4 }}><div class="t1 cut">{slot ? `${slot.local.slice(11)}, ${money(slot.total, biz.currency)}` : 'Оберіть час'}</div><div class="sm cut" style="margin-top:2px">{slot ? pick ? who === 'any' && !solo ? 'Вас прийме ' + pick.name.split(/\s+/)[0] : pick.name : slot.staff.length > 1 ? cnt(slot.staff.length, 'майстер', 'майстри', 'майстрів') + ' по черзі' : cnt(list.length, 'послуга', 'послуги', 'послуг') : cnt(list.length, 'послуга', 'послуги', 'послуг')}</div><div class="xs dim cut">{slot ? [levelName(pick), 'до ' + endOf(slot)].filter(Boolean).join(', ') : len(mins)}</div></div><Btn disabled={!slot} style="padding:0 20px 0 28px" onClick={() => to(3)}>Далі<Icon n="next" s={20} /></Btn></div></div></>}
 
