@@ -61,7 +61,7 @@ function AddWait({ a, onClose, onDone }) {
     setBad(b); if (b.svc || b.name || b.phone || b.email) { setTimeout(() => document.querySelector('.sheet .bad, .sheet .bad-t')?.scrollIntoView({ block: 'center' }), 0); return; } if (busy.current) return; busy.current = true;
     const r = await attempt(() => rpc('save_wait', { p_business_id: cfg.business.id, p: { name: name.trim(), phone: ph, email: email.trim() || null, from, to, part, items: picked.map(s => ({ service_id: s.id, ...(who && s.needs_staff ? { staff_ids: [who] } : {}), ...(flexible(s) ? { duration_min: s.min_duration_min } : {}) })) } })); busy.current = false; if (r) onDone(r.merged);
   };
-  return <Sheet title="Хто чекає" sub="Наприклад, людина зателефонувала, а часу немає" onClose={onClose} footer={<Btn class="grow" onClick={save}>Додати</Btn>}><div class="col g8">
+  return <Sheet title="Додати в чергу" sub="Наприклад, людина зателефонувала, а часу немає" onClose={onClose} footer={<Btn class="grow" onClick={save}>Додати</Btn>}><div class="col g8">
     <Field label="Імʼя" value={name} onInput={sN} error={bad.name} maxLength={120} autocomplete="off" />
     <PhoneField value={phone} onInput={sP} error={bad.phone} auto="off" />
     <Field label="Пошта, туди прийде лист про вільний час" type="email" inputmode="email" value={email} onInput={sE} error={bad.email} autocomplete="off" />

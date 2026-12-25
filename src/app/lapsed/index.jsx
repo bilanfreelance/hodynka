@@ -52,7 +52,7 @@ function Row({ c, a, muted, sms, mail, mute }) {
   return <article class="wl-c" aria-label={c.name}>
     <button type="button" class="lp-n" onClick={() => a.go('client', { id: c.id })}><Ava name={c.name} t={tint(i)} /><span class="grow"><span class="t2" style="display:block;overflow-wrap:anywhere">{c.name}</span><span class="sm dim" style="display:block;margin-top:2px">{cnt(c.visits, 'візит', 'візити', 'візитів')}, останній {date(c.last_local, a.today)}</span></span><Icon n="next" s={18} /></button>
     <p class="sm" style="overflow-wrap:anywhere">{c.services}{c.staff && `, ${c.staff.name}`}</p>
-    {(c.invited || c.queued) && <p class="lp-w"><Icon n="check" s={16} w={2.2} />{c.queued ? 'Лист чекає черги' : `Написано ${ago(w)}, ${c.via === 'sms' ? 'SMS' : 'лист'}`}</p>}
+    {(c.invited || c.queued) && <p class="lp-w"><Icon n="check" s={16} w={2.2} />{c.queued ? 'Лист у черзі' : `Написано ${ago(w)}, ${c.via === 'sms' ? 'SMS' : 'лист'}`}</p>}
     <div class="lp-b">{muted ? <Btn size="s" kind="sec" class="grow" onClick={() => mute(c, false)}>Повернути до списку</Btn> : <>
       {c.can_mail && <Btn size="xs" kind="sec" onClick={() => mail(c)} aria-label={`Надіслати лист: ${c.name}`}>Лист</Btn>}
       {c.phone && !c.invited && <Btn size="xs" kind="sec" onClick={sms} aria-label={`SMS: ${c.name}`}>SMS</Btn>}

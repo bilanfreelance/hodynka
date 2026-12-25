@@ -74,7 +74,7 @@
 .desk .main .scr-c>.scroll-x{margin-left:0;margin-right:0;padding:0;flex-wrap:wrap}.desk .main .scr-c>.scroll-x>.chip.grow{flex:none;padding:0 22px}
 .desk .main .scr-c>.seg{max-width:360px}.desk .main .st-pg{width:360px;max-width:100%}
 .desk .main .scr-c>:is(.btn,div>.btn:only-child){max-width:360px}
-.desk :is(.p-news,.p-services,.p-places,.p-seasons,.p-addons,.p-packages,.p-team,.p-rooms,.p-reviews){--cw:760px}.desk :is(.p-service,.p-place,.p-season,.p-addon,.p-package,.p-member,.p-room,.p-timeoff,.p-passtype,.p-passsell,.p-start){--cw:640px}
+.desk :is(.p-cash,.p-friend,.p-extlinks,.p-point,.p-news,.p-services,.p-places,.p-seasons,.p-addons,.p-packages,.p-team,.p-rooms,.p-reviews){--cw:760px}.desk :is(.p-service,.p-place,.p-season,.p-addon,.p-package,.p-member,.p-room,.p-timeoff,.p-passtype,.p-passsell,.p-start){--cw:640px}
 .desk .p-biz .hub{grid-template-columns:repeat(auto-fill,minmax(176px,1fr))}.desk .p-works .wg{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
 .desk .p-stats .scr-c{display:grid;grid-template-columns:360px minmax(0,1fr);gap:0 24px;align-items:center}.desk .p-stats .scr-c>*{grid-column:1/-1}.desk .p-stats .scr-c>.seg{grid-column:1;width:100%}.desk .p-stats .scr-c>.st-pg{grid-column:2}
 .desk .p-stats .scr-c>.card{max-width:calc(50% - 12px)}

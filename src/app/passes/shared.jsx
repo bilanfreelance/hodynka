@@ -41,7 +41,7 @@ export function PassSheet({ id, onClose, onChange }) {
   const { today, cfg, go, cur } = useApp(), m = useMaps(), [p, e, reload] = useLoad(() => rpc('app_pass', { p_pass_id: id }), [id]), [ask, setAsk] = useState(false), c$ = cfg.business.currency, gift = p?.kind === 'money';
   const cancel = async x => { if (await attempt(() => rpc('cancel_pass', { p_pass_id: id, p_cancel: x }), x ? 'Продаж скасовано' : 'Продаж повернуто')) { onChange?.(); onClose(); } };
   const row = (k, v) => v && <div class="ps-kv"><span class="sm dim">{k}</span><span>{v}</span></div>;
-  if (ask) return <Confirm title="Скасувати продаж?" text={`${money(p.price, c$)} зникне з доходу за ${day(p.sold_on, today)}, а ${gift ? 'код' : 'абонемент'} перестане діяти. Гроші клієнту поверни окремо.`} yes="Скасувати" onClose={() => setAsk(false)} onYes={() => cancel(true)} />;
+  if (ask) return <Confirm title="Скасувати продаж?" text={`${money(p.price, c$)} зникне з виручки за ${day(p.sold_on, today)}, а ${gift ? 'код' : 'абонемент'} перестане діяти. Гроші клієнту поверни окремо.`} yes="Скасувати" onClose={() => setAsk(false)} onYes={() => cancel(true)} />;
   return <Sheet title={p ? gift ? 'Сертифікат' : p.name : 'Завантажую'} sub={p && !gift ? p.client_name : null} onClose={onClose}>
     {!p ? e ? <Fail e={e} retry={reload} /> : <Skeleton h={120} n={2} /> : <div class="col g8">
       {gift ? <><CertCard p={p} />{p.state === 'active' && <CertActions p={p} />}</> : null}
