@@ -2,7 +2,7 @@ import '../shared/theme.css';
 import './web.css';
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { finishGoogle, store } from '../shared/api.js';
+import { finishGoogle, setClient, store } from '../shared/api.js';
 import { ICONS } from '../shared/icons.js';
 import { Icon, Lily, Logo, Toasts, Spin } from '../shared/ui.jsx';
 import { full } from '../shared/dates.js';
@@ -12,6 +12,7 @@ import { Book } from './book.jsx';
 import { BadLink, Visit } from './visit.jsx';
 import { Me } from './me.jsx';
 import { seo } from './seo.js';
+setClient('hodynka-web');
 ICONS.minus = '<path d="M5 12h14"/>';
 
 function Home() {

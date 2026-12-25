@@ -2,7 +2,7 @@ import '../shared/theme.css'; import './app.css'; import './day/day.css';
 import { render } from 'preact'; import { useEffect, useRef, useState } from 'preact/hooks';
 import { rpc, store } from '../shared/api.js'; import { native } from '../shared/config.js'; import { Btn, Icon, Skeleton, Toasts, goBack, toast } from '../shared/ui.jsx';
 import { AppProvider, useApp } from './store.jsx'; import { BIZ } from './biz/index.jsx'; import { Invite, Login, authText, finishAuth, inviteToken } from './auth.jsx'; import { Onboarding } from './onboard.jsx';
-import { Today } from './day/today.jsx'; import { Calendar } from './day/calendar.jsx'; import { Visit } from './day/visit.jsx'; import { New } from './day/new.jsx'; import { Client, Clients } from './day/clients.jsx'; import { News } from './day/news.jsx'; import { Retry, forget } from './day/util.jsx';
+import { Today } from './day/today.jsx'; import { Calendar } from './day/calendar.jsx'; import { Visit } from './day/visit.jsx'; import { New } from './day/new.jsx'; import { Client, Clients } from './day/clients.jsx'; import { News, useWatch } from './day/news.jsx'; import { Retry, forget } from './day/util.jsx';
 
 const SCREENS = { ...BIZ, today: Today, calendar: Calendar, visit: Visit, new: New, clients: Clients, client: Client, news: News, start: () => <Onboarding extra /> };
 
@@ -22,6 +22,7 @@ function Root() {
   // Дозвіл на сповіщення просимо один раз, коли в людини вже є бізнес
   useEffect(() => { if (!native?.askNotifications || !biz || store.get('hdk.asked')) return; const t = setTimeout(() => { store.set('hdk.asked', 1); native.askNotifications(); }, 1500); return () => clearTimeout(t); }, [biz?.id]);
   useEffect(() => { if (!session) forget(); else setLogin(false); }, [session]); useEffect(() => { forget(); }, [biz?.id]);
+  useWatch(!!biz);
   if (invite && !(login && !session)) return <Invite token={invite} onClose={() => putInv(null)} onLogin={() => setLogin(true)} />;
   if (!session) return <Login onInvite={putInv} invite={invite} err={err} />;
   if (!me) return meErr ? <Lost e={meErr} onRetry={loadMe} logout={logout} /> : <Wait />;

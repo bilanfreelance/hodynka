@@ -244,7 +244,13 @@ public class MainActivity extends Activity {
         });
     }
 
-    @Override protected void onPause() { web.onPause(); web.pauseTimers(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.resumeTimers(); web.onResume(); }
+    /** Нова подія, поки застосунок на екрані: оновити календар і дзвіночок одразу. */
+    private static volatile MainActivity live;
+    static void news() {
+        final MainActivity a = live;
+        if (a != null) a.runOnUiThread(new Runnable() { public void run() { if (a == live) a.js("window.__news&&window.__news()"); } });
+    }
+    @Override protected void onPause() { live = null; web.onPause(); web.pauseTimers(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); web.resumeTimers(); web.onResume(); live = this; }
     @Override protected void onDestroy() { root.removeAllViews(); web.destroy(); super.onDestroy(); }
 }

@@ -141,6 +141,7 @@ public class NewsJob extends JobService {
             seen.add(key);
             if (shown++ < 8) show(c, n);
         }
+        if (shown > 0) MainActivity.news();
         while (seen.size() > 200) seen.remove(0);
         StringBuilder s = new StringBuilder();
         for (String k : seen) if (k.length() > 0) s.append(k).append('\n');

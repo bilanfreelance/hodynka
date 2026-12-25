@@ -31,12 +31,13 @@ const section = async (name, fn) => { if (process.env.ONLY && !name.match(proces
 const q = (s, p) => pool.query(s, p).then(r => r.rows), one = async (s, p) => Object.values((await q(s, p))[0] || {})[0];
 // Точно як PostgREST: імена з JSON, типи з pg_proc, stable → read only
 const types = {}; for (const r of await q(`select p.proname::text n, p.provolatile v, p.proretset s, p.prorettype='void'::regtype is_void, t.typtype='c' or p.prorettype='record'::regtype c, coalesce(p.proargnames[1:p.pronargs],'{}') names, array(select format_type(x,null) from unnest(p.proargtypes) with ordinality a(x,o) order by o) types from pg_proc p join pg_type t on t.oid=p.prorettype where p.pronamespace='public'::regnamespace`)) types[r.n] = r;
+let HDR = {};
 async function rpc(uid, fn, args = {}, hold) {
   const f = types[fn], n = Object.keys(args), c = await pool.connect();
   if (!f) { c.release(); throw new Error('немає функції ' + fn); }
   try {
     await c.query(f.v === 'v' ? 'begin' : 'begin read only');
-    await c.query(`select set_config('role',$1,true), set_config('request.jwt.claims',$2,true), set_config('statement_timeout',$3,true)`, [uid ? 'authenticated' : 'anon', JSON.stringify(uid ? { sub: uid, role: 'authenticated' } : { role: 'anon' }), uid ? '8s' : '3s']);
+    await c.query(`select set_config('role',$1,true), set_config('request.jwt.claims',$2,true), set_config('statement_timeout',$3,true), set_config('request.headers','${JSON.stringify(HDR)}',true)`, [uid ? 'authenticated' : 'anon', JSON.stringify(uid ? { sub: uid, role: 'authenticated' } : { role: 'anon' }), uid ? '8s' : '3s']);
     const from = n.length ? `json_to_record($1::json) a(${n.map(k => `"${k}" ${f.types[f.names.indexOf(k)]}`)}), ` : '', v = f.c ? 'to_json(r)' : 'to_json(r.r)';
     const r = await c.query(`select ${f.is_void ? 'null' : f.s ? `coalesce(json_agg(${v}),'[]')` : v}::text x from ${from}lateral public.${fn}(${n.map(k => `"${k}" := a."${k}"`)}) r`, n.length ? [JSON.stringify(args)] : []);
     if (hold) await hold();
@@ -234,6 +235,17 @@ await section('Фото: обкладинка, логотип, портфолі�
   await err(save({ cover: 'rose' }, MARIIA), 'FORBIDDEN', 'майстриня не міняє'); await save({ cover: null, logo: null, works: [] }); eq(await seen(), [null, null, []], 'прибрали все');
   eq(await put(OLENA, W[0]), 1, 'власниця кладе фото'); for (const [u, n] of [[MARIIA, W[1]], [MARTA, W[1]], [null, W[1]], [OLENA, f('work', 1, uuid())], [OLENA, 'x.jpg'], [OLENA, f('інше')], [OLENA, B + '/a/work-bbbbbbbb1.jpg']]) await err(put(u, n), '42501', 'не кладе ' + n);
   eq([await rm(MARIIA, W[0]), await rm(null, W[0])], [0, 0], 'чужі не прибирають'); const r = await Promise.allSettled(Array.from({ length: 11 }, (_, i) => i + 1).concat(12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22).map(i => put(OLENA, f('work', i)))); eq(r.filter(x => x.status === 'fulfilled').length, 19, 'водночас 22 фото: разом рівно 20'); for (const i of [1, 2, 3]) await put(OLENA, f('logo', i)); await err(put(OLENA, f('logo', 4)), '42501', 'не більш як 3 логотипи'); eq(await rm(OLENA, W[0]), 1, 'власниця прибирає'); eq(await put(OLENA, f('work', 99)), 1, 'і місце звільнилося');
+});
+
+await section('Події про власні записи зі сторінки', async () => {
+  const t = (await rpc(OLENA, 'news_token')).token, n0 = (await rpc(null, 'get_news', { p_token: t })).now, D = add(mon, 9), id = {}, kinds = async v => (await rpc(null, 'get_news', { p_token: t, p_since: n0 })).items.filter(i => i.visit_id === v).map(i => i.kind);
+  const actor = v => q(`select actor from internal.outbox where visit_id=$1 and kind='push' order by id`, [v]).then(r => r.map(x => x.actor)), web = async f => { HDR = { 'x-client-info': 'hodynka-web' }; try { return await f(); } finally { HDR = {}; } };
+  const v = await web(async () => book(B, { service_id: brows.id, staff_ids: [olena] }, await at(D, '10:00'), { name: 'Своя', phone: '+380931177001' }, { uid: OLENA })); eq([await kinds(v.visit_id), await actor(v.visit_id)], [['new'], [null]], 'власниця записалася на сторінці: подія й сигнал є');
+  const mv = (x, h) => at(D, h).then(s => rpc(OLENA, 'reschedule_booking', { p_visit_id: x.visit_id, p_new_start: s, p_expected_version: x.version })), m = await web(() => mv(v, '12:00')); await web(() => rpc(OLENA, 'cancel_booking', { p_visit_id: v.visit_id })); eq([await kinds(v.visit_id), await actor(v.visit_id)], [['new', 'moved', 'cancelled'], [null, null, null]], 'перенесла й скасувала там само');
+  const w = await book(B, { service_id: brows.id, staff_ids: [olena] }, await at(D, '10:00'), { name: 'Стара сторінка', phone: '+380931177002' }, { uid: OLENA }); eq(await kinds(w.visit_id), ['new'], 'запис зі старої сторінки без підпису теж новина');
+  await rpc(OLENA, 'cancel_booking', { p_visit_id: w.visit_id }); eq([await kinds(w.visit_id), await actor(w.visit_id)], [['new'], [null, OLENA]], 'скасування в застосунку для себе не новина');
+  const s = await rpc(OLENA, 'staff_create', { p_business_id: B, p_client: { name: 'Із застосунку' }, p_items: [{ service_id: brows.id, staff_ids: [olena] }], p_start: await at(D, '14:00') }); eq(await kinds(s.visit_id), [], 'запис у застосунку для себе не новина');
+  for (const x of [s]) await rpc(OLENA, 'cancel_booking', { p_visit_id: x.visit_id });
 });
 
 await section('Фото працівників', async () => {

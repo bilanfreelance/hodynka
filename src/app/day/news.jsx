@@ -1,7 +1,7 @@
 // Події: нові, скасовані, перенесені за 7 днів.
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { rpc, store } from '../../shared/api.js'; import { native } from '../../shared/config.js'; import { addDays, dm, relDay, time, nowIn } from '../../shared/dates.js';
-import { Empty, Icon, Skeleton, cx } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx'; import { Retry } from './util.jsx';
+import { Empty, Icon, Skeleton, cx, toast } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx'; import { Retry } from './util.jsx';
 
 let last = 0;
 async function load(uid) {
@@ -20,6 +20,25 @@ export function useNews(force) {
   useEffect(() => { if (force || Date.now() - last > 30000) run(); }, [rev, run]);
   const items = [...(d?.items || [])].sort((a, b) => b.at < a.at ? -1 : 1), seen = store.get('hdk.c.seen') || '';
   return { items: d && items, unread: items.filter(x => x.at > seen).length, seen, e, run };
+}
+/** Поки застосунок на екрані: нова подія одразу оновлює екран і дзвіночок, а в браузері ще й показує плашку.
+ *  На телефоні з Android про подію каже сигнал (window.__news), тому сам застосунок питає рідше. */
+export function useWatch(on) {
+  const { uid, touch, go, today } = useApp(), f = useRef(); f.current = { touch, go, today };
+  useEffect(() => {
+    if (!on || !uid) return; let start = null, since = null, busy = false, dead = false, t; const seen = new Set();
+    const look = async () => {
+      if (busy || dead || document.hidden) return; const k = store.get('hdk.news'); if (!k) return void setTimeout(look, 1500); busy = true;
+      try {
+        const r = await rpc('get_news', { p_token: k, p_since: since }, { auth: false }), first = !start, xs = r.items.filter(x => !seen.has(x.visit_id + x.at) && x.at > (start || r.now)); start ||= r.now; since = r.now; if (dead) return;
+        xs.forEach(x => seen.add(x.visit_id + x.at));
+        if (!first && xs.length) { last = 0; const { touch, go, today } = f.current, x = xs[xs.length - 1]; touch(); if (!native) toast(xs.length > 1 ? `Нових подій: ${xs.length}` : `${K[x.kind][1]}: ${x.client_name}, ${relDay(x.local_start, today).toLowerCase()} о ${time(x.local_start)}`, ['Відкрити', () => xs.length > 1 ? go('news') : go('visit', { id: x.visit_id })]); }
+      } catch { /* наступного разу */ } finally { busy = false; }
+    };
+    const tick = () => { clearInterval(t); if (!document.hidden) { look(); t = setInterval(look, native ? 60000 : 15000); } };
+    tick(); window.__news = look; document.addEventListener('visibilitychange', tick);
+    return () => { dead = true; clearInterval(t); delete window.__news; document.removeEventListener('visibilitychange', tick); };
+  }, [on, uid]);
 }
 const K = { new: ['plus', 'Новий запис', 'var(--lil)', 'var(--ti)'], cancelled: ['x', 'Скасовано', 'var(--mut)', 'var(--ink)'], cancel_request: ['clock', 'Просить скасувати', 'var(--lem)', 'var(--ti)'], moved: ['repeat', 'Перенесено', 'var(--blu)', 'var(--ti)'] };
 export function News() {

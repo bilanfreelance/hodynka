@@ -99,8 +99,8 @@ async function rpc(req, fn, args) {
   const c = await pool.connect();
   try {
     await c.query(f.provolatile === 'v' ? 'begin' : 'begin read only');
-    await c.query(`select set_config('role', $1, true), set_config('request.jwt.claims', $2, true), set_config('statement_timeout', $3, true)`,
-      [role, JSON.stringify(claims || { role }), role === 'anon' ? '3s' : '8s']);          // ті самі обмеження часу, що в Supabase
+    await c.query(`select set_config('role', $1, true), set_config('request.jwt.claims', $2, true), set_config('statement_timeout', $3, true), set_config('request.headers', $4, true)`,
+      [role, JSON.stringify(claims || { role }), role === 'anon' ? '3s' : '8s', JSON.stringify(req.headers)]);          // ті самі обмеження часу, що в Supabase
     const r = await c.query(`select ${f.is_void ? 'null' : f.proretset ? `coalesce(json_agg(${one}), '[]')` : one}::text x from ${call}`, names.length ? [JSON.stringify(args)] : []);
     await c.query('commit');
     return f.is_void ? { status: 204 } : { status: 200, raw: r.rows[0]?.x ?? 'null' };
