@@ -30,7 +30,7 @@ async function push(key: { project_id: string; client_email: string; private_key
   console.error('push', r.status, t.slice(0, 300)); return 'retry';
 }
 
-type Job = { id: number; kind: string; tokens?: string[]; email?: string; manage?: string; visit?: Record<string, unknown> };
+type Job = { id: number; kind: string; tokens?: string[]; email?: string; manage?: string; visit?: Record<string, unknown>; info?: Record<string, unknown> };
 Deno.serve(async req => {
   const p_key = req.headers.get('x-notify-key') ?? ''; if (req.method !== 'POST' || !p_key) return new Response('', { status: 404 });
   let jobs: Job[]; try { jobs = await rpc('notify_take', { p_key }); } catch (e) { console.error(String(e)); return new Response('', { status: 403 }); }
@@ -47,7 +47,7 @@ Deno.serve(async req => {
     if (!env('SMTP_PASS')) return console.error('SMTP_PASS не задано');
     const user = env('SMTP_USER') || 'hodynka@bilandesign.site', box = nodemailer.createTransport({ host: env('SMTP_HOST') || 'mail.adm.tools', port: 465, secure: true, pool: true, maxConnections: 2, auth: { user, pass: env('SMTP_PASS') } });
     await Promise.all(list.map(async j => {
-      try { const l = letter(j as never, BASE); await box.sendMail({ from: { name: l.from, address: user }, to: j.email, subject: l.subject, html: l.html, text: l.text, headers: { 'Auto-Submitted': 'auto-generated' } }); ok.push(j.id); }
+      try { const l = letter(j as never, BASE); await box.sendMail({ from: { name: l.from, address: user }, to: j.email, subject: l.subject, html: l.html, text: l.text, headers: { 'Auto-Submitted': 'auto-generated', ...(l as { headers?: Record<string, string> }).headers } }); ok.push(j.id); }
       catch (e) { console.error('mail', j.kind, (e as { responseCode?: number }).responseCode ?? '', String((e as Error).message).replace(/\S+@\S+/g, '…').slice(0, 200)); if ([550, 551, 553].includes((e as { responseCode?: number }).responseCode ?? 0)) ok.push(j.id); }
     }));
     box.close();
