@@ -36,10 +36,6 @@ export const Hero = ({ pill, title, sub, foot, class: c, back, lily = {}, live, 
 </section>; };
 
 export const BizHero = ({ biz, foot, off }) => <Hero title={biz.name} sub={place(biz)} pill={off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz) || null} foot={foot} photo={isPhoto(biz.cover) && photoUrl(biz.cover)} extra={biz.logo && <BizLogo biz={biz} s={64} class="hl" />} />;
-/** Години як циферблат: до години заповнюється сектор, далі коло темнішає */
-const sector = r => { const a = r / 60 * 2 * Math.PI, x = 24 + 20 * Math.sin(a), y = 24 - 20 * Math.cos(a); return `M24 24V4A20 20 0 ${r > 30 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z`; };
-export const Dial = ({ min }) => { const h = Math.floor(min / 60), r = min % 60, F = ['var(--cfold,var(--lil2))', 'var(--cbg,var(--lil))', 'var(--cback,var(--vio))', 'var(--lem)'], k = Math.min(h, 2), a = r * 6; return <svg class="dial" aria-hidden="true" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill={F[0]} />{k > 0 && <circle cx="24" cy="24" r="20" fill={F[k]} />}{r > 0 && <path d={sector(r)} fill={F[k + 1]} />}<g stroke={k === 2 && !r ? 'var(--viot)' : 'var(--ti)'} stroke-width="2" stroke-linecap="round"><path d="M24 24V11" />{r > 0 && <path d="M24 24V15" transform={`rotate(${a} 24 24)`} />}</g><circle cx="24" cy="24" r="2.600" fill={k === 2 && !r ? 'var(--viot)' : 'var(--ti)'} /></svg>; };
-
 const Hours = ({ rows }) => <span class="hrs">{rows.map(r => <><span>{r.d}</span><span>{r.t}</span></>)}</span>;
 export function BizInfo({ biz }) {
   const rows = weekRows(biz.hours), a = place(biz), today = wd(nowIn(biz.tz).slice(0, 10)); if (!a && !biz.phone && !rows) return null;

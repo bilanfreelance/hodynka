@@ -15,7 +15,7 @@ export async function finishAuth(url) {
 /** Токен із посилання запрошення або сам токен */
 export const inviteToken = s => { const t = (s || '').trim(), m = t.match(/[?&]invite=([^&#\s]+)/) || t.match(/hodynka:\/\/invite\/([^/?#\s]+)/); try { return m ? decodeURIComponent(m[1]) : /^[\w-]{16,}$/.test(t) ? t : null; } catch { return null; } };
 const hero = 'border-radius:28px;background:var(--lil);color:var(--ti);position:relative;overflow:hidden;padding:20px;display:flex;flex-direction:column;justify-content:space-between;', big = 'font-size:48px;line-height:46px;font-weight:400;letter-spacing:-.06em;position:relative';
-const Page = ({ children, bar }) => <div class="scr fwd"><div class="scr-b" style="padding:calc(16px + var(--top)) 16px 16px;display:flex;flex-direction:column">{children}</div>{bar && <div class="scr-f">{bar}</div>}</div>;
+const Page = ({ children, bar }) => <div class="scr fwd narrow"><div class="scr-b" style="padding-top:calc(16px + var(--top));padding-bottom:16px;display:flex;flex-direction:column">{children}</div>{bar && <div class="scr-f">{bar}</div>}</div>;
 
 export function Login({ onInvite, invite, err }) {
   const [saved] = useState(() => { const s = store.get('hdk.login'); return s && Date.now() - s.at < 18e5 ? s : null; });

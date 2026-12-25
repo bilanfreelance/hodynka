@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { rpc, uid, getSession, store } from '../shared/api.js';
-import { Btn, Icon, Lily, Round, Segmented, Skeleton, cx, Empty } from '../shared/ui.jsx';
+import { Btn, Icon, Lily, Round, Segmented, Skeleton, cx, Dial, Empty } from '../shared/ui.jsx';
 import { addDays, cnt, dm, full, money, dur as len, nowIn, WDF, wd } from '../shared/dates.js';
 import { able, bookUrl, call, copy, doers, durOf, EMBED, errVy, fromPrice, gcal, go, href, levelName, mailErr, nb, outside, phoneErr, phoneFull, phoneParse, range, remember, route, saveIcs, savedNext, tell, useBiz, useSlots, varies, visitUrl, BASE } from './lib.js';
 import { Flower, coverClass } from '../shared/photo.jsx';
-import { BizHero, BizInfo, Clock, Dial, Fail, Field2, Mark, Head, Phone, StaffPick, TimePick, Title, useNow, useWide, Who, Works } from './parts.jsx';
+import { BizHero, BizInfo, Clock, Fail, Field2, Mark, Head, Phone, StaffPick, TimePick, Title, useNow, useWide, Who, Works } from './parts.jsx';
 import { bizSeo, seo } from './seo.js';
 import { Done, setFresh } from './visit.jsx';
 
