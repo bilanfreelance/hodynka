@@ -1,0 +1,34 @@
+// Лише завантажує бібліотеки: Firebase для застосунку й інструменти збірки. Саму збірку робить pack.sh.
+plugins { id 'base' }
+repositories {
+  google()
+  maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+}
+// Android-варіант бібліотеки, а якщо його немає, звичайний
+class AndroidOrJvm implements AttributeCompatibilityRule<String> {
+  void execute(CompatibilityCheckDetails<String> d) { if (d.consumerValue == 'androidJvm' && d.producerValue == 'jvm') d.compatible() }
+}
+def platform = Attribute.of('org.jetbrains.kotlin.platform.type', String)
+dependencies.attributesSchema { attribute(platform) { compatibilityRules.add(AndroidOrJvm) } }
+configurations {
+  app { attributes {
+    attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, 'java-runtime'))
+    attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+    attribute(platform, 'androidJvm')
+  } }
+  sdk { transitive = false }
+  aapt2 { transitive = false }
+  r8
+  merger { attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, 'java-runtime')); attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment, 'standard-jvm')) } }
+}
+dependencies {
+  app 'com.google.firebase:firebase-messaging:24.1.1'
+  sdk 'org.robolectric:android-all:16-robolectric-13921718'
+  aapt2 'com.android.tools.build:aapt2:8.13.2-14304508:linux'
+  r8 'com.android.tools:r8:8.13.25'
+  merger 'com.android.tools.build:manifest-merger:31.13.2'
+}
+tasks.register('libs', Sync) {
+  into "$projectDir/build/libs"
+  ['app', 'sdk', 'aapt2', 'r8', 'merger'].each { c -> from(configurations[c]) { into c } }
+}

@@ -104,12 +104,12 @@ function Summary({ biz, slot, pick, list, sel, dir }) {
 
 function Contacts({ biz, f, setF, slot, setSlot, items, pin, dir, finish, lost, reload, drop }) {
   const [tried, setTried] = useState(false), [err, setErr] = useState(null), [price, setPrice] = useState(null), key = useRef({}), busy = useRef(false), need = biz.contact_required, by = need === 'any' ? f.by : need;
-  const nameE = f.name.trim().length > 1 ? '' : f.name.trim() ? 'Імʼя закоротке, напишіть повністю' : 'Напишіть, як до вас звертатися', phE = by === 'phone' ? phoneErr(f.phone) : '', emE = by === 'email' ? mailErr(f.email) : '', put = p => { setErr(null); setF(x => ({ ...x, ...p })); };
+  const nameE = f.name.trim().length > 1 ? '' : f.name.trim() ? 'Імʼя закоротке, напишіть повністю' : 'Напишіть, як до вас звертатися', phE = by === 'phone' ? phoneErr(f.phone) : '', emE = by === 'email' || f.email.trim() ? mailErr(f.email) : '', put = p => { setErr(null); setF(x => ({ ...x, ...p })); };
   const send = async () => {
     if (busy.current) return;
     if (nameE || phE || emE || !f.agree) { setTried(true); setTimeout(() => document.getElementById(nameE ? 'name' : phE ? 'phone' : emE ? 'email' : 'agree')?.focus(), 0); return; }
     busy.current = true; setErr(null);
-    const client = { name: f.name.trim(), ...(by === 'phone' ? { phone: phoneFull(f.phone) } : { email: f.email.trim().toLowerCase() }) };
+    const client = { name: f.name.trim(), ...(by === 'phone' && { phone: phoneFull(f.phone) }), ...(f.email.trim() && { email: f.email.trim().toLowerCase() }) };
     // Один ключ на одну спробу: повтор після обриву звʼязку поверне той самий запис, а не створить другий
     const post = async its => {
       const a = { p_business_id: biz.id, p_client: client, p_items: its, p_start: slot.at, p_expected_total: slot.total, p_comment: f.comment.trim() || null }, sig = JSON.stringify([client, its, slot.at]);
@@ -128,13 +128,15 @@ function Contacts({ biz, f, setF, slot, setSlot, items, pin, dir, finish, lost, 
       else setErr(errVy(e) + '.');
     } finally { busy.current = false; }
   };
-  const show = tried;
+  const show = tried, mailF = <Field2 id="email" icon={<Mark n="mail" ok={!mailErr(f.email)} a={by === 'phone' ? 'var(--lem)' : 'var(--blu)'} />} label={by === 'phone' ? 'Пошта, необовʼязково' : 'Електронна пошта'} type="email" inputMode="email" autoComplete="email" placeholder={by === 'phone' ? 'Для підтвердження й нагадування' : 'name@example.com'} value={f.email} onInput={v => put({ email: v })} error={show && emE} />;
   return <><form class={cx('body', dir)} onSubmit={e => { e.preventDefault(); document.getElementById('send')?.click(); }} noValidate>
     {price != null && <p class="note warn" role="alert" style="margin:0 0 12px"><Icon n="card" s={20} /><span>Поки ви записувалися, ціна змінилася: було {nb(money(price, biz.currency))}, тепер {nb(money(slot.total, biz.currency))}. Якщо все гаразд, натисніть «Записатися» ще раз.</span></p>}
     <div class="form" style="margin-top:var(--ft,0)">
       {need === 'any' && <Segmented label="Як з вами звʼязатися" value={f.by} options={[['phone', 'Телефон'], ['email', 'Пошта']]} onChange={v => put({ by: v })} />}
       <div class="f2 form"><Field2 id="name" icon={<Mark n="user" ok={!nameE} a="var(--cbg,var(--lil))" />} label="Імʼя" autoComplete="name" maxLength={100} placeholder="Як до вас звертатися" value={f.name} onInput={v => put({ name: v })} error={show && nameE} />
-        {by === 'phone' ? <Phone icon={<Mark n="phone" ok={!phoneErr(f.phone)} a="var(--blu)" />} value={f.phone} onChange={v => put({ phone: v })} error={show && phE} /> : <Field2 id="email" icon={<Mark n="mail" ok={!mailErr(f.email)} a="var(--blu)" />} label="Електронна пошта" type="email" inputMode="email" autoComplete="email" placeholder="name@example.com" value={f.email} onInput={v => put({ email: v })} error={show && emE} />}</div>
+        {by === 'phone' && <Phone icon={<Mark n="phone" ok={!phoneErr(f.phone)} a="var(--blu)" />} value={f.phone} onChange={v => put({ phone: v })} error={show && phE} />}
+        {by === 'email' && mailF}</div>
+      {by === 'phone' && mailF}
       <Field2 id="note" icon={<Mark n="edit" ok={!!f.comment.trim()} a="var(--lil2)" />} as="textarea" rows={Math.min(5, Math.max(1, Math.ceil(f.comment.length / 34)))} maxLength={500} label="Коментар, необовʼязково" placeholder={biz.staff.length ? 'Що варто знати майстру' : 'Що варто знати закладу'} value={f.comment} onInput={v => put({ comment: v })} />
     </div>
     <label class={cx('ok', show && !f.agree && 'bad')} style="margin-top:8px"><input id="agree" type="checkbox" checked={f.agree} onChange={e => put({ agree: e.currentTarget.checked })} aria-invalid={show && !f.agree || undefined} /><i><Icon n="check" s={18} w={2.2} /></i><span>Погоджуюся на обробку моїх даних. <a class="lnk" href={EMBED ? BASE + '#privacy' : '#privacy'} {...(EMBED ? outside : {})}>Докладніше</a></span></label>

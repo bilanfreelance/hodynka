@@ -27,10 +27,11 @@ import java.util.TimeZone;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Перевіряє нові записи раз на ~15 хв, коли є мережа. Час обирає система разом з іншими застосунками; постійного процесу немає. */
+/** Перевіряє нові записи: одразу за сигналом Push, а про всяк випадок ще й сама (раз на годину; без сервісів Google раз на 15 хв).
+ *  Час обирає система разом з іншими застосунками; постійного процесу немає. */
 public class NewsJob extends JobService {
-    static final String PERMISSION = "android.permission.POST_NOTIFICATIONS", CHANNEL = "visits";
-    private static final String API = "https://gpsupcfvroxbudeynkhv.supabase.co/rest/v1/rpc/get_news",
+    static final String PERMISSION = "android.permission.POST_NOTIFICATIONS", CHANNEL = "new";
+    private static final String API = "https://gpsupcfvroxbudeynkhv.supabase.co/rest/v1/rpc/",
             KEY = "sb_publishable_IMo7g3-Rg-BvJKpFAyTF-A_2cC6uI7M";
     private static final int ID = 1;
     private volatile boolean stopped;
@@ -42,6 +43,7 @@ public class NewsJob extends JobService {
         SharedPreferences p = prefs(c);
         if (token == null || token.length() == 0) {
             js.cancel(ID);
+            if (p.contains("token")) Push.off();
             p.edit().clear().apply();
             ((NotificationManager) c.getSystemService(NOTIFICATION_SERVICE)).cancelAll();
             return;
@@ -49,10 +51,37 @@ public class NewsJob extends JobService {
         if (!token.equals(p.getString("token", ""))) {
             SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
             f.setTimeZone(TimeZone.getTimeZone("UTC"));
-            p.edit().putString("token", token).putString("since", f.format(new Date())).putString("seen", "").apply();
-        } else if (js.getAllPendingJobs().size() > 0) return;
+            p.edit().putString("token", token).putString("since", f.format(new Date())).putString("seen", "").remove("push").apply();
+        }
+        plan(c);
+        if (!p.contains("push")) Push.on(c);
+    }
+
+    /** Перепланувати лише тоді, коли змінився проміжок: інакше відлік щоразу починався б спочатку. */
+    private static void plan(Context c) {
+        JobScheduler js = (JobScheduler) c.getSystemService(JOB_SCHEDULER_SERVICE);
+        long every = (prefs(c).contains("push") ? 60 : 15) * 60 * 1000L;
+        for (JobInfo x : js.getAllPendingJobs()) if (x.getId() == ID && x.getIntervalMillis() == every) return;
         js.schedule(new JobInfo.Builder(ID, new ComponentName(c, NewsJob.class))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(15 * 60 * 1000L).setPersisted(true).build());
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(every).setPersisted(true).build());
+    }
+
+    /** Повідомити базі адресу цього телефона для миттєвих сигналів. */
+    static void link(Context c, String push) {
+        SharedPreferences p = prefs(c);
+        String token = p.getString("token", "");
+        if (token.length() == 0) return;
+        try {
+            String[] r = call("set_push", new JSONObject().put("p_token", token).put("p_push", push));
+            if (r[0].charAt(0) != '2') return;
+            p.edit().putString("push", push).apply();
+            plan(c);
+        } catch (Exception e) { /* спробуємо при наступному відкритті */ }
+    }
+
+    private static final Object ONE = new Object();
+    static void check(Context c) {
+        try { synchronized (ONE) { poll(c); } } catch (Exception e) { /* наступна перевірка за розкладом */ }
     }
 
     static boolean allowed(Context c) {
@@ -64,38 +93,43 @@ public class NewsJob extends JobService {
 
     @Override public boolean onStartJob(final JobParameters job) {
         new Thread(new Runnable() { public void run() {
-            try { poll(); } catch (Exception e) { /* наступна перевірка за розкладом */ }
+            check(getApplicationContext());
             if (!stopped) jobFinished(job, false);
         } }).start();
         return true;
     }
     @Override public boolean onStopJob(JobParameters job) { stopped = true; return false; }
 
-    private void poll() throws Exception {
-        SharedPreferences p = prefs(this);
-        String token = p.getString("token", "");
-        if (token.length() == 0) { set(this, ""); return; }
-        if (!allowed(this)) return;
-        HttpURLConnection h = (HttpURLConnection) new URL(API).openConnection();
-        String text;
+    /** Повертає [код відповіді, текст]. */
+    private static String[] call(String fn, JSONObject args) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(API + fn).openConnection();
         try {
-            h.setConnectTimeout(15000);
-            h.setReadTimeout(15000);
+            h.setConnectTimeout(8000);
+            h.setReadTimeout(8000);
             h.setRequestMethod("POST");
             h.setDoOutput(true);
             h.setRequestProperty("Content-Type", "application/json");
             h.setRequestProperty("apikey", KEY);
-            byte[] body = new JSONObject().put("p_token", token).put("p_since", p.getString("since", null)).toString().getBytes("UTF-8");
+            byte[] body = args.toString().getBytes("UTF-8");
             h.setFixedLengthStreamingMode(body.length);
             h.getOutputStream().write(body);
             int code = h.getResponseCode();
-            text = read(code < 400 ? h.getInputStream() : h.getErrorStream());
-            if (code >= 400) {
-                if (code == 400 && text.contains("NEWS_TOKEN_INVALID")) set(this, "");
-                return;
-            }
+            return new String[]{"" + code, read(code < 400 ? h.getInputStream() : h.getErrorStream())};
         } finally { h.disconnect(); }
-        if (stopped || !token.equals(p.getString("token", ""))) return;
+    }
+
+    private static void poll(Context c) throws Exception {
+        SharedPreferences p = prefs(c);
+        String token = p.getString("token", "");
+        if (token.length() == 0) { set(c, ""); return; }
+        if (!allowed(c)) return;
+        String[] r = call("get_news", new JSONObject().put("p_token", token).put("p_since", p.getString("since", null)));
+        String text = r[1];
+        if (r[0].charAt(0) != '2') {
+            if (r[0].equals("400") && text.contains("NEWS_TOKEN_INVALID")) set(c, "");
+            return;
+        }
+        if (!token.equals(p.getString("token", ""))) return;
         JSONObject o = new JSONObject(text);
         JSONArray a = o.getJSONArray("items");
         List<String> seen = new ArrayList<String>(Arrays.asList(p.getString("seen", "").split("\n")));
@@ -105,7 +139,7 @@ public class NewsJob extends JobService {
             String key = n.optString("visit_id") + "|" + n.optString("at");
             if (seen.contains(key)) continue;
             seen.add(key);
-            if (shown++ < 8) show(n);
+            if (shown++ < 8) show(c, n);
         }
         while (seen.size() > 200) seen.remove(0);
         StringBuilder s = new StringBuilder();
@@ -139,23 +173,24 @@ public class NewsJob extends JobService {
         return s;
     }
 
-    private void show(JSONObject n) throws Exception {
-        NotificationManager m = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+    private static void show(Context c, JSONObject n) throws Exception {
+        NotificationManager m = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
             // Класів Android 8 у бібліотеці збірки немає, тому через reflection.
             Class<?> ch = Class.forName("android.app.NotificationChannel");
-            Object channel = ch.getConstructor(String.class, CharSequence.class, int.class).newInstance(CHANNEL, "Записи", 3);
+            Object channel = ch.getConstructor(String.class, CharSequence.class, int.class).newInstance(CHANNEL, "Нові записи", 4);
             NotificationManager.class.getMethod("createNotificationChannel", ch).invoke(m, channel);
-            b = Notification.Builder.class.getConstructor(Context.class, String.class).newInstance(this, CHANNEL);
-        } else b = new Notification.Builder(this).setDefaults(Notification.DEFAULT_ALL);
+            NotificationManager.class.getMethod("deleteNotificationChannel", String.class).invoke(m, "visits"); // тихий канал старих версій
+            b = Notification.Builder.class.getConstructor(Context.class, String.class).newInstance(c, CHANNEL);
+        } else b = new Notification.Builder(c).setDefaults(Notification.DEFAULT_ALL).setPriority(Notification.PRIORITY_HIGH);
         String id = n.optString("visit_id"), text = text(n.optString("local_start"), n.isNull("client_name") ? "" : n.optString("client_name"), n.isNull("service") ? "" : n.optString("service"));
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("hodynka://visit/" + Uri.encode(id)), this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("hodynka://visit/" + Uri.encode(id)), c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         b.setSmallIcon(R.drawable.ic_note).setColor(0xFF6D50E0).setAutoCancel(true).setShowWhen(true)
                 .setContentTitle(title(n.optString("kind"))).setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setSubText(n.optString("business")).setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setContentIntent(PendingIntent.getActivity(this, id.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                .setContentIntent(PendingIntent.getActivity(c, id.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         m.notify(id, 1, b.build());
     }
 }
