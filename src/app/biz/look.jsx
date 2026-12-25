@@ -32,16 +32,22 @@ export const Look = withCfg('Вигляд сторінки', ({ a }) => {
   const dropCover = async () => { if (now === mine && !await choose(null, null)) return; if (await attempt(() => files.drop([mine]), 'Фото прибрано')) live.current && setMine(null); };
   const dropLogo = async () => { const old = b.logo; if (await attempt(() => save({ logo: null }), 'Логотип прибрано')) files.drop([old]).catch(() => {}); };
   return <Screen title="Вигляд сторінки" back>{coverIn}{logoIn}
-    <p class="sm dim" style="margin:-4px 4px 16px;line-height:20px">Так клієнти бачать верх твоєї сторінки запису.</p>
+    <p class="sm dim" style="margin:-4px 4px 16px;line-height:20px">Обери обкладинку, і вона одразу зʼявиться на сторінці запису та на головному екрані.</p>
     <section class={cx('cvp', coverClass(now))} aria-label="Як виглядає зараз">{isPhoto(now) ? <Photo key={now} src={photoUrl(now)} /> : <Flower key={now} size={330} turn={18} bloom />}{b.logo && <BizLogo biz={b} s={56} class="hl" />}<div><p class="cvp-t">{b.name}</p>{b.address && <p class="sm" style="margin-top:8px;color:var(--ti2)">{b.address}</p>}</div></section>
     <Sec>Логотип</Sec>
     <div class="card row g12"><BizLogo biz={b} s={64} /><span class="grow"><span class="t2" style="display:block">{b.logo ? 'Твій логотип' : 'Замість літери'}</span><span class="sm dim" style="display:block;margin-top:2px">У застосунку й на сторінці запису</span></span></div>
     <div class="row g8" style="margin-top:8px"><Btn kind="card" size="s" class="grow" icon="image" busy={busy === 'logo'} disabled={!!busy} onClick={pickLogo}>{b.logo ? 'Змінити' : 'Додати логотип'}</Btn>{b.logo && <Btn kind="card" size="s" class="grow red" icon="trash" disabled={!!busy} onClick={dropLogo}>Прибрати</Btn>}</div>
     <Sec>Обкладинка: своє фото</Sec>
-    {mine ? <div class="card row g12" style="padding:12px"><button type="button" class="cvs cvs-ph" aria-pressed={now === mine} aria-label="Поставити моє фото" onClick={() => choose(mine)}><img src={photoUrl(mine)} alt="" /><span class="cvs-c"><Icon n="check" s={14} w={2.4} /></span></button><div class="grow col g8"><Btn kind="sec" size="xs" icon="image" busy={busy === 'cover'} disabled={!!busy} onClick={pickCover}>Інше фото</Btn><Btn kind="sec" size="xs" class="red" icon="trash" disabled={!!busy} onClick={dropCover}>Прибрати</Btn></div></div>
+    {mine ? <div class="card" style="padding:12px">
+      <div class="cvw">
+        <img src={photoUrl(mine)} alt="Твоє фото обкладинки" />
+        {now === mine && <span class="cvw-on"><Icon n="check" s={14} w={2.4} />Зараз на сторінці</span>}
+      </div>
+      {now !== mine && <Btn kind="pri" size="s" style="width:100%;margin-top:8px" icon="check" disabled={!!busy} onClick={() => choose(mine, 'Фото на сторінці запису')}>Поставити це фото</Btn>}
+      <div class="row g8" style="margin-top:8px"><Btn kind="sec" size="s" class="grow" icon="image" busy={busy === 'cover'} disabled={!!busy} onClick={pickCover}>Інше фото</Btn><Btn kind="sec" size="s" class="grow red" icon="trash" disabled={!!busy} onClick={dropCover}>Прибрати</Btn></div></div>
       : <button type="button" class="b-dash press" style="width:100%" disabled={!!busy} onClick={pickCover}><span class="av" style="width:48px;height:48px;background:var(--lil)">{busy === 'cover' ? <Spin /> : <Icon n="image" />}</span><span class="grow"><span class="t2" style="display:block">{busy === 'cover' ? 'Додаємо фото' : 'Додати фото'}</span><span class="sm dim" style="display:block;margin-top:2px">Інтерʼєр, робота або команда</span></span></button>}
-    <Sec>Або квітка</Sec>
-    <div class="cvg" role="group" aria-label="Колір квітки">{COVERS.map(([c, t]) => <button type="button" key={t} class={cx('cvs', coverClass(c))} aria-pressed={now === c} disabled={!!busy} onClick={() => choose(c)}><span class="cvs-b"><Flower size={104} turn={18} stamen={null} /><span class="cvs-c"><Icon n="check" s={14} w={2.4} /></span></span><span class="sm">{t}</span></button>)}</div>
+    <Sec>{isPhoto(now) ? 'Або квітка замість фото' : 'Або квітка'}</Sec>
+    <div class="cvg" role="group" aria-label="Колір квітки">{COVERS.map(([c, t]) => <button type="button" key={t} class={cx('cvs', coverClass(c))} aria-pressed={now === c} disabled={!!busy} onClick={() => choose(c, isPhoto(now) ? 'Тепер квітка. Фото можна повернути' : undefined)}><span class="cvs-b"><Flower size={104} turn={18} stamen={null} /><span class="cvs-c"><Icon n="check" s={14} w={2.4} /></span></span><span class="sm">{t}</span></button>)}</div>
   </Screen>;
 }, { can: a => a.isAdmin });
 

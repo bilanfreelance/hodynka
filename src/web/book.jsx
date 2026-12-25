@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { rpc, uid, getSession, store } from '../shared/api.js';
-import { Btn, Icon, Lily, Round, Segmented, Skeleton, cx, Dial, Empty } from '../shared/ui.jsx';
+import { Btn, Icon, Lily, Round, Segmented, Skeleton, cx, Empty } from '../shared/ui.jsx';
 import { addDays, cnt, dm, full, money, dur as len, nowIn, WDF, wd } from '../shared/dates.js';
 import { able, bookUrl, call, copy, doers, durOf, EMBED, errVy, fromPrice, gcal, go, href, levelName, mailErr, nb, outside, phoneErr, phoneFull, phoneParse, range, remember, route, saveIcs, savedNext, tell, useBiz, useSlots, varies, visitUrl, BASE } from './lib.js';
-import { Flower, coverClass } from '../shared/photo.jsx';
+import { Flower, Photo, coverClass, isPhoto, photoUrl } from '../shared/photo.jsx';
 import { BizHero, BizInfo, Clock, Fail, Field2, Mark, Head, Phone, StaffPick, TimePick, Title, useNow, useWide, Who, Works } from './parts.jsx';
 import { bizSeo, seo } from './seo.js';
 import { Done, setFresh } from './visit.jsx';
@@ -88,14 +88,14 @@ const endOf = s => { const m = (Date.parse(s.end) - Date.parse(s.at)) / 60000 + 
 
 function Service({ biz, s, on, min, toggle, setMin }) {
   const r = range(s), price = s.per_hour ? money(fromPrice(biz, s, 60), biz.currency) + ' / год' : money(fromPrice(biz, s, min), biz.currency);
-  return <div class={cx('svc', on && 'on')}><button type="button" aria-pressed={on} onClick={toggle}><Dial min={(r ? min || r.min : s.duration_min) || 0} /><span class="sx"><span class="t2 sn">{s.name}</span><span class="sm dim sd">{r ? `${len(r.min)}${r.max > r.min ? ' – ' + len(r.max) : ''}` : len(s.duration_min)}</span><span class="t2 sp">{varies(biz, s) && 'від '}{price}</span></span><span class="mark"><Icon key={on} n={on ? 'check' : 'plus'} s={18} w={on ? 2 : 1.6} /></span></button>
+  return <div class={cx('svc', on && 'on')}><button type="button" aria-pressed={on} onClick={toggle}><span class="sx"><span class="t2 sn">{s.name}</span><span class="sm dim sd"><Icon n="clock" s={16} />{r ? `${len(r.min)}${r.max > r.min ? ' – ' + len(r.max) : ''}` : len(s.duration_min)}</span><span class="t2 sp">{varies(biz, s) && 'від '}{price}</span></span><span class="mark"><Icon key={on} n={on ? 'check' : 'plus'} s={18} w={on ? 2 : 1.6} /></span></button>
     {on && r && r.max > r.min && <div class="how"><span class="sm grow">Тривалість</span><Round icon="minus" label="Менше часу" disabled={min <= r.min} onClick={() => setMin(Math.max(r.min, min - r.step))} /><span class="t2" aria-live="polite" style="min-width:92px;text-align:center">{len(min)}</span><Round icon="plus" label="Більше часу" disabled={min + r.step > r.max} onClick={() => setMin(min + r.step)} /></div>}</div>;
 }
 const Chosen = ({ biz, list, sel, mins }) => <div style="border-top:1px solid var(--card);padding-top:16px"><div class="sm" style="color:var(--ti2);margin-bottom:8px">Ваш візит, {len(mins)}</div>{list.map(s => <div class="row p w5" style="justify-content:space-between;gap:16px;padding:3px 0"><span>{s.name}</span><span style="white-space:nowrap">{varies(biz, s) && 'від '}{money(fromPrice(biz, s, sel[s.id]), biz.currency)}</span></div>)}</div>;
 
 function Summary({ biz, slot, pick, list, sel, dir }) {
   const i = pick ? biz.staff.indexOf(pick) : 0, prices = list.map(s => fromPrice(biz, s, sel[s.id], pick)), one = list.length === 1;
-  return <section class={cx('sum', dir)} aria-label="Ваш вибір"><Flower size={520} turn={18} />
+  return <section class={cx('sum', dir)} aria-label="Ваш вибір">{isPhoto(biz.cover) ? <Photo src={photoUrl(biz.cover)} /> : <Flower size={520} turn={18} />}
     <div class="row" style="align-items:flex-end;justify-content:space-between;gap:12px"><div><p class="sm d2">{full(slot.local)}</p><p class="hr">{slot.local.slice(11)}</p></div><p class="sm d2" style="margin-bottom:4px">до {endOf(slot)}</p></div>
     <div style="margin-top:18px">{pick ? <Who name={pick.name} i={i} bg="var(--card)" sub={[levelName(pick), biz.name].filter(Boolean).join(', ')} dim="var(--ti2)" /> : <><div class="t2">{biz.name}</div><div class="sm d2">{slot.staff.length > 1 ? 'Кожну послугу виконає вільний майстер' : biz.locations?.[0]?.address || ''}</div></>}</div>
     <div class="col" style="margin-top:16px;border-top:1px solid var(--card);padding-top:12px;gap:6px">{list.map(s => <div class="ln" key={s.id}><span>{s.name}{range(s) ? ', ' + len(sel[s.id]) : ''}</span>{one && <span>{money(slot.total, biz.currency)}</span>}</div>)}{!one && <div class="ln t1" style="margin-top:4px;font-size:18px;line-height:24px"><span>Разом</span><span>{money(slot.total, biz.currency)}</span></div>}</div>

@@ -1,4 +1,4 @@
-import { coverClass, isPhoto } from '../shared/photo.jsx';
+import { coverClass, isPhoto, photoUrl } from '../shared/photo.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import { rpc, getSession, store } from '../shared/api.js';
 import { Btn, Empty, Icon, Lily, Round, Skeleton, cx, toast } from '../shared/ui.jsx';
@@ -22,14 +22,14 @@ export function Details({ v, biz }) {
     {biz?.tz && <div style="padding-bottom:14px"><Clock tz={biz.tz} at={v.starts_at} /></div>}
   </section>;
 }
-const skin = biz => biz && !isPhoto(biz.cover) ? coverClass(biz.cover) : '';
+const skin = biz => biz ? coverClass(biz.cover) : '', shot = biz => biz && isPhoto(biz.cover) && photoUrl(biz.cover);
 const Cal = ({ v, url }) => <Btn class="full" icon="calendar" onClick={() => { saveIcs(v, url); toast('Відкрийте збережений файл, щоб додати візит'); }}>Додати в календар</Btn>;
 const Links = ({ v, url }) => <div style="display:flex;justify-content:center;flex-wrap:wrap;margin-top:8px"><a class="quiet" href={gcal(v)} target="_blank" rel="noopener">У Google Календар</a>{url && <button type="button" class="quiet" onClick={async () => toast(await copy(url) ? 'Посилання на запис скопійовано' : 'Не вдалося скопіювати')}><Icon n="link" s={18} />Копіювати посилання</button>}</div>;
 
 /** Успіх усередині віджета: керування лише в новій вкладці, щоб чужий сайт не міг підсунути кнопку «Скасувати» */
 export function Done({ visit: v, token, biz, again }) {
   const url = token && visitUrl(v.visit_id, token);
-  return <div class={cx('lay s4', skin(biz))}><div class="side"><Hero class="done" live title={<>Ви<br />записані</>} lily={{ turn: 0, check: true, bloom: true }} sub={null} /></div><div class="main"><div class="body"><Details v={v} biz={biz} /><Links v={v} url={url} /><div style="display:flex;justify-content:center"><button type="button" class="quiet" onClick={again}><Icon n="plus" s={18} />Записатися ще</button></div></div>
+  return <div class={cx('lay s4', skin(biz))}><div class="side"><Hero class="done" live photo={shot(biz)} title={<>Ви<br />записані</>} lily={{ turn: 0, check: true, bloom: true }} sub={null} /></div><div class="main"><div class="body"><Details v={v} biz={biz} /><Links v={v} url={url} /><div style="display:flex;justify-content:center"><button type="button" class="quiet" onClick={again}><Icon n="plus" s={18} />Записатися ще</button></div></div>
     <div class="bar"><Cal v={v} url={url} />{url && <a class="btn sec m full" style="margin-top:8px" href={url} {...outside}>Перенести чи скасувати<Icon n="arrow" s={18} /></a>}</div></div></div>;
 }
 
@@ -66,7 +66,7 @@ export function Visit({ id, token, move }) {
   if (mode === 'move' && !late && !past) return <Move v={v} biz={biz} token={mine} now={now} close={() => setMode('')} moved={r => { set({ ...v, ...r, change_until: null }); reload(); setMode(''); setBloom('moved'); window.scrollTo(0, 0); }} stale={reload} />;
 
   const title = bloom === 'moved' ? <>Запис<br />перенесено</> : past ? <>Візит<br />завершено</> : asked ? <>Запит<br />надіслано</> : <>Ви<br />записані</>;
-  return <div class={cx('lay s4', skin(biz))}><div class="side"><Hero key={bloom} class={cx('done', past && 'pass')} live={!!bloom} title={title} back={back} pill={off ? 'Немає інтернету, показуємо збережене' : null} lily={past ? { turn: 0, back: 'var(--line)', fold: 'var(--bg)', core: 'var(--line)', stamen: 'var(--line)' } : { turn: 0, check: !asked, bloom: !!bloom }} foot={<p style="font-size:18px;line-height:26px">{v.business}</p>} /></div>
+  return <div class={cx('lay s4', !past && skin(biz))}><div class="side"><Hero key={bloom} photo={!past && shot(biz)} class={cx('done', past && 'pass')} live={!!bloom} title={title} back={back} pill={off ? 'Немає інтернету, показуємо збережене' : null} lily={past ? { turn: 0, back: 'var(--line)', fold: 'var(--bg)', core: 'var(--line)', stamen: 'var(--line)' } : { turn: 0, check: !asked, bloom: !!bloom }} foot={<p style="font-size:18px;line-height:26px">{v.business}</p>} /></div>
     <div class="main"><div class="body"><Top back={back} />
       <Details v={v} biz={biz} />{!past && !asked && <Links v={v} url={token && visitUrl(id, token)} />}
       {token && !past && (claimed ? getSession() && <a class="row-b" style="margin-top:8px;background:var(--blu2);color:var(--ink)" {...href(BASE + '#me')}><Icon n="check" /><span class="grow t2">Запис у вашому кабінеті</span><Icon n="next" s={20} /></a> : <Btn kind="card" class="full" style="margin-top:8px;justify-content:flex-start;height:64px;border-radius:20px;padding:0 16px" onClick={claim}><Icon n="user" /><span class="grow">Зберегти в мій кабінет</span><Icon n="next" s={20} /></Btn>)}
