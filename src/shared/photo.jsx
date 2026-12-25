@@ -20,7 +20,7 @@ export function Photo({ src }) {
 export const BizLogo = ({ biz, s = 48, class: c }) => <span class={'av lg' + (c ? ' ' + c : '')} style={{ width: s, height: s, fontSize: Math.round(s / 3) }}>{biz.logo ? <img src={photoUrl(biz.logo)} alt="" width={s} height={s} decoding="async" /> : initials(biz.name)}</span>;
 
 // ---------- стиснення перед відправленням ----------
-const LIMIT = { face: [360, 45e3], cover: [1600, 420e3], work: [1280, 230e3], logo: [320, 100e3] };     // [довша сторона, скільки байтів хочемо]
+const LIMIT = { face: [360, 45e3], cover: [1600, 420e3], work: [1280, 230e3], unit: [1280, 230e3], logo: [320, 100e3] };     // [довша сторона, скільки байтів хочемо]
 const read = file => new Promise((ok, no) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => { ok(i); URL.revokeObjectURL(u); }; i.onerror = () => { URL.revokeObjectURL(u); no(new Error('BAD_IMAGE')); }; i.src = u; });
 /** Логотип на рівному тлі вписуємо цілим із полями, фотографію обрізаємо до квадрата */
 function plain(i, w, h) {

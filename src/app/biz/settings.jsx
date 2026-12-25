@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Screen } from '../frame.jsx'; import { Btn, Field, Icon, Segmented, Sheet, toast } from '../../shared/ui.jsx';
 import { files, store } from '../../shared/api.js'; import { bookingUrl, native } from '../../shared/config.js'; import { cnt, phoneFmt } from '../../shared/dates.js'; import { PhoneField, phoneHint, phoneNorm } from '../../shared/phone.jsx';
-import { Confirm, Go, Sec, Switch, attempt, rpc, say, useGuard, withCfg } from './lib.jsx'; import { Pick } from './schedule.jsx'; import { WebNews } from '../webpush.jsx';
+import { Confirm, Go, Sec, Switch, attempt, rpc, say, useGuard, withCfg } from './lib.jsx'; import { Pick } from './schedule.jsx'; import { WebNews } from '../webpush.jsx'; import { BizList } from './switch.jsx';
 
 /** Сповіщення є лише в застосунку Android. hdk.news = токен, hdk.newsOff = користувач вимкнув сам */
 function News() {
@@ -32,7 +32,7 @@ export const Settings = withCfg('Налаштування', ({ a }) => {
     {ed && <><Sec>Захист від спаму</Sec><div class="card b-list" style="padding:4px 16px"><button type="button" class="b-line" onClick={() => setLim(true)}><span class="grow"><span class="t2" style="display:block;font-weight:500">Найбільше записів на одну людину</span><span class="sm dim" style="display:block;margin-top:2px">{b.max_open_per_client ? `Хто вже має ${cnt(b.max_open_per_client, 'майбутній запис', 'майбутні записи', 'майбутніх записів')}, більше сам не запишеться` : 'Зараз без обмежень: можна записатися скільки завгодно разів'}</span></span>{b.max_open_per_client && <span class="t2">{b.max_open_per_client}</span>}<Icon n="next" s={18} /></button><Switch label="Підтвердження пошти кодом" sub="Клієнт вводить код із листа, і лише тоді зʼявляється запис. Вмикай, якщо приходять вигадані записи" checked={safe ?? b.online_verify} disabled={safe !== null} onChange={async v => { setSafe(v); await put({ online_verify: v }, v ? 'Увімкнено' : 'Вимкнено'); setSafe(null); }} /></div><p class="sm dim" style="margin:10px 4px 0">Багато записів поспіль з одного місця зупиняємо самі. Окрему людину можна заблокувати в її картці.</p></>}
     <Sec>Кольори застосунку</Sec><Segmented label="Кольори застосунку" value={a.theme} options={[['light', 'Світла'], ['dark', 'Темна']]} onChange={a.setTheme} />
     {native ? <News /> : <><Sec>Сповіщення</Sec><WebNews Switch={Switch} /></>}
-    {a.me?.businesses?.length > 1 && <><Sec>Мої бізнеси</Sec><div class="card b-list" style="padding:4px 16px">{a.me.businesses.map(x => <button type="button" class="b-line" key={x.id} aria-pressed={x.id === a.biz.id} onClick={() => x.id !== a.biz.id && a.switchBiz(x.id)}><span class="grow t2" style="font-weight:500">{x.name}</span><span class="b-tick"><Icon n="check" s={14} w={2.4} /></span></button>)}</div></>}
+    <Sec>Мої бізнеси</Sec>{a.me && <BizList />}
     <Sec>Акаунт</Sec><div class="card b-list" style="padding:4px 16px"><div class="b-line"><Icon n="mail" s={20} /><span class="grow"><span class="sm dim" style="display:block">Пошта для входу</span><span class="t2" style="display:block;font-weight:500;overflow-wrap:anywhere">{mail || 'Немає'}</span></span></div><button type="button" class="b-line" onClick={() => setAsk('out')}><Icon n="logout" s={20} /><span class="grow t2" style="font-weight:500">Вийти</span></button></div>
     <Btn kind="card" class="red" style="width:100%;margin-top:16px" onClick={() => { setWord(''); setAsk('del'); }}>Видалити акаунт</Btn>
     {guard}

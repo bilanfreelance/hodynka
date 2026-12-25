@@ -152,6 +152,17 @@ export default async t => {
     for (const x of ['wifi_pass', 'door_code']) ok(x in (await cf(cleaner)).business.units[0], 'команда бачить ' + x);
   });
 
+  await section('Оренда: назви однакових місць, порядок, видалені', async () => {
+    const u = await newUser('orenda4@test.ua'), b = (await rpc(u, 'start_business', { p_name: 'Порожньо', p_slug: 'orenda-porozhnio', p_sphere: 'rooms', p_owner_works: false, p_units: [] })).business_id, c = () => cf(u, b), names = async () => ((await c()).business.units || []).map(x => x.name), put = p => save(p, u, b);
+    let k = await c(); eq([k.services.length, k.rooms.length, 'units' in k.business], [0, 0, false], '«здаю, додам пізніше»: зразкового залу немає');
+    const [n1, n2] = (await put({ kind: 'bed', name: 'Номер', count: 2 })).ids; eq(await names(), ['Номер 1', 'Номер 2'], 'пронумеровано'); await rpc(u, 'delete_unit', { p_id: n1 }); await put({ kind: 'bed', name: 'Номер', count: 2 }); await put({ kind: 'bed' }); await put({ kind: 'sauna' }); await put({ kind: 'sauna' });
+    eq(await names(), ['Номер 2', 'Номер 3', 'Номер 4', 'Номер 5', 'Сауна', 'Сауна 2'], 'після видалення назви не повторюються');
+    k = await c(); eq(k.business.units_gone.map(x => x.name), ['Номер 1'], 'видалене місце названо'); ok(k.services.some(s => s.id === k.business.units_gone[0].service_id) && k.rooms.some(r => r.id === k.business.units_gone[0].resource_id), 'щоб прибрати його послугу й кімнату зі старих списків');
+    const ids = k.business.units.map(x => x.id), back = [...ids].reverse(), order = (x, w = u) => rpc(w, 'order_units', { p_business_id: b, p_ids: x }); await order(back); eq((await c()).business.units.map(x => x.id), back, 'порядок навпаки'); await order([n2]); eq((await c()).business.units.map(x => x.id), [n2, ...back.filter(x => x !== n2)], 'частина списку: решта за нею в тому ж порядку');
+    await err(order([n2, n2]), 'BAD_INPUT', 'двічі те саме'); await err(order([n1]), 'UNKNOWN_UNIT', 'видалене'); await err(order([C1]), 'UNKNOWN_UNIT', 'чуже'); await err(order([n2], OLENA), 'FORBIDDEN', 'чужий власник'); await err(rpc(null, 'order_units', { p_business_id: b, p_ids: [n2] }), '42501', 'гість');
+    for (const x of (await c()).business.units) await rpc(u, 'delete_unit', { p_id: x.id }); k = await c(); ok(!('units' in k.business) && k.business.units_gone.length === 7, 'усе видалено: лишився тільки перелік видалених');
+  });
+
   await section('Оренда: сховати, прибрати, карта території', async () => {
     const v = await stay({ unit_id: C2, from: D(84), to: D(86), guests: 1 }); await save({ id: C2, hidden: true }); await err(stay({ unit_id: C2, from: D(88), to: D(89), guests: 1 }), 'UNKNOWN_UNIT', 'сховане не бронюють'); eq((await rpc(null, 'get_booking', acc(v))).stay.unit, 'Ялина', 'а бронювання живе'); eq((await change(v, { to: D(87) })).stay.nights, 3, 'і його можна змінити'); await err(rpc(U, 'delete_unit', { p_id: C2 }), 'UNIT_HAS_STAYS', 'з майбутніми бронюваннями не прибрати'); await save({ id: C2, hidden: false });
     const n = (await save({ kind: 'dome', name: 'Купол' })).id; await rpc(U, 'delete_unit', { p_id: n }); eq(await unit(n), undefined, 'порожнє прибрано'); await err(save({ id: n, price: 1 }), 'UNKNOWN_UNIT', 'і не повертається');

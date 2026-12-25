@@ -69,3 +69,10 @@
 .sv-h{display:flex;align-items:center;gap:12px;width:100%;min-height:76px;padding:12px 14px 12px 12px;border-radius:24px;color:var(--ink)}
 .sv-k{width:52px;height:52px;border-radius:18px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:14px;font-weight:500;color:var(--ti)}.sv-k>b{font-size:17px;line-height:20px;font-weight:600;letter-spacing:-.04em}
 @media(hover:hover) and (pointer:fine){.b-scr>.scr-b .card.sv-c:hover{box-shadow:inset 0 0 0 1.5px var(--vio)}}
+
+/* мої бізнеси */
+.bz-t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:20px}
+.bz{display:flex;align-items:center;gap:12px;width:100%;min-height:80px;padding:14px;border-radius:28px;background:var(--lil);color:var(--ti);transition:transform .2s var(--ez),box-shadow .2s}.bz:active{transform:scale(.98)}.bz .av{background:var(--card);color:var(--ink)}.bz .sm{color:var(--ti2)}.bz-b{display:flex;align-items:center;gap:6px;flex:none;height:44px;padding:0 14px;border-radius:99px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600}
+.bz-r{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:12px 14px;border-radius:24px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);transition:background .2s,box-shadow .2s}.bz-r .sm{color:var(--ink2)}.bz-r>i{width:28px;height:28px;border-radius:99px;flex:none;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ti)}.bz-r>i>svg{opacity:0}
+.bz-r[aria-pressed=true]{background:var(--lil);color:var(--ti);box-shadow:none}.bz-r[aria-pressed=true] .sm{color:var(--ti2)}.bz-r[aria-pressed=true] .av{background:var(--card);color:var(--ink)}.bz-r[aria-pressed=true]>i{background:var(--lem);box-shadow:none}.bz-r[aria-pressed=true]>i>svg{opacity:1}.bz-n{width:100%;border-radius:24px}
+@media(hover:hover) and (pointer:fine){.bz:hover{box-shadow:var(--shd)}.bz-r:not([aria-pressed=true]):hover{box-shadow:inset 0 0 0 1.5px var(--vio)}}

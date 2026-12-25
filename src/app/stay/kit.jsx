@@ -1,0 +1,52 @@
+// Спільне для екранів оренди: види місць, зручності, дрібні поля.
+import { useState } from 'preact/hooks';
+import { Icon, Round, Segmented, cx, toast } from '../../shared/ui.jsx'; import { photoUrl } from '../../shared/config.js'; import { cnt, money } from '../../shared/dates.js';
+import { digits } from '../biz/lib.jsx'; import { unitsOf } from './tidy.js';
+
+/** ключ: [вид у базі, ночі чи години, іконка, назва на картці, підказка, назва нового місця, скільки гостей] */
+export const KINDS = {
+  cabin: ['cabin', 'night', 'cabin', 'Будиночок', 'Окремий, для сімʼї чи друзів', 'Будиночок', 4], flat: ['flat', 'night', 'flat', 'Квартира', 'Ціла, подобово', 'Квартира', 4],
+  bed: ['bed', 'night', 'bed', 'Кімната', 'Номер у готелі чи садибі', 'Номер', 2], bunk: ['bunk', 'night', 'bunk', 'Ліжко в хостелі', 'Кожне бронюють окремо', 'Ліжко', 1],
+  dome: ['dome', 'night', 'dome', 'Купол', 'Глемпінг', 'Купол', 2], tent: ['tent', 'night', 'tent', 'Намет', 'Або місце під намет', 'Намет', 2],
+  sauna: ['sauna', 'hour', 'sauna', 'Сауна', 'Або баня', 'Сауна', 6], tub: ['tub', 'hour', 'tub', 'Чан', 'Купіль просто неба', 'Чан', 6],
+  gazebo: ['gazebo', 'hour', 'gazebo', 'Альтанка', 'Для відпочинку й мангалу', 'Альтанка', 10], pool: ['pool', 'hour', 'pool', 'Басейн', 'На компанію', 'Басейн', 10],
+  hall: ['other', 'hour', 'door', 'Зал чи студія', 'Або інше на годину', 'Зал', 10], other: ['other', 'night', 'home', 'Інше житло', 'Будинок на колесах, хатинка', 'Місце', 2],
+};
+export const kindOf = u => u.kind === 'other' ? u.by === 'hour' ? 'hall' : 'other' : u.kind;
+export const iconOf = u => KINDS[kindOf(u)][2];
+export const keysBy = by => Object.keys(KINDS).filter(k => KINDS[k][1] === by);
+export const TONE = ['var(--lil)', 'var(--blu)', 'var(--lem)'];
+export const toneOf = u => TONE[Math.max(0, keysBy(u.by).indexOf(kindOf(u))) % 3];
+export const PER = { night: 'за ніч', hour: 'за годину' };
+export const BY = { night: 'За ніч', hour: 'За годину' };
+
+export const AMENITIES = [['net', 'Wi-Fi'], ['parking', 'Парковка'], ['pot', 'Кухня'], ['shower', 'Душ'], ['flame', 'Камін'], ['grill', 'Мангал'], ['snow', 'Кондиціонер'], ['tv', 'Телевізор'], ['washer', 'Пральна'], ['view', 'Краєвид'], ['pool', 'Басейн'], ['tree', 'Зелений двір']];
+export const RULES = [['pets', 'paw', 'З тваринами'], ['kids', 'kid', 'З дітьми'], ['smoking', 'smoke', 'Курити'], ['party', 'music', 'Вечірки']];
+
+export const nights = n => cnt(n, 'ніч', 'ночі', 'ночей'), people = n => cnt(n, 'гість', 'гості', 'гостей'), upTo = n => `до ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'гостя' : 'гостей'}`, places = n => cnt(n, 'місце', 'місця', 'місць');
+export const sign = (cur = 'UAH') => money(0, cur).split(/[\s\u00a0]/).pop();
+export const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
+const N = (name, stem) => name.startsWith(stem + ' ') && /^\d{1,6}$/.test(name.slice(stem.length + 1)) ? +name.slice(stem.length + 1) : name === stem ? 1 : 0;
+export const stemOf = name => name.trim().replace(/\s+\d{1,6}$/, '');
+/** Останній зайнятий номер серед «Номер 1, Номер 2…»: так само рахує база */
+export const lastNo = (units, stem) => Math.max(0, ...units.map(u => N(u.name, stem)));
+export const nextName = (units, stem) => { const n = lastNo(units, stem); return n ? `${stem} ${n + 1}` : stem; };
+
+/** Квадратик місця: фото або іконка виду */
+export const UnitPic = ({ u, s = 56, off }) => { const [bad, set] = useState(null), p = u.photos?.[0]; return <span class={cx('pl-pic', off && 'off')} style={{ width: s, height: s, background: off ? 'var(--mut)' : toneOf(u) }}><Icon n={iconOf(u)} s={Math.round(s * .46)} />{p && p !== bad && <img src={photoUrl(p)} alt="" decoding="async" loading="lazy" onError={() => set(p)} />}</span>; };
+/** Лічильник: − число + */
+export const Step = ({ label, sub, value, min = 1, max = 99, text, onChange }) => <div class="pl-step"><span class="grow"><span class="t2" style="display:block;font-weight:500">{label}</span>{sub && <span class="sm dim" style="display:block;margin-top:2px">{sub}</span>}</span><div class="row" role="group" aria-label={label}><Round icon="minus" s={20} label={`${label}: менше`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} /><b aria-live="polite">{text ? text(value) : value}</b><Round icon="plus" s={20} label={`${label}: більше`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} /></div></div>;
+/** Рядок «підпис: сума» */
+export const Sum = ({ label, sub, value, unit, ph = '0', max = 7, onInput }) => <label class="pl-sum"><span class="grow"><span class="t2" style="display:block;font-weight:500">{label}</span>{sub && <span class="sm dim" style="display:block;margin-top:2px">{sub}</span>}</span><span class="b-num"><input inputMode="numeric" aria-label={label} value={value} placeholder={ph} onInput={e => { e.currentTarget.value = digits(e.currentTarget.value, max); onInput(e.currentTarget.value); }} /><span aria-hidden="true" class="dim">{unit}</span></span></label>;
+export const Chips = ({ label, value, opts, onChange }) => <div class="b-chips mut" role="group" aria-label={label}>{opts.map(([v, t, icon]) => <button type="button" class="chip" key={String(v)} style="max-width:100%" aria-pressed={v === value} onClick={() => onChange(v)}>{icon && <Icon n={icon} s={18} />}<span class="cut">{t}</span></button>)}</div>;
+
+/** Де діє: усі місця чи лише обрані. value: {all, ids}. by: лише ночі або лише години */
+export function Where({ cfg, value, by, onChange }) {
+  const list = unitsOf(cfg).filter(u => !by || u.by === by), put = ids => onChange({ all: false, ids });
+  return <><Segmented label="Де діє" value={value.all} options={[[true, 'Усі місця'], [false, 'Лише обрані']]} onChange={all => onChange({ ...value, all })} />
+    {!value.all && <div class="b-chips in" role="group" aria-label="Місця" style="margin-top:12px">{list.map(u => { const on = value.ids.includes(u.id); return <button type="button" key={u.id} class="chip pl-ch" aria-pressed={on} onClick={() => put(on ? value.ids.filter(x => x !== u.id) : [...value.ids, u.id])}><Icon n={iconOf(u)} s={18} /><span class="cut">{u.name}</span></button>; })}</div>}</>;
+}
+export const whereOf = (cfg, ids = []) => ({ all: !ids.length, ids: ids.filter(id => unitsOf(cfg).some(u => u.id === id)) });
+export const whereText = (cfg, ids) => { if (!ids.length) return 'Усі місця'; const l = unitsOf(cfg).filter(u => ids.includes(u.id)); return !l.length ? 'Обраних місць уже немає' : l.length > 3 ? places(l.length) : l.map(u => u.name).join(', '); };
+/** Показати першу помилку форми */
+export const wrong = (E, setTried) => { setTried(true); const k = Object.keys(E).find(x => E[x]); if (k) { toast(E[k]); requestAnimationFrame(() => document.querySelector(`[data-k=${k}]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })); } return !!k; };

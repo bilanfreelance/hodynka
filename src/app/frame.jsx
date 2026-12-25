@@ -1,5 +1,5 @@
 // Каркас екрана: шапка, прокрутка, нижня панель або меню.
-import { Icon, Round, cx } from '../shared/ui.jsx'; import { SUB, useApp } from './store.jsx';
+import { Icon, Round, cx } from '../shared/ui.jsx'; import { SUB, useApp } from './store.jsx'; import { onlyRent } from './stay/tidy.js';
 export const NAV = [['today', 'home', 'Сьогодні'], ['calendar', 'calendar', 'Календар'], ['clients', 'users', 'Клієнти'], ['biz', 'store', 'Бізнес']];
 export function Nav() {
   const { cur, go, wide } = useApp(), on = SUB.includes(cur.name) ? 'biz' : cur.name;
@@ -13,4 +13,4 @@ export const Bar = ({ title, back = true, icon = 'back', right }) => { const a =
  *  .scr-c на телефоні не існує (display:contents), а на компʼютері розкладає вміст у колонки: див. desk.css */
 export const Screen = ({ title, sub, back, close, right, bar, nav, top, children, class: c, bg }) => { const a = useApp(); return <div class={cx('scr', a.dir === 'bck' ? 'bck' : 'fwd', nav && 'has-nav', (back || close) && 'has-bar', c)} style={bg && { background: bg }}>{(back || close) && <Bar title={title} back={close || back} icon={close ? 'x' : 'back'} right={right} />}<div class="scr-b">{!back && !close && (right || title) && <header class="scr-h row g12" style="justify-content:space-between;min-height:48px"><div class="grow"><h1 class="h1">{title}</h1></div>{right}</header>}{sub && <p class="sm dim scr-s">{sub}</p>}{top}<div class="scr-c">{children}</div></div>{bar && <div class="scr-f">{bar}</div>}{nav && <Nav />}</div>; };
 /** Вкладки розділу «Бізнес» */
-export const BizTabs = () => { const { cur, go } = useApp(); return <div class="scroll-x" style="margin-bottom:16px">{[['services', 'Послуги'], ['team', 'Команда'], ['schedule', 'Графік'], ['rooms', 'Зали']].map(([k, t]) => <button type="button" class="chip grow" key={k} aria-current={cur.name === k ? 'page' : undefined} onClick={() => go(k)}>{t}</button>)}</div>; };
+export const BizTabs = () => { const { cur, go, cfg } = useApp(), lean = onlyRent(cfg); return <div class="scroll-x" style="margin-bottom:16px">{[['services', 'Послуги'], ['team', 'Команда'], ['schedule', 'Графік'], ['rooms', 'Зали']].filter(([k]) => !lean || k === cur.name || k === 'team' || k === 'schedule').map(([k, t]) => <button type="button" class="chip grow" key={k} aria-current={cur.name === k ? 'page' : undefined} onClick={() => go(k)}>{t}</button>)}</div>; };

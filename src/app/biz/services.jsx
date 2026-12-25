@@ -85,7 +85,7 @@ const IDEAS = {
   repair: [['Діагностика', 30], ['Ремонт', 60], ['Виїзд майстра', 120], ['Консультація', 30]], rooms: [['Оренда зали', 60], ['Оренда студії', 60], ['Переговорна', 60]], other: [['Консультація', 30], ['Зустріч', 60], ['Послуга', 60]],
 };
 /** Рядок «Додатково»: згорнуто показує поточне значення */
-const Fold = ({ icon, label, sub, children }) => { const [open, set] = useState(false); return <div class="sv-f"><button type="button" class="b-line" aria-expanded={open} onClick={() => set(!open)}><span class="av" style="width:44px;height:44px;background:var(--lil2);color:var(--ink)"><Icon n={icon} s={20} /></span><span class="grow"><span class="t2" style="display:block">{label}</span><span class="sm dim cut" style="display:block;margin-top:2px">{sub}</span></span><Icon n="down" s={20} class="b-chev" /></button>{open && <div class="in" style="padding:4px 0 16px">{children}</div>}</div>; };
+export const Fold = ({ icon, label, sub, children }) => { const [open, set] = useState(false); return <div class="sv-f"><button type="button" class="b-line" aria-expanded={open} onClick={() => set(!open)}><span class="av" style="width:44px;height:44px;background:var(--lil2);color:var(--ink)"><Icon n={icon} s={20} /></span><span class="grow"><span class="t2" style="display:block">{label}</span><span class="sm dim cut" style="display:block;margin-top:2px">{sub}</span></span><Icon n="down" s={20} class="b-chev" /></button>{open && <div class="in" style="padding:4px 0 16px">{children}</div>}</div>; };
 /** Велика тривалість: − / + по 15 хв, швидкі варіанти, дотик до часу відкриває точний вибір */
 function Length({ value, quick, onChange }) {
   const [own, set] = useState(false), step = d => onChange(Math.min(720, Math.max(5, d > 0 ? (value < 15 ? 15 : Math.floor(value / 15) * 15 + 15) : value <= 15 ? value - 5 : Math.ceil(value / 15) * 15 - 15)));
@@ -93,7 +93,7 @@ function Length({ value, quick, onChange }) {
     <div class="sv-q" role="group" aria-label="Швидкий вибір">{quick.map(q => <button type="button" class="chip" key={q} aria-pressed={q === value} onClick={() => onChange(q)}>{q % 60 && q > 60 ? `${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}` : dur(q)}</button>)}</div>{own && <DurSheet title="Тривалість" value={value} onPick={onChange} onClose={() => set(false)} />}</div>;
 }
 /** Ціна великими цифрами; поле росте разом із числом */
-function BigPrice({ label, value, unit, error, onInput }) {
+export function BigPrice({ label, value, unit, error, onInput }) {
   const r = useRef(), g = useRef(); useLayoutEffect(() => { r.current.style.width = g.current.offsetWidth + 4 + 'px'; }, [value]);
   return <><label class={cx('sv-p', error && 'bad')}><span class="xs dim">{label}</span><span class="row g8"><input ref={r} inputMode="numeric" value={value} placeholder="0" aria-invalid={!!error || undefined} onInput={e => { e.currentTarget.value = digits(e.currentTarget.value); onInput(e.currentTarget.value); }} /><b>{unit}</b><i ref={g} aria-hidden="true">{value || '0'}</i></span></label>{error && <div class="bad-t" role="alert">{error}</div>}</>;
 }
