@@ -152,27 +152,7 @@ const ACC = ['понеділок', 'вівторок', 'середу', 'четв
 /** «на середу, 13 січня» */
 export const onDay = s => `${ACC[wd(s) - 1]}, ${dm(s)}`;
 
-// ---------- телефон ----------
-export const CC = [['380', 'Україна', 9, 9, [2, 3, 2, 2], '67 123 45 67'], ['48', 'Польща', 9, 9, [3, 3, 3], '512 345 678'], ['420', 'Чехія', 9, 9, [3, 3, 3], '601 123 456'], ['421', 'Словаччина', 9, 9, [3, 3, 3], '901 123 456'], ['49', 'Німеччина', 6, 11, [3, 4, 4], '151 2345 6789'], ['370', 'Литва', 8, 8, [3, 5], '612 34567'], ['373', 'Молдова', 8, 8, [2, 3, 3], '62 123 456'], ['40', 'Румунія', 9, 9, [3, 3, 3], '712 345 678'], ['39', 'Італія', 8, 11, [3, 3, 4], '312 345 6789'], ['34', 'Іспанія', 9, 9, [3, 3, 3], '612 345 678'], ['33', 'Франція', 9, 9, [1, 2, 2, 2, 2], '6 12 34 56 78'], ['44', 'Велика Британія', 10, 10, [4, 6], '7400 123456'], ['1', 'США, Канада', 10, 10, [3, 3, 4], '201 555 0123'], ['', 'Інша країна', 8, 15, [3, 3, 3, 3, 3], 'код країни й номер']];
-const ccOf = c => CC.find(x => x[0] === c) || CC[CC.length - 1];
-export const phoneMask = (cc, d) => { const out = []; let i = 0; for (const n of ccOf(cc)[4]) { if (i >= d.length) break; out.push(d.slice(i, i += n)); } return out.join(' ') + d.slice(i); };
-/** Розбирає введене чи вставлене: 067…, +48 …, 00420 … */
-export function phoneParse(text, cc) {
-  let t = text.replace(/[^\d+]/g, ''); if (t.startsWith('00')) t = '+' + t.slice(2); else if (!cc && !t.startsWith('+')) t = '+' + t;
-  if (t.startsWith('+')) { const d = t.slice(1).replace(/\D/g, ''), f = CC.filter(x => x[0] && d.startsWith(x[0])).sort((a, b) => b[0].length - a[0].length)[0]; if (f) return { cc: f[0], d: d.slice(f[0].length, f[0].length + f[3]) }; return { cc: '', d: d.slice(0, 15) }; }
-  t = t.replace(/\D/g, ''); const f = ccOf(cc);
-  if (cc && t.length > f[3] && t.startsWith(cc)) t = t.slice(cc.length);
-  else if (cc === '380' && t.length > 9 && t.startsWith('80')) t = t.slice(2);
-  if (cc && cc !== '39' && cc !== '1') t = t.replace(/^0+/, '');
-  return { cc, d: t.slice(0, f[3]) };
-}
-export const phoneFull = p => p.d ? '+' + p.cc + p.d : '';
-export function phoneErr(p) {
-  const f = ccOf(p.cc), k = f[2] - p.d.length;
-  if (!p.d) return 'Додайте номер, щоб заклад міг з вами звʼязатися';
-  return k > 0 ? `У номері бракує ${k}${NB}${k === 1 ? 'цифри' : 'цифр'}` : '';
-}
-export const showPhone = s => { const p = phoneParse(s || '', '380'); return s ? '+' + p.cc + (p.cc ? NB : '') + phoneMask(p.cc, p.d).replace(/ /g, NB) : ''; };
+export { phoneErr, phoneFull, phoneParse, showPhone } from '../shared/phone.jsx';
 export const mailErr = v => !v.trim() ? 'Напишіть адресу пошти' : !v.includes('@') ? 'В адресі бракує знака @' : /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) ? '' : 'Перевірте адресу, після @ має бути щось на зразок gmail.com';
 
 // ---------- календар на телефоні ----------

@@ -99,14 +99,7 @@ export function TimePick({ biz, sl, today, last, day, setDay, slot, setSlot, nee
 
 export function Field2({ label, error, value, onInput, as: T = 'input', id, ...p }) { return <div><label class={cx('fld', error && 'bad')}><span>{label}</span><T id={id} value={value} onInput={e => onInput(e.currentTarget.value)} aria-invalid={!!error || undefined} aria-describedby={error ? id + '-e' : undefined} {...p} /></label>{error && <p class="err" id={id + '-e'} role="alert" style="margin:6px 0 4px">{error}</p>}</div>; }
 
-import { CC, phoneMask, phoneParse } from './lib.js';
-/** Телефон з кодом країни. value: {cc, d}. Курсор лишається біля тієї ж цифри під час правки посередині */
-export function Phone({ value, onChange, error, id = 'phone', label = 'Телефон' }) {
-  const r = useRef(), at = useRef(null), c = CC.find(x => x[0] === value.cc) || CC[CC.length - 1], text = phoneMask(value.cc, value.d);
-  useLayoutEffect(() => { const n = at.current; at.current = null; if (n == null || document.activeElement !== r.current) return; let i = 0, left = n; while (i < text.length && left > 0) { if (/\d/.test(text[i])) left--; i++; } r.current.setSelectionRange(i, i); });
-  const input = e => { const el = e.currentTarget, v = el.value, p = phoneParse(v, value.cc), cut = (v.replace(/\D/g, '').length - p.d.length); at.current = Math.max(0, v.slice(0, el.selectionStart).replace(/\D/g, '').length - cut); const same = p.cc === value.cc && p.d === value.d; onChange(p); if (same) { el.value = text; const n = at.current; let i = 0, left = n; while (i < text.length && left > 0) { if (/\d/.test(text[i])) left--; i++; } el.setSelectionRange(i, i); } };
-  return <div><div class={cx('fld', error && 'bad')} onClick={e => e.target === e.currentTarget && r.current.focus()}><label for={id}><span class="xs dim" style="display:block">{label}</span></label><div class="tel"><span class="cc"><span aria-hidden="true">{'+' + value.cc}</span><Icon n="down" s={14} /><select aria-label="Код країни" value={value.cc} onChange={e => { onChange({ cc: e.currentTarget.value, d: '' }); r.current.focus(); }}>{CC.map(x => <option value={x[0]} key={x[0]}>{x[1]}{x[0] ? ' +' + x[0] : ''}</option>)}</select></span><input ref={r} id={id} type="tel" inputMode="tel" autoComplete="tel" placeholder={c[5]} value={text} onInput={input} aria-invalid={!!error || undefined} aria-describedby={error ? id + '-e' : undefined} /></div></div>{error && <p class="err" id={id + '-e'} role="alert" style="margin:6px 0 4px">{error}</p>}</div>;
-}
+export { Phone } from '../shared/phone.jsx';
 
 export function Privacy({ onClose, name }) {
   return <Sheet title="Ваші дані" sub="Коротко про те, що ми зберігаємо" onClose={onClose}><div class="doc">

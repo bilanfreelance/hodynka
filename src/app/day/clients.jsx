@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import { rpc, cached } from '../../shared/api.js'; import { cnt, dm, money, phoneFmt, phoneNorm, plural, time, diffDays } from '../../shared/dates.js';
+import { rpc, cached } from '../../shared/api.js'; import { cnt, dm, money, phoneFmt, plural, time, diffDays } from '../../shared/dates.js'; import { PhoneField, phoneHint, phoneNorm } from '../../shared/phone.jsx';
 import { Btn, Empty, Field, Icon, Round, Segmented, Sheet, Skeleton, Toggle, tint } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx';
 import { Retry, SmsSheet, act, services, tel, who } from './util.jsx'; import { NoteSheet } from './visit.jsx'; import { stateText } from './calendar.jsx';
 
@@ -20,9 +20,9 @@ export function Clients() {
     {add && <EditClient c={add} onClose={() => setAdd(null)} onSaved={id => { setAdd(null); go('client', { id }); }} />}</Screen>;
 }
 function EditClient({ c, onClose, onSaved }) {
-  const { biz, touch } = useApp(), [name, sN] = useState(c.name || ''), [phone, sP] = useState(c.phone ? phoneFmt(c.phone) : ''), [email, sE] = useState(c.email || ''), [bad, setBad] = useState({});
-  const save = async () => { const ph = phone.trim() ? phoneNorm(phone) : null, b = { name: !name.trim() && 'Впиши імʼя', phone: phone.trim() && !ph && 'Перевір номер', email: email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim()) && 'Перевір адресу' }; setBad(b); if (b.name || b.phone || b.email) return; const r = await act(() => rpc('save_client', { p_business_id: biz.id, p_client: { ...(c.id ? { id: c.id, notes: c.notes ?? null, blocked: !!c.blocked } : {}), name: name.trim(), phone: ph, email: email.trim() || null } }), 'Збережено'); if (r) { touch(); onSaved(r.id || c.id); } };
-  return <Sheet title={c.id ? 'Змінити дані' : 'Новий клієнт'} onClose={onClose} footer={<Btn class="grow" onClick={save}>Зберегти</Btn>}><div class="col g8"><Field label="Імʼя" value={name} onInput={sN} error={bad.name} maxLength={120} autocomplete="off" /><Field label="Телефон" type="tel" inputmode="tel" value={phone} onInput={sP} error={bad.phone} placeholder="067 123 45 67" autocomplete="off" /><Field label="Пошта, необовʼязково" type="email" inputmode="email" value={email} onInput={sE} error={bad.email} autocomplete="off" /></div></Sheet>;
+  const { biz, touch } = useApp(), [name, sN] = useState(c.name || ''), [phone, sP] = useState(c.phone || ''), [email, sE] = useState(c.email || ''), [bad, setBad] = useState({});
+  const save = async () => { const ph = phone.trim() ? phoneNorm(phone) : null, b = { name: !name.trim() && 'Впиши імʼя', phone: phone.trim() && !ph && phoneHint(phone), email: email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim()) && 'Перевір адресу' }; setBad(b); if (b.name || b.phone || b.email) return; const r = await act(() => rpc('save_client', { p_business_id: biz.id, p_client: { ...(c.id ? { id: c.id, notes: c.notes ?? null, blocked: !!c.blocked } : {}), name: name.trim(), phone: ph, email: email.trim() || null } }), 'Збережено'); if (r) { touch(); onSaved(r.id || c.id); } };
+  return <Sheet title={c.id ? 'Змінити дані' : 'Новий клієнт'} onClose={onClose} footer={<Btn class="grow" onClick={save}>Зберегти</Btn>}><div class="col g8"><Field label="Імʼя" value={name} onInput={sN} error={bad.name} maxLength={120} autocomplete="off" /><PhoneField value={phone} onInput={sP} error={bad.phone} auto="off" /><Field label="Пошта, необовʼязково" type="email" inputmode="email" value={email} onInput={sE} error={bad.email} autocomplete="off" /></div></Sheet>;
 }
 export function Client() {
   const { cur, go, today, now, rev, touch, setOffline, cfg, seesAll } = useApp(), id = cur.p.id, [c, set] = useState(cur.p.client), [e, setE] = useState(), [sheet, open] = useState(), [all, setAll] = useState(false);

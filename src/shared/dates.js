@@ -33,6 +33,5 @@ export const initials = s => (s || '?').trim().split(/\s+/).slice(0, 2).map(x =>
 /** +380 67 123 45 67 */
 export const phoneFmt = s => { const d = (s || '').replace(/\D/g, ''); return d.length === 12 && d.startsWith('380') ? `+380 ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}` : s || ''; };
 /** Приймає 067…, 380…, +48…; повертає E.164 або null */
-export const phoneNorm = s => { let d = (s || '').replace(/[^\d+]/g, ''); if (!d) return null; if (d.startsWith('+')) return /^\+\d{8,15}$/.test(d) ? d : null; if (/^0\d{9}$/.test(d)) return '+38' + d; if (/^380\d{9}$/.test(d)) return '+' + d; if (/^\d{9}$/.test(d)) return '+380' + d; return null; };
 const TR = { а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia' };
 export const slugify = s => s.toLowerCase().replace(/[а-яґєії]/g, c => TR[c] ?? '').replace(/[ʼ'’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
