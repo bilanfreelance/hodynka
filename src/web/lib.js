@@ -121,7 +121,8 @@ const own = (s, st) => { const o = s.staff_prices || s.overrides; return !o || !
 const hours = (s, p, min) => s.per_hour ? Math.round(p * durOf(s, min) / 60) : p;
 export const priceBy = (s, st, min) => hours(s, own(s, st)?.price ?? lvlOf(s, st)?.price ?? s.price, min);
 export const durOf = (s, min, st) => range(s) ? (min || s.min_duration_min) : own(s, st)?.duration_min ?? lvlOf(s, st)?.duration_min ?? s.duration_min;
-export const levelName = st => st?.level?.name || (typeof st?.level === 'string' ? st.level : '');
+/** Підпис біля імені: посада, а якщо її немає, рівень */
+export const levelName = st => st?.title || st?.level?.name || (typeof st?.level === 'string' ? st.level : '');
 export const doers = (biz, s) => biz.staff.filter(x => s.staff.includes(x.id));
 export const fromPrice = (biz, s, min) => { const t = doers(biz, s).map(x => priceBy(s, x, min)); return t.length ? Math.min(...t) : hours(s, s.price_from ?? s.price, min); };
 export const varies = (biz, s) => new Set(doers(biz, s).map(x => priceBy(s, x))).size > 1 || (s.price_from != null && s.price_from < s.price);

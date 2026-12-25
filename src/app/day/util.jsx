@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { rpc, cached, store, errText } from '../../shared/api.js'; import { native, bookingUrl } from '../../shared/config.js';
 import { addDays, addMonths, wd, mins, dm, WDF, WD, dayNum, monthTitle, diffDays, relDay, full, time, money, phoneFmt, nowIn } from '../../shared/dates.js';
-import { Btn, Field, Icon, MonthGrid, Round, Sheet, cx, goBack, tint, toast, useLoad } from '../../shared/ui.jsx';
+import { Face, Btn, Field, Icon, MonthGrid, Round, Sheet, cx, goBack, tint, toast, useLoad } from '../../shared/ui.jsx';
 import { useApp } from '../store.jsx';
 
 // ---------- помилки й дії ----------
@@ -47,13 +47,13 @@ export function openAt(cfg, id, date) {
 // ---------- розкладка ----------
 /** Колонки дня: майстри, а для послуг без майстра ще й зали */
 export function columns(cfg, seesAll, visits = []) {
-  const kids = r => r?.child_ids?.length ? r.child_ids : r ? [r.id] : [], lvl = Object.fromEntries((cfg.levels || []).map(l => [l.id, l.name]));
+  const kids = r => r?.child_ids?.length ? r.child_ids : r ? [r.id] : [], lvl = s => post(cfg, s);
   const cols = [], add = (id, kind, name, sub, ti) => { if (!cols.some(c => c.id === id)) cols.push({ id, kind, name, sub, ti }); };
-  (cfg.staff || []).forEach((s, i) => { if (s.active && (seesAll || s.id === cfg.me.resource_id)) add(s.id, 'staff', s.name, lvl[s.level_id] || '', i); });
+  (cfg.staff || []).forEach((s, i) => { if (s.active && (seesAll || s.id === cfg.me.resource_id)) add(s.id, 'staff', s.name, lvl(s), i); });
   const rent = (cfg.services || []).filter(s => s.active && !s.needs_staff);
   if (rent.length && seesAll) { const want = new Set(rent.flatMap(s => s.room_ids || [])); (cfg.rooms || []).filter(r => r.active && (!want.size || want.has(r.id))).flatMap(kids).forEach(id => { const r = cfg.rooms.find(x => x.id === id), i = cfg.rooms.indexOf(r); if (r?.active) add(id, 'room', r.name, '', i); }); }
   // Записи до тих, кого вже прибрали, теж мають бути видні
-  visits.forEach(v => v.items.forEach(it => { const st = it.resources.filter(r => r.kind === 'staff'); if (st.length) return st.forEach(r => { if (!cols.some(c => c.id === r.id)) { const i = cfg.staff.findIndex(s => s.id === r.id); add(r.id, 'staff', r.name, lvl[cfg.staff[i]?.level_id] || '', i < 0 ? 4 : i); } });
+  visits.forEach(v => v.items.forEach(it => { const st = it.resources.filter(r => r.kind === 'staff'); if (st.length) return st.forEach(r => { if (!cols.some(c => c.id === r.id)) { const i = cfg.staff.findIndex(s => s.id === r.id); add(r.id, 'staff', r.name, lvl(cfg.staff[i]), i < 0 ? 4 : i); } });
     const ro = it.resources.filter(r => r.kind === 'room'); if (!ro.length) return add('none', 'none', 'Інше', '', 4); ro.forEach(r => { const c = cfg.rooms.find(x => x.id === r.id); (c ? kids(c) : [r.id]).forEach(id => add(id, 'room', cfg.rooms.find(x => x.id === id)?.name || r.name, '', cfg.rooms.findIndex(x => x.id === id))); }); }));
   return cols;
 }
@@ -78,6 +78,8 @@ export const services = v => v.items.map(i => i.service).join(', ');
 export const who = v => { const r = v.items.flatMap(i => i.resources), s = [...new Set(r.filter(x => x.kind === 'staff').map(x => first(x.name)))]; return (s.length ? s : [...new Set(r.filter(x => x.kind === 'room').map(x => x.name))]).join(', '); };
 export const place = v => [...new Set(v.items.flatMap(i => i.resources).filter(r => r.kind === 'room').map(r => r.name))].join(', ');
 /** Колір запису = колір майстра (чи залу) */
+/** Підпис біля імені: посада, а якщо її немає, рівень */
+export const post = (cfg, s) => s?.title || (cfg.levels || []).find(l => l.id === s?.level_id)?.name || '';
 export const tintOf = (v, cfg) => { const r = v.items.flatMap(i => i.resources), s = r.find(x => x.kind === 'staff'); if (s) { const i = cfg.staff.findIndex(x => x.id === s.id); return tint(i < 0 ? 4 : i); } const o = r.find(x => x.kind === 'room'), i = cfg.rooms.findIndex(x => x.id === o?.id); return tint(i < 0 ? 4 : i); };
 
 // ---------- ціна й тривалість ----------
@@ -120,10 +122,7 @@ export const swipe = (fn, free) => { let s; return { onTouchStart: e => { s = e.
 
 // ---------- елементи ----------
 export const Pill = ({ children, bg = 'var(--ink)', fg = 'var(--inv)', style }) => <span style={{ height: 28, padding: '0 12px', borderRadius: 999, background: bg, color: fg, display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, lineHeight: '18px', fontWeight: 600, whiteSpace: 'nowrap', flex: 'none', ...style }}>{children}</span>;
-/** Квітка з головного екрана */
-const P1 = 'M0 0C-10-26-40-49.600-40-80.200C-40-106.200-20-118 0-118C20-118 40-106.200 40-80.200C40-49.600 10-26 0 0z', P2 = 'M0 0C-7-18.500-28-35.300-28-57.100C-28-75.600-14-84 0-84C14-84 28-75.600 28-57.100C28-35.300 7-18.500 0 0z', SIX = [0, 60, 120, 180, 240, 300];
-export const Flower = ({ size = 272, ...p }) => <svg aria-hidden="true" class="flower" width={size} height={size} viewBox="-120 -120 240 240" fill="none" {...p}><g transform="rotate(12)">{SIX.map((a, i) => <g key={a} transform={`rotate(${a})`}><path d={P1} fill="var(--cback,var(--vio))" fill-opacity=".3" style={{ animationDelay: 60 + i * 14 + 'ms' }} /></g>)}{SIX.map((a, i) => <g key={a} transform={`rotate(${a + 30})`}><path d={P2} fill="var(--cback,var(--vio))" fill-opacity=".72" style={{ animationDelay: 90 + i * 14 + 'ms' }} /></g>)}{SIX.map(a => <g key={a} transform={`rotate(${a})`}><path d="M0 0V-40" stroke="var(--cbg,var(--lil))" stroke-width="1.5" style="animation-delay:.14s" /><circle cy="-43" r="4" fill="var(--blu)" /></g>)}</g></svg>;
-export const Ava = ({ name, t, s = 44 }) => <span aria-hidden="true" class="av" style={{ width: s, height: s, background: t[0], color: t[1], fontSize: s > 40 ? 15 : 13, boxShadow: t[3] === 'transparent' ? 'none' : `inset 0 0 0 1.5px ${t[3]}` }}>{(name || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase()}</span>;
+export const Ava = ({ name, t, s = 44, photo }) => <span aria-hidden="true" class="av" style={{ width: s, height: s, background: t[0], color: t[1], fontSize: s > 40 ? 15 : 13, boxShadow: t[3] === 'transparent' ? 'none' : `inset 0 0 0 1.5px ${t[3]}` }}>{(name || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase()}{photo && <Face photo={photo} />}</span>;
 export const Retry = ({ e, onClick }) => <div class="card col g12" role="alert" style="align-items:flex-start;padding:20px"><div><div class="t1">{e?.code === 'OFFLINE' ? 'Немає звʼязку' : 'Не вдалося завантажити'}</div><p class="sm dim" style="margin-top:4px">{e?.code === 'OFFLINE' ? 'Цих даних ще немає в памʼяті телефону.' : errText(e)}</p></div><Btn kind="sec" size="s" icon="repeat" onClick={onClick}>Спробувати ще</Btn></div>;
 export const Hatch = ({ children, style }) => <div role="status" style={{ minHeight: 72, borderRadius: 20, background: 'var(--hatch)', padding: 12, display: 'flex', alignItems: 'center', ...style }}><span class="sm" style="border-radius:12px;background:var(--bg);padding:6px 10px">{children}</span></div>;
 export const Menu = ({ items }) => <div class="card" style="padding:4px 16px">{items.filter(Boolean).map((m, i) => { const T = m.href ? 'a' : 'button'; return <T key={m.t} {...(m.href ? { href: m.href } : { type: 'button' })} class="mrow" style={{ borderTop: i ? '1px solid var(--line)' : 0, color: m.red ? 'var(--red)' : undefined }} onClick={m.on}><Icon n={m.i} s={20} /><span class="grow">{m.t}{m.s && <span class="sm dim" style="display:block">{m.s}</span>}</span>{!m.red && <Icon n="next" s={16} style="flex:none;opacity:.5" />}</T>; })}</div>;

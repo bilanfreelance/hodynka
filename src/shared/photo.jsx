@@ -1,12 +1,11 @@
 // Фото бізнесу (обкладинка, логотип, портфоліо). У базі лише назви файлів, самі файли у сховищі.
 // Обкладинка: null = лілова квітка, назва = квітка в іншому кольорі, «<бізнес>/<файл>.jpg» = фото.
 import { useState } from 'preact/hooks';
-import { API } from './config.js';
+import { photoUrl } from './config.js'; export { photoUrl };
 import { Lily } from './ui.jsx'; import { initials } from './dates.js';
 
 export const COVERS = [[null, 'Лілова'], ['rose', 'Рожева'], ['peach', 'Персикова'], ['lemon', 'Лимонна'], ['mint', 'Мʼятна'], ['sky', 'Блакитна'], ['night', 'Нічна']];
 export const isPhoto = c => !!c && c.includes('/');
-export const photoUrl = p => `${API}/storage/v1/object/public/photos/${p}`;
 /** Клас задає кольори --c… для всього, що всередині */
 export const coverClass = c => !c ? '' : isPhoto(c) ? 'cv-photo' : 'cv-' + c;
 
@@ -21,7 +20,7 @@ export function Photo({ src }) {
 export const BizLogo = ({ biz, s = 48, class: c }) => <span class={'av lg' + (c ? ' ' + c : '')} style={{ width: s, height: s, fontSize: Math.round(s / 3) }}>{biz.logo ? <img src={photoUrl(biz.logo)} alt="" width={s} height={s} decoding="async" /> : initials(biz.name)}</span>;
 
 // ---------- стиснення перед відправленням ----------
-const LIMIT = { cover: [1600, 420e3], work: [1280, 230e3], logo: [320, 100e3] };     // [довша сторона, скільки байтів хочемо]
+const LIMIT = { face: [360, 45e3], cover: [1600, 420e3], work: [1280, 230e3], logo: [320, 100e3] };     // [довша сторона, скільки байтів хочемо]
 const read = file => new Promise((ok, no) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => { ok(i); URL.revokeObjectURL(u); }; i.onerror = () => { URL.revokeObjectURL(u); no(new Error('BAD_IMAGE')); }; i.src = u; });
 /** Логотип на рівному тлі вписуємо цілим із полями, фотографію обрізаємо до квадрата */
 function plain(i, w, h) {
@@ -38,6 +37,13 @@ export async function shrink(file, kind) {
   } else {
     const k = Math.min(1, side / Math.max(w, h)); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height);
   }
+  return pack(c, want);
+}
+async function pack(c, want) {
   let b; for (const q of [.84, .76, .66, .55, .4]) { b = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); if (b && b.size <= want) return b; }
   if (!b || b.size > 6e5) throw new Error('BAD_IMAGE'); return b;
+}
+/** Квадратний кадр обличчя: x, y і сторона в пікселях самого фото */
+export function crop(img, x, y, side) {
+  const [n, want] = LIMIT.face, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = n; g.fillStyle = '#fff'; g.fillRect(0, 0, n, n); g.imageSmoothingQuality = 'high'; g.drawImage(img, x, y, side, side, 0, 0, n, n); return pack(c, want);
 }

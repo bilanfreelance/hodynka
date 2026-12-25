@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { useBack, Icon, Lily, Round, Btn, Avatar, Sheet, MonthGrid, Skeleton, cx, tint, Spin } from '../shared/ui.jsx';
+import { useBack, Face, Icon, Lily, Round, Btn, Avatar, Sheet, MonthGrid, Skeleton, cx, tint, Spin } from '../shared/ui.jsx';
 import { BizLogo, Flower, Photo, photoUrl, isPhoto } from '../shared/photo.jsx';
 import { addDays, addMonths, cnt, diffDays, dm, dayNum, full, hm, mins, monday, money, monthTitle, nowIn, wd, WDF, WD, initials } from '../shared/dates.js';
 import { able, city, EMBED, errVy, levelName, mapUrl, nb, openNow, otherClock, place, priceBy, showPhone, weekRows } from './lib.js';
@@ -71,7 +71,7 @@ export function StaffPick({ biz, list, team, who, onPick, dur }) {
   const cur = biz.currency, staffed = list.filter(s => s.staff.length), sum = st => list.reduce((a, s) => a + priceBy(s, st, dur[s.id]), 0), low = Math.min(...list.length ? [list.reduce((a, s) => { const t = biz.staff.filter(x => s.staff.includes(x.id)).map(x => priceBy(s, x, dur[s.id])); return a + (t.length ? Math.min(...t) : priceBy(s, null, dur[s.id])); }, 0)] : [0]);
   return <div role="group" aria-label="Майстер" class={cx('staff', team.length > 3 && 'many')}>
     <button type="button" aria-pressed={who === 'any'} aria-label={'Будь-хто вільний, від ' + money(low, cur)} onClick={() => onPick('any')}><span class="av" style="width:48px;height:48px;background:var(--lil)"><Lily size={40} front="var(--card)" stamen={null} core="none" /></span><span class="nm">Будь-хто</span><span class="lv">вільний</span><span class="pr">від {money(low, cur)}</span></button>
-    {team.map(m => { const no = !able(m, staffed), i = biz.staff.indexOf(m), l = levelName(m); return <button type="button" key={m.id} disabled={no} aria-pressed={who === m.id} aria-label={[m.name, l, no ? 'не виконує обрані послуги' : money(sum(m), cur)].filter(Boolean).join(', ')} onClick={() => onPick(m.id)}><span class="av" style={{ width: 48, height: 48, fontSize: 16, background: tint(i)[0], color: tint(i)[1], boxShadow: tint(i)[3] !== 'transparent' ? `inset 0 0 0 1px ${tint(i)[3]}` : null }}>{initials(m.name)}</span><span class="nm cut">{m.name.split(/\s+/)[0]}</span><span class="lv cut">{l || '\u00a0'}</span><span class="pr">{no ? 'не виконує' : money(sum(m), cur)}</span></button>; })}
+    {team.map(m => { const no = !able(m, staffed), i = biz.staff.indexOf(m), l = levelName(m); return <button type="button" key={m.id} disabled={no} aria-pressed={who === m.id} aria-label={[m.name, l, no ? 'не виконує обрані послуги' : money(sum(m), cur)].filter(Boolean).join(', ')} onClick={() => onPick(m.id)}><span class="av" style={{ width: 48, height: 48, fontSize: 16, background: tint(i)[0], color: tint(i)[1], boxShadow: tint(i)[3] !== 'transparent' ? `inset 0 0 0 1px ${tint(i)[3]}` : null }}>{initials(m.name)}{m.photo && <Face photo={m.photo} />}</span><span class="nm cut">{m.name.split(/\s+/)[0]}</span><span class="lv cut">{l || '\u00a0'}</span><span class="pr">{no ? 'не виконує' : money(sum(m), cur)}</span></button>; })}
   </div>;
 }
 
@@ -135,5 +135,5 @@ export function Privacy({ onClose, name }) {
     <h3>У вашому браузері</h3><p>Тут зберігаються посилання на ваші записи, щоб ви знайшли їх, коли повернетеся. Рекламних файлів cookie сторінка не використовує.</p>
   </div></Sheet>;
 }
-export const Who = ({ name, sub, i = 0, s = 44, dim = 'var(--ink2)', bg }) => <div class="row" style="gap:14px;min-width:0"><Avatar name={name} s={s} bg={bg || tint(i)[0]} /><div class="grow"><div class="t2">{name}</div>{sub && <div class="sm" style={{ color: dim }}>{sub}</div>}</div></div>;
+export const Who = ({ name, sub, photo, i = 0, s = 44, dim = 'var(--ink2)', bg }) => <div class="row" style="gap:14px;min-width:0"><Avatar name={name} s={s} bg={bg || tint(i)[0]} photo={photo} /><div class="grow"><div class="t2">{name}</div>{sub && <div class="sm" style={{ color: dim }}>{sub}</div>}</div></div>;
 export { hm };

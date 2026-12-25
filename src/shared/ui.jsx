@@ -1,6 +1,7 @@
 import { createPortal } from 'preact/compat';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ICONS } from './icons.js';
+import { photoUrl } from './config.js';
 import { initials, dayNum, wd, WD, daysInMonth, addDays } from './dates.js';
 
 export const cx = (...a) => a.filter(Boolean).join(' ');
@@ -14,7 +15,9 @@ export function Btn({ kind = 'pri', size, icon, children, onClick, disabled, cla
   return <button type="button" class={cx('btn', kind, size, c)} disabled={disabled} aria-busy={b || busy || undefined} onClick={go} {...p}>{b || busy ? <Spin /> : icon && <Icon n={icon} s={20} />}{children}</button>;
 }
 export const Round = ({ icon, label, s = 22, class: c, dot, ...p }) => { const T = p.href ? 'a' : 'button'; return <T {...(p.href ? {} : { type: 'button' })} class={cx('rb', c)} aria-label={label} {...p}><Icon n={icon} s={s} />{dot && <i style="position:absolute;top:11px;right:12px;width:9px;height:9px;border-radius:9px;background:var(--red);border:2px solid var(--card);box-sizing:content-box" />}</T>; };
-export const Avatar = ({ name, s = 48, bg = 'var(--lil)', fg }) => <span class="av" aria-hidden="true" style={{ width: s, height: s, background: bg, color: fg, fontSize: Math.round(s * .34) }}>{initials(name)}</span>;
+export const Face = ({ photo }) => <img class="fc" key={photo} src={photoUrl(photo)} alt="" decoding="async" onError={e => { e.currentTarget.hidden = true; }} />;
+/** photo: назва файлу; поки фото немає або воно не відкрилося, видно ініціали */
+export const Avatar = ({ name, s = 48, bg = 'var(--lil)', fg, photo }) => <span class="av" aria-hidden="true" style={{ width: s, height: s, background: bg, color: fg, fontSize: Math.round(s * .34) }}>{initials(name)}{photo && <Face photo={photo} />}</span>;
 /** Кольори майстрів за порядком: [тло, текст, другорядний текст, рамка] */
 export const TINT = [['var(--lil)', 'var(--ti)', 'var(--ti2)', 'transparent'], ['var(--blu)', 'var(--ti)', 'var(--ti2)', 'transparent'], ['var(--lil2)', 'var(--ink)', 'var(--ink2)', 'var(--lil)'], ['var(--blu2)', 'var(--ink)', 'var(--ink2)', 'var(--blu)'], ['var(--mut)', 'var(--ink)', 'var(--ink2)', 'var(--line)']];
 export const tint = i => TINT[((i % TINT.length) + TINT.length) % TINT.length];

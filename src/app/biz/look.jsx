@@ -1,23 +1,15 @@
 // Вигляд сторінки запису (логотип, обкладинка) і портфоліо.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { Screen } from '../frame.jsx'; import { Btn, Icon, Sheet, Spin, cx, toast } from '../../shared/ui.jsx';
 import { BizLogo, COVERS, Flower, Photo, coverClass, isPhoto, photoUrl, shrink } from '../../shared/photo.jsx';
-import { ApiError, files } from '../../shared/api.js'; import { Sec, attempt, rpc, say, withCfg } from './lib.jsx';
+import { ApiError, files } from '../../shared/api.js'; import { Sec, attempt, fresh, oops, rpc, useLive, usePick, withCfg } from './lib.jsx'; import { FacePick } from './face.jsx';
 
-const fresh = (biz, kind) => `${biz}/${kind}-${[...crypto.getRandomValues(new Uint8Array(12))].map(b => (b % 36).toString(36)).join('')}.jpg`;
-const oops = e => { e.message === 'BAD_IMAGE' ? toast('Це фото не відкривається. Обери інше, у форматі JPG або PNG') : say(e); };
 /** Стиснути й покласти у сховище; повертає назву файлу */
 const upload = async (biz, kind, file) => { const small = await shrink(file, kind), path = fresh(biz, kind); await files.put(path, small); return path; };
-/** Невидиме поле вибору файлу. Повертає [елемент, відкрити] */
-function usePick(onFiles, many) {
-  const r = useRef();
-  return [<input ref={r} type="file" accept="image/*" multiple={many} hidden onChange={e => { const f = [...e.currentTarget.files]; e.currentTarget.value = ''; f.length && onFiles(f); }} />, () => r.current.click()];
-}
-const useLive = () => { const r = useRef(true); useEffect(() => () => { r.current = false; }, []); return r; };
 const saver = a => async p => { await rpc('save_business', { p_business_id: a.cfg.business.id, p }); await a.reload(); };
 
 export const Look = withCfg('Вигляд сторінки', ({ a }) => {
-  const b = a.cfg.business, live = useLive(), save = saver(a), [now, setNow] = useState(b.cover || null), [mine, setMine] = useState(isPhoto(b.cover) ? b.cover : null), [busy, setBusy] = useState('');
+  const b = a.cfg.business, team = a.cfg.staff.filter(s => s.active), live = useLive(), save = saver(a), [now, setNow] = useState(b.cover || null), [mine, setMine] = useState(isPhoto(b.cover) ? b.cover : null), [busy, setBusy] = useState('');
   // Фото обкладинки лишається під рукою, навіть коли зараз обрано квітку
   useEffect(() => { files.list(b.id, 'cover').then(x => live.current && setMine(m => m || x[0] || null), () => {}); }, []);
   const choose = async (c, ok = 'Готово, клієнти вже бачать') => { if (c === now) return true; const was = now; setNow(c); const y = await attempt(() => save({ cover: c }), ok); if (!y && live.current) setNow(was); return !!y; };
@@ -37,6 +29,7 @@ export const Look = withCfg('Вигляд сторінки', ({ a }) => {
     <Sec>Логотип</Sec>
     <div class="card row g12"><BizLogo biz={b} s={64} /><span class="grow"><span class="t2" style="display:block">{b.logo ? 'Твій логотип' : 'Замість літери'}</span><span class="sm dim" style="display:block;margin-top:2px">У застосунку й на сторінці запису</span></span></div>
     <div class="row g8" style="margin-top:8px"><Btn kind="card" size="s" class="grow" icon="image" busy={busy === 'logo'} disabled={!!busy} onClick={pickLogo}>{b.logo ? 'Змінити' : 'Додати логотип'}</Btn>{b.logo && <Btn kind="card" size="s" class="grow red" icon="trash" disabled={!!busy} onClick={dropLogo}>Прибрати</Btn>}</div>
+    {team.length > 0 && <><Sec>Обличчя команди</Sec><div class="card" style="padding:16px"><p class="sm dim" style="margin-bottom:14px;line-height:20px">Клієнти бачать ці фото, коли обирають майстра.</p><div class="fcs">{team.map(s => <FacePick key={s.id} a={a} s={s} size={64} label={s.name.split(/\s+/)[0]} />)}</div></div></>}
     <Sec>Обкладинка: своє фото</Sec>
     {mine ? <div class="card" style="padding:12px">
       <div class="cvw">

@@ -121,3 +121,13 @@ export const openUri = u => { if (native?.openUrl) native.openUrl(u); else locat
 /** Майбутні записи, що опинилися поза графіком */
 export const Conflicts = ({ list, onClose, title = 'Є записи поза графіком' }) => { const a = useApp(); return <Sheet title={title} sub="Ми нічого не скасували. Переглянь кожен запис" onClose={onClose} footer={<Btn class="grow" onClick={onClose}>Зрозуміло</Btn>}><div class="card b-list" style="padding:4px 16px">{list.map(c => <Go key={c.visit_id} label={c.client_name || 'Клієнт'} sub={`${WDF[wd(c.local_start) - 1]}, ${dm(c.local_start)}, ${c.local_start.slice(11, 16)}`} onClick={() => { onClose(); a.go('visit', { id: c.visit_id }); }} />)}</div></Sheet>; };
 export { rpc };
+
+// ---------- фото ----------
+export const fresh = (biz, kind) => `${biz}/${kind}-${[...crypto.getRandomValues(new Uint8Array(12))].map(b => (b % 36).toString(36)).join('')}.jpg`;
+export const oops = e => { e.message === 'BAD_IMAGE' ? toast('Це фото не відкривається. Обери інше, у форматі JPG або PNG') : say(e); };
+/** Невидиме поле вибору файлу. Повертає [елемент, відкрити] */
+export function usePick(onFiles, many) {
+  const r = useRef();
+  return [<input ref={r} type="file" accept="image/*" multiple={many} hidden onChange={e => { const f = [...e.currentTarget.files]; e.currentTarget.value = ''; f.length && onFiles(f); }} />, () => r.current.click()];
+}
+export const useLive = () => { const r = useRef(true); useEffect(() => () => { r.current = false; }, []); return r; };
