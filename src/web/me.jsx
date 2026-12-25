@@ -37,15 +37,15 @@ function Login({ error }) {
 function Code({ mail, back }) {
   const [code, setCode] = useState(''), [err, setErr] = useState(''), [wait, setWait] = useState(true), [busy, setBusy] = useState(false), r = useRef();
   useEffect(() => { r.current?.focus({ preventScroll: true }); }, []);
-  useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(false), 30000); return () => clearTimeout(t); }, [wait]);
+  useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(false), 60000); return () => clearTimeout(t); }, [wait]);
   const enter = async (c = code) => { if (busy || c.length < 6) return; setBusy(true); setErr(''); try { await verifyCode(mail, c); } catch (e) { setErr(errVy(e)); setCode(''); setBusy(false); r.current?.focus(); } };
   return <div class="lay s4"><div class="side"><Hero class="codeh" title={<>Перевірте<br />пошту</>} back={['Назад, змінити пошту', back]} lily={{ turn: 0 }} /></div><div class="main"><div class="body first mid">
     <div class="only-d" style="margin-bottom:24px"><button type="button" class="quiet" style="padding-left:0" onClick={back}><Icon n="back" s={18} />Змінити пошту</button></div>
-    <p style="margin:20px 4px 16px;font-size:16px;line-height:23px;color:var(--ink2)">Лист надіслано на <b style="font-weight:600;color:var(--ink);overflow-wrap:anywhere">{mail}</b>. Введіть код із листа або натисніть посилання в ньому в цьому самому браузері.</p>
+    <p style="margin:20px 4px 16px;font-size:16px;line-height:23px;color:var(--ink2)">Лист надіслано на <b style="font-weight:600;color:var(--ink);overflow-wrap:anywhere">{mail}</b>. Введіть код із листа.</p>
     <div class={cx('code', err && 'bad')}><div aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(i => <span key={i} class={i === Math.min(code.length, 5) ? 'cur' : ''}>{code[i] || ''}</span>)}</div><input ref={r} type="text" inputMode="numeric" autoComplete="one-time-code" aria-label="Код із листа, 6 цифр" aria-invalid={!!err || undefined} value={code} onInput={e => { const c = e.currentTarget.value.replace(/\D/g, '').slice(0, 6); e.currentTarget.value = c; setErr(''); setCode(c); if (c.length === 6) enter(c); }} /></div>
     {err && <p class="err" role="alert" style="padding:8px 4px 0">{err}</p>}
     <Btn class="full" style="margin-top:16px" busy={busy} disabled={code.length < 6} onClick={() => enter()}>Увійти</Btn>
-    <div style="min-height:48px;margin-top:8px;display:flex;align-items:center;justify-content:center">{wait ? <p class="sm dim" style="text-align:center">Лист може потрапити у «Спам». Надіслати ще раз можна за 30 секунд</p> : <Btn kind="card" class="xs" style="background:transparent" onClick={async () => { try { await sendCode(mail); setWait(true); toast('Новий лист у дорозі'); } catch (e) { setErr(errVy(e)); } }}>Надіслати ще раз</Btn>}</div>
+    <div style="min-height:48px;margin-top:8px;display:flex;align-items:center;justify-content:center">{wait ? <p class="sm dim" style="text-align:center">Лист може потрапити у «Спам». Надіслати ще раз можна за хвилину</p> : <Btn kind="card" class="xs" style="background:transparent" onClick={async () => { try { await sendCode(mail); setWait(true); toast('Новий лист у дорозі'); } catch (e) { setErr(errVy(e)); } }}>Надіслати ще раз</Btn>}</div>
   </div></div></div>;
 }
 
