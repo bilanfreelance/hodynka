@@ -5,7 +5,7 @@ const Card = ({ to, icon, title, text, tone = 'mut', on, i }) => { const { go } 
 export function Hub() {
   const { cfg, isDesk, isAdmin, isOwner, go } = useApp(), b = cfg.business; let i = 0;
   const G = [
-    ['Як ідуть справи', [isAdmin && ['stats', 'chart', 'Аналітика', 'Виручка, послуги, години', 'lil'], isOwner && ['money', 'wallet', 'Гроші', 'Прибуток, витрати, зарплата', 'lem']]],
+    ['Як ідуть справи', [isAdmin && ['stats', 'chart', 'Аналітика', 'Виручка, послуги, години', 'lil'], isOwner && ['money', 'wallet', 'Гроші', 'Прибуток, витрати, зарплата', 'lem'], isOwner && ['cash', 'coins', 'Каси', 'Готівка й картка', 'blu']]],
     ['Щоб поверталися', [isDesk && ['lapsed', 'heart', 'Час повернутися', 'Хто давно не був', 'lil'], isDesk && ['waitlist', 'hourglass', 'Лист очікування', 'Хто чекає на вільний час', 'blu', b.waitlist_on], isDesk && ['passes', 'gift', 'Абонементи', 'І подарункові сертифікати', 'lem'], isDesk && ['reviews', 'star', 'Відгуки', 'Що кажуть клієнти', 'blu', b.reviews_on]]],
     ['Як працює бізнес', [['services', 'scissors', 'Послуги', 'Ціни й тривалість'], ['team', 'users', 'Команда', 'Майстри й доступ'], ['schedule', 'clock', 'Графік', 'Робочі години'], ['rooms', 'door', 'Зали', 'Місця й кабінети'], isAdmin && ['share', 'link', 'Посилання й QR', 'Для клієнтів і сайту'], isOwner && ['prepay', 'card', 'Передоплата', 'Оплата під час запису', 'mut', b.prepay_on]]],
   ];

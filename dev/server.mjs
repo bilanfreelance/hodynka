@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { ROOT, startPg, createDb } from './pg.mjs'; import { fakePay, payFunction } from './pay.mjs';
+import { ROOT, startPg, createDb } from './pg.mjs'; import { fakeMono, fakePay, monoPage, payFunction } from './pay.mjs';
 
 const N = +(process.env.PORT_BASE || 0), P = { api: 54321 + N, web: 5173 + N, pg: 54329 + N }, H = '127.0.0.1';
 const DIST = path.join(ROOT, 'dist'), TTL = +(process.env.TOKEN_TTL || 3600), SECRET = 'hodynka-dev';
@@ -114,8 +114,11 @@ async function rpc(req, fn, args) {
   } finally { c.release(); }
 }
 
-const pay = await payFunction({ SUPABASE_URL: `http://${H}:${P.api}`, SUPABASE_SERVICE_ROLE_KEY: sign({ role: 'service_role', exp: now() + 1e7 }), WEB_URL: `http://${H}:${P.web}/` });
+const mono = fakeMono({ merchants: { 'mDemoTokenLileia-0000-2468': { merchantId: 'demo_merchant', merchantName: 'ФОП Лілея Олена' }, 'uDemoTestToken-0000-1357': { merchantId: 'demo_test', merchantName: 'Тестовий мерчант' } }, page: i => `http://${H}:${P.api}/dev/mono/pay?i=${i}` });       // несправжній monobank
+const pay = await payFunction({ MONO_API: `http://${H}:${P.api}/dev/mono`, SUPABASE_URL: `http://${H}:${P.api}`, SUPABASE_SERVICE_ROLE_KEY: sign({ role: 'service_role', exp: now() + 1e7 }), WEB_URL: `http://${H}:${P.web}/` });
 setInterval(() => pool.query('select internal.tick_prepay()').catch(() => {}), 20000).unref();
+const payTick = async () => { const k = (await pool.query('select key from internal.prepay_site where exists (select from internal.mono_due())')).rows[0]?.key; if (k) await pay(new Request('http://x/pay?m=tick', { method: 'POST', headers: { 'x-pay-key': k }, body: '{}' })); };
+setInterval(() => payTick().catch(() => {}), 10000).unref();                                              // замість pg_net
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, cache-control, x-client-info, prefer, accept, accept-profile, content-profile, range', 'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'Access-Control-Max-Age': '3600' };
 // Сховище фото: файли в пам'яті, права перевіряють справжні політики бази
 const photos = new Map();
@@ -139,7 +142,9 @@ api = http.createServer(async (req, res) => {
     const st = url.pathname.match(/^\/storage\/v1\/object\/(public\/|list\/)?photos\/?(.*)$/);
     if (st) { const o = await storage(req, st[1] || '', decodeURIComponent(st[2])); if (o.file) { res.writeHead(200, { ...CORS, 'Content-Type': 'image/jpeg' }); return res.end(o.file); } if (!process.env.QUIET) console.log(`${o.status} сховище ${req.method}${o.status >= 400 ? ' ' + o.body.message : ''}`); return send(o); }
     let text = ''; req.setEncoding('utf8'); for await (const ch of req) text += ch;
-    if (url.pathname === '/functions/v1/pay') { const r = await pay(new Request(url, { method: req.method, headers: { 'content-type': req.headers['content-type'] || '' }, ...(req.method === 'POST' && { body: text }) })); res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(await r.text()); }
+    if (url.pathname === '/functions/v1/pay') { const r = await pay(new Request(url, { method: req.method, headers: { 'content-type': req.headers['content-type'] || '', 'x-sign': req.headers['x-sign'] || '', 'x-pay-key': req.headers['x-pay-key'] || '' }, ...(req.method === 'POST' && { body: text }) })); res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(await r.text()); }
+    if (url.pathname === '/dev/mono/pay') { const o = await monoPage(mono, url, req.method === 'POST' ? text : ''); if (o.to) { res.writeHead(303, { Location: o.to }); return res.end(); } res.writeHead(o.status, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(o.html); }
+    if (url.pathname.startsWith('/dev/mono/')) { const o = await mono.api(req.method, req.url.slice(9), req.headers['x-token'], text); res.writeHead(o.status, { 'Content-Type': 'application/json' }); return res.end(o.body); }
     if (url.pathname.startsWith('/dev/wayforpay')) { const o = await fakePay(pool, url.pathname, text); res.writeHead(o.status, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(o.html); }
     let body; try { body = text ? JSON.parse(text) : {}; } catch { return send({ status: 400, body: { code: 'PGRST102', message: 'Empty or invalid json', details: null, hint: null } }); }
     if (req.method === 'GET' && url.pathname === '/dev/last-link') { const link = links.get((url.searchParams.get('email') || '').trim().toLowerCase()); return send(link ? { status: 200, body: { url: link } } : { status: 404, body: { message: 'Листа з посиланням ще не було' } }); }

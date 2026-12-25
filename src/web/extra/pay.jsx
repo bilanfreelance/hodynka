@@ -54,9 +54,9 @@ export function PayGate({ v, token, pay, drop }) {
       : check ? <><T>Перевіряємо оплату</T><p class="p pay-d">{back < 2e4 || over ? 'Зазвичай це кілька секунд. Не платіть удруге.' : 'Відповідь ще в дорозі. Якщо гроші списано, просто зачекайте. Якщо ви не завершили оплату, спробуйте ще раз.'}</p><div class="pay-w"><Spin /></div>{back >= 2e4 && btn(true)}</>
       : over ? <><T>Час на оплату минув</T><p class="p pay-d">Зараз оновимо сторінку.</p><div class="pay-w"><Spin /></div></>
       : <><div class="row" style="justify-content:space-between;gap:12px"><T>{money(s.amount)}</T><span class="pay-t" role="timer" aria-label={`Лишилося ${Math.ceil(left / 60)} хв`}><Icon n="clock" s={18} />{clock(left)}</span></div>
-        {s.state === 'declined' && <p class="pay-x" role="alert">Оплата не пройшла. Спробуйте ще раз або візьміть іншу картку.</p>}
+        {s.state === 'declined' && <p class="pay-x" role="alert">{s.no_page ? 'Сторінка оплати не відкрилася. Спробуйте ще раз за хвилину.' : 'Оплата не пройшла. Спробуйте ще раз або візьміть іншу картку.'}</p>}
         <p class="p pay-d">Сплатіть, щоб підтвердити запис. {rest > 0 ? `Решту ${money(rest)} сплатите на місці. ` : ''}Поки йде час, його ніхто не займе.</p>{btn()}
-        <p class="xs pay-n"><Icon n="lock" s={14} />Оплата на захищеній сторінці WayForPay</p></>}
+        <p class="xs pay-n"><Icon n="lock" s={14} />Оплата на захищеній сторінці {s.via === 'mono' ? 'monobank' : 'WayForPay'}</p></>}
     {!over && s.state !== 'pending' && !check && !EMBED && drop && (sure ? <div role="alertdialog" aria-label="Не записуватися?" class="in" style="margin-top:12px"><p class="p" style="margin-bottom:10px">Не записуватися? Час одразу стане вільним для інших.</p><div class="two"><Btn kind="sec" class="m" onClick={() => setSure(false)}>Залишити</Btn><Btn class="m kill" onClick={drop}>Не записуватися</Btn></div></div>
       : <button type="button" class="quiet" style="display:flex;margin:4px auto -8px" onClick={() => setSure(true)}>Передумали? Звільнити час</button>)}
   </section>;

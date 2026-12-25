@@ -1,5 +1,5 @@
 // Лише для розробки: справжня функція supabase/functions/pay у Node і несправжня сторінка WayForPay, щоб пройти оплату в браузері.
-import fs from 'node:fs'; import path from 'node:path'; import { createHmac } from 'node:crypto'; import { transform } from 'esbuild'; import { ROOT } from './pg.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { createHmac, generateKeyPairSync, randomUUID, sign as ecSign } from 'node:crypto'; import { transform } from 'esbuild'; import { ROOT } from './pg.mjs';
 export const md5 = (key, ...p) => createHmac('md5', key).update(p.map(x => x ?? '').join(';')).digest('hex');
 /** handler(Request) → Response з файлу функції */
 export async function payFunction(env) {
@@ -21,4 +21,39 @@ export async function fakePay(pool, pathname, text) {
   if (!pathname.endsWith('/do')) return { status: 200, html: html(`<p>Несправжня сторінка оплати (лише для розробки)</p><h1>${esc(f.amount)} ${esc(f.currency)}</h1><p>${esc(f['productName[]'])}</p><form method="post" action="/dev/wayforpay/do">${hid(f)}${[['Approved', 'Оплатити'], ['Declined', 'Відмова банку'], ['InProcessing', 'Банк думає'], ['', 'Повернутися без оплати']].map(([v, t]) => `<p><button name="do" value="${v}" style="font:inherit;padding:12px 20px">${t}</button></p>`).join('')}</form>`) };
   if (f.do) { const r = await fetch(f.serviceUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(callback(key, f, f.do)) }); console.log('serviceUrl', r.status, await r.text()); }
   return { status: 200, html: html(`<form id="f" method="post" action="${esc(f.returnUrl)}">${hid({ orderReference: f.orderReference })}<button>Назад</button></form><script>document.getElementById('f').submit()</script>`) };
+}
+
+// ---------- Несправжній monobank: рахунки, статуси й підпис ECDSA своєю парою ключів ----------
+const pair = () => { const k = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }); return { priv: k.privateKey, pub: Buffer.from(k.publicKey.export({ type: 'spki', format: 'pem' })).toString('base64') }; };
+export const xsign = (key, body) => ecSign('sha256', Buffer.from(body), key.priv).toString('base64');
+export function fakeMono({ merchants = {}, page = i => 'https://pay.test/' + i } = {}) {
+  // merchants: { токен: { merchantId, merchantName } }
+  const M = { key: pair(), merchants, inv: new Map(), calls: [], down: false, t: 0,
+    rotate() { const old = M.key; M.key = pair(); return old; },
+    stamp: () => new Date(Date.now() + (M.t += 1000)).toISOString().replace(/\.\d+Z$/, 'Z'),
+    /** Змінити стан рахунку. Повертає тіло, яке банк пришле на webHookUrl */
+    set(id, status, more = {}) { const x = M.inv.get(id); x.s = { ...x.s, status, modifiedDate: M.stamp(), ...(status === 'success' ? { finalAmount: x.s.amount } : status === 'reversed' ? { finalAmount: 0 } : {}), ...more }; return JSON.stringify(x.s); },
+    /** Відповідь на /api/merchant/… */
+    async api(method, path, token, text) {
+      const u = new URL(path, 'http://x'), b = text ? JSON.parse(text) : null, out = (status, j) => ({ status, body: j === undefined ? '' : JSON.stringify(j) }), what = u.pathname.replace('/api/merchant/', ''); M.calls.push([what, b, token]);
+      if (M.down) return out(500, { errCode: 'INTERNAL_ERROR', errText: 'unexpected' });
+      const m = M.merchants[token]; if (!m) return out(403, { errCode: 'FORBIDDEN', errText: "forbidden" });
+      if (what === 'details') return out(200, { edrpou: '1234567890', ...m }); if (what === 'pubkey') return out(200, { key: M.key.pub });
+      if (what === 'invoice/create' && method === 'POST') {
+        const id = 'p2_' + randomUUID().replace(/-/g, '').slice(0, 10); if (!Number.isInteger(b.amount) || b.amount < 1) return out(400, { errCode: 'BAD_REQUEST', errText: "invalid 'amount'" });
+        M.inv.set(id, { token, req: b, until: Date.now() + (b.validity || 86400) * 1000, s: { invoiceId: id, status: 'created', amount: b.amount, ccy: b.ccy ?? 980, createdDate: M.stamp(), modifiedDate: M.stamp(), reference: b.merchantPaymInfo?.reference, destination: b.merchantPaymInfo?.destination } });
+        return out(200, { invoiceId: id, pageUrl: page(id) }); }
+      const x = M.inv.get(b?.invoiceId || u.searchParams.get('invoiceId')); if (!x || x.token !== token) return out(404, { errCode: 'NOT_FOUND', errText: 'invoice not found' });
+      if (what === 'invoice/status') { if (x.s.status === 'created' && x.until < Date.now()) M.set(x.s.invoiceId, 'expired'); return out(200, x.s); }
+      if (what === 'invoice/remove') { if (!['created', 'failure'].includes(x.s.status)) return out(400, { errCode: 'BAD_REQUEST', errText: 'invoice is paid' }); x.gone = true; M.set(x.s.invoiceId, 'expired'); return out(200); }
+      return out(405, { errCode: 'METHOD_NOT_ALLOWED' });
+    } };
+  return M;
+}
+/** Сторінка несправжнього банку: /dev/mono/pay?i=рахунок */
+export async function monoPage(M, url, text) {
+  const id = url.searchParams.get('i'), x = M.inv.get(id), f = new URLSearchParams(text).get('do'); if (!x) return { status: 404, html: html('<h1>Рахунку немає</h1>') };
+  if (f == null) return { status: 200, html: html(`<p>Несправжня сторінка plata by mono (лише для розробки)</p><h1>${x.s.amount / 100} грн</h1><p>${esc(x.s.destination)}</p>${x.gone || x.s.status === 'expired' ? '<p>Рахунок уже не діє</p>' : ''}<form method="post">${[['success', 'Оплатити'], ['failure', 'Відмова банку'], ['processing', 'Банк думає'], ['silent', 'Оплатити, але сповіщення загубити'], ['', 'Повернутися без оплати']].map(([v, t]) => `<p><button name="do" value="${v}" style="font:inherit;padding:12px 20px">${t}</button></p>`).join('')}</form>`) };
+  if (f) { const b = M.set(id, f === 'silent' ? 'success' : f); if (f !== 'silent') { const r = await fetch(x.req.webHookUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Sign': xsign(M.key, b) }, body: b }); console.log('webHookUrl', r.status, await r.text()); } }
+  return { status: 303, to: x.req.redirectUrl };
 }
