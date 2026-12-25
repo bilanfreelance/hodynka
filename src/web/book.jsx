@@ -27,7 +27,9 @@ function Flow({ biz, slug, off, reload }) {
   const all = useMemo(() => biz.services.filter(s => !s.is_class && (s.staff.length || !biz.staff.length || !s.needs_staff)), [biz]);
   const q = useMemo(() => new URLSearchParams(location.search), []);
   const pre = useMemo(() => { const o = {}; (q.get('s') || '').split(',').forEach(x => { const [id, m] = x.split('~'), s = all.find(y => y.id === id); if (s) { const r = range(s); o[id] = r ? Math.min(r.max, Math.max(r.min, +m || r.min)) : 0; } }); return o; }, []);
-  const [step, setStep] = useState(1), [dir, setDir] = useState('first'), [sel, setSel] = useState(pre), [want, setWho] = useState(q.get('w') || 'any'), [day, setDay] = useState(null), [slot, setSlot] = useState(null), [note, setNote] = useState(null), [done, setDone] = useState(null), [find, setFind] = useState('');
+  // &d=РРРР-ММ-ДД: відкрити одразу цей день («Записатися знову»). Минуле й задалеке не зважаємо
+  const wish = useMemo(() => { const d = q.get('d') || '', t = nowIn(biz.tz).slice(0, 10); return /^\d{4}-\d\d-\d\d$/.test(d) && addDays(d, 0) === d && d >= t && d <= addDays(t, biz.max_advance_days || 90) ? d : null; }, []), jump = !!wish && biz.accepts_online && Object.keys(pre).length > 0;
+  const [step, setStep] = useState(jump ? 2 : 1), [dir, setDir] = useState('first'), [sel, setSel] = useState(pre), [want, setWho] = useState(q.get('w') || 'any'), [day, setDay] = useState(wish), [slot, setSlot] = useState(null), [note, setNote] = useState(null), [done, setDone] = useState(null), [find, setFind] = useState('');
   const [f, setF] = useState(() => ({ name: '', phone: { cc: biz.currency === 'PLN' ? '48' : '380', d: '' }, email: '', by: biz.contact_required === 'email' ? 'email' : 'phone', ...draft.get(), comment: '', agree: false }));
   const now = useNow(biz.tz), today = now.slice(0, 10), last = addDays(today, biz.max_advance_days || 90);
   const list = all.filter(s => s.id in sel), staffed = list.filter(s => s.staff.length), team = biz.staff.filter(x => staffed.some(s => s.staff.includes(x.id))), solo = biz.staff.length === 1;
@@ -39,6 +41,7 @@ function Flow({ biz, slug, off, reload }) {
   // Кроки живуть в історії браузера, тож «Назад» на телефоні повертає на крок, а не закриває сторінку
   const to = (n, back) => { setDir(back ? 'back' : 'go'); setStep(n); if (!back && !EMBED) history.pushState({ s: n }, ''); window.scrollTo(0, 0); tell('step'); };
   const backTo = n => { if (!EMBED && history.state?.s === step) history.back(); else to(n, true); };
+  useEffect(() => { if (!jump || EMBED) return; if ((history.state?.s || 1) < 2) { history.replaceState({ s: 1 }, ''); history.pushState({ s: 2 }, ''); } else history.replaceState({ s: 2 }, ''); }, []);
   useEffect(() => { const h = () => { if (location.hash) return; const n = Math.min(history.state?.s || 1, list.length ? 3 : 1); if (n !== step) { setDir(n < step ? 'back' : 'go'); setStep(n); window.scrollTo(0, 0); } }; window.addEventListener('popstate', h); return () => window.removeEventListener('popstate', h); });
   useEffect(() => { draft.set({ name: f.name, phone: f.phone, email: f.email, by: f.by }); }, [f.name, f.phone, f.email, f.by]);
   useEffect(() => { if (getSession()) rpc('app_me').then(m => (acct = !!m?.customer) && setF(x => ({ ...x, name: x.name || m.customer.name || '', phone: x.phone.d ? x.phone : phoneParse(m.customer.phone || '', '380') })), () => {}); }, []);

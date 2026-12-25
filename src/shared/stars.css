@@ -1,0 +1,6 @@
+.rs-st{display:inline-flex;gap:2px;color:var(--ink2);flex:none}.rs-st svg{display:block}.rs-st .y{fill:var(--lem);stroke:var(--ti)}[data-theme=dark] .rs-st .y{stroke:var(--lem)}
+.rs-p{position:relative}.rs-p>span{position:absolute;left:0;top:0;overflow:hidden}
+.rs-pick{border:0;margin:0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:340px}
+.rs-pick label{position:relative;display:flex;align-items:center;justify-content:center;height:56px;border-radius:20px;background:var(--mut);color:var(--ink2);cursor:pointer;transition:background .18s,transform .15s var(--ez)}.rs-pick label:active{transform:scale(.94)}
+.rs-pick label.y{background:var(--lil);color:var(--ti)}.rs-pick label.y svg{fill:var(--lem)}.rs-pick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.rs-pick label:focus-within:has(:focus-visible){outline:2px solid var(--vio);outline-offset:2px}
+@media(hover:hover) and (pointer:fine){.rs-pick label:not(.y):hover{box-shadow:inset 0 0 0 99px var(--hov)}}
