@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { ROOT, startPg, createDb } from './pg.mjs'; import { fakePay, payFunction } from './pay.mjs';
+import { ROOT, startPg, createDb } from './pg.mjs'; import { fakePay, payFunction } from './pay.mjs'; import { fakeTelegram, message } from './telegram.mjs';
 
 const N = +(process.env.PORT_BASE || 0), P = { api: 54321 + N, web: 5173 + N, pg: 54329 + N }, H = '127.0.0.1';
 const DIST = path.join(ROOT, 'dist'), TTL = +(process.env.TOKEN_TTL || 3600), SECRET = 'hodynka-dev';
@@ -115,6 +115,11 @@ async function rpc(req, fn, args) {
 }
 
 const pay = await payFunction({ SUPABASE_URL: `http://${H}:${P.api}`, SUPABASE_SERVICE_ROLE_KEY: sign({ role: 'service_role', exp: now() + 1e7 }), WEB_URL: `http://${H}:${P.web}/` });
+// Несправжній Telegram: сторінка /dev/telegram?start=код замість бота, «Start» шле справжній вебхук функції bot
+const tg = fakeTelegram('dev:token', 'hodynka_dev_bot'), bot = await payFunction({ SUPABASE_URL: `http://${H}:${P.api}`, SUPABASE_SERVICE_ROLE_KEY: sign({ role: 'service_role', exp: now() + 1e7 }), WEB_URL: `http://${H}:${P.web}/`, TELEGRAM_API: `http://${H}:${P.api}/dev/tgapi`, TELEGRAM_BOT_TOKEN: 'dev:token' }, 'bot');
+const start = async code => { const r = await bot(new Request('http://x/functions/v1/bot', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': tg.hook?.secret_token || '' }, body: JSON.stringify(message(777, '/start ' + code, Date.now())) })), t = await r.text(); return t ? JSON.parse(t).text : r.status; };
+/** Плитка-заглушка: вулиці без справжньої карти, щоб не ходити в мережу */
+const tile = (z, x, y) => { const r = (n, k) => ((x * 73 + y * 151 + z * 7 + k * 37) % n); return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#f2efe9"/><rect x="${20 + r(60, 1)}" y="${24 + r(50, 2)}" width="70" height="52" fill="#d9d0c9"/><rect x="${140 + r(30, 3)}" y="${130 + r(40, 4)}" width="66" height="60" fill="#cdebb0"/><path d="M0 110H256M96 0V256M200 0V256M0 220H256" stroke="#fff" stroke-width="14"/><path d="M0 110H256" stroke="#fcd6a4" stroke-width="10"/></svg>`; };
 setInterval(() => pool.query('select internal.tick_prepay()').catch(() => {}), 20000).unref();
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, cache-control, x-client-info, prefer, accept, accept-profile, content-profile, range', 'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'Access-Control-Max-Age': '3600' };
 // Сховище фото: файли в пам'яті, права перевіряють справжні політики бази
@@ -140,7 +145,12 @@ api = http.createServer(async (req, res) => {
     if (st) { const o = await storage(req, st[1] || '', decodeURIComponent(st[2])); if (o.file) { res.writeHead(200, { ...CORS, 'Content-Type': 'image/jpeg' }); return res.end(o.file); } if (!process.env.QUIET) console.log(`${o.status} сховище ${req.method}${o.status >= 400 ? ' ' + o.body.message : ''}`); return send(o); }
     let text = ''; req.setEncoding('utf8'); for await (const ch of req) text += ch;
     if (url.pathname === '/functions/v1/pay') { const r = await pay(new Request(url, { method: req.method, headers: { 'content-type': req.headers['content-type'] || '' }, ...(req.method === 'POST' && { body: text }) })); res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(await r.text()); }
+    if (url.pathname === '/functions/v1/bot') { const r = await bot(new Request(url, { method: req.method, headers: req.method === 'POST' ? { 'x-telegram-bot-api-secret-token': req.headers['x-telegram-bot-api-secret-token'] || '' } : {}, ...(req.method === 'POST' && { body: text }) })); res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(await r.text()); }
     if (url.pathname.startsWith('/dev/wayforpay')) { const o = await fakePay(pool, url.pathname, text); res.writeHead(o.status, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(o.html); }
+    const tl = url.pathname.match(/^\/dev\/tile\/(\d+)\/(\d+)\/(\d+)\.svg$/); if (tl) { res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=600' }); return res.end(tile(+tl[1], +tl[2], +tl[3])); }
+    if (url.pathname === '/dev/geocode') return send({ status: 200, body: /немає/i.test(url.searchParams.get('q')) ? [] : [{ lat: '50.4501', lon: '30.5234' }] });
+    if (url.pathname.startsWith('/dev/tgapi/')) return send(tg.handle(url.pathname.slice(10), JSON.parse(text || '{}')));
+    if (url.pathname === '/dev/telegram') { const t = await start(url.searchParams.get('start') || ''); res.writeHead(200, { ...CORS, 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Несправжній Telegram (лише для розробки)\n\n' + t); }
     let body; try { body = text ? JSON.parse(text) : {}; } catch { return send({ status: 400, body: { code: 'PGRST102', message: 'Empty or invalid json', details: null, hint: null } }); }
     if (req.method === 'GET' && url.pathname === '/dev/last-link') { const link = links.get((url.searchParams.get('email') || '').trim().toLowerCase()); return send(link ? { status: 200, body: { url: link } } : { status: 404, body: { message: 'Листа з посиланням ще не було' } }); }
     const m = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z0-9_]+)$/);
@@ -162,3 +172,4 @@ web = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-store', ...CORS }); res.end(d);
 }).listen(P.web, H);
 console.log(`ГОТОВО  api http://${H}:${P.api}  сайт http://${H}:${P.web}/  застосунок http://${H}:${P.web}/app/  psql postgresql://postgres:pw@${H}:${P.pg}/app`);
+await fetch(`http://${H}:${P.api}/functions/v1/bot`).then(async r => console.log(await r.text())).catch(e => console.error('bot', e.message));      // підключити несправжнього бота

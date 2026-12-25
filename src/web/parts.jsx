@@ -4,6 +4,7 @@ import { useBack, Face, Icon, Lily, Round, Btn, Avatar, Sheet, MonthGrid, Skelet
 import { BizLogo, Flower, Photo, photoUrl, isPhoto } from '../shared/photo.jsx';
 import { addDays, addMonths, cnt, diffDays, dm, dayNum, full, hm, mins, monday, money, monthTitle, nowIn, wd, WDF, WD, initials } from '../shared/dates.js';
 import { able, city, EMBED, errVy, levelName, mapUrl, nb, openNow, otherClock, place, priceBy, showPhone, weekRows } from './lib.js';
+import { PlaceMap } from './extra/plus.jsx';
 
 export const useWide = q => { const [w, set] = useState(() => matchMedia(q).matches); useEffect(() => { const m = matchMedia(q), f = () => set(m.matches); m.addEventListener ? m.addEventListener('change', f) : m.addListener(f); return () => m.removeEventListener ? m.removeEventListener('change', f) : m.removeListener(f); }, [q]); return w; };
 /** Час на годиннику закладу; оновлюється при поверненні на вкладку */
@@ -38,9 +39,9 @@ export const Hero = ({ pill, title, sub, foot, class: c, back, lily = {}, live, 
 export const BizHero = ({ biz, foot, off }) => <Hero title={biz.name} sub={place(biz)} pill={off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz) || null} foot={foot} photo={isPhoto(biz.cover) && photoUrl(biz.cover)} extra={biz.logo && <BizLogo biz={biz} s={64} class="hl" />} />;
 const Hours = ({ rows }) => <span class="hrs">{rows.map(r => <><span>{r.d}</span><span>{r.t}</span></>)}</span>;
 export function BizInfo({ biz }) {
-  const rows = weekRows(biz.hours), a = place(biz), today = wd(nowIn(biz.tz).slice(0, 10)); if (!a && !biz.phone && !rows) return null;
+  const rows = weekRows(biz.hours), a = place(biz), today = wd(nowIn(biz.tz).slice(0, 10)); if (!a && !biz.phone && !rows && !biz.extra?.point) return null;
   return <section class="info" aria-label="Адреса, телефон і графік">
-    {a && <a class="it map" href={mapUrl(biz.name, a)} target="_blank" rel="noopener"><svg class="streets" aria-hidden="true" viewBox="0 0 200 132" preserveAspectRatio="xMaxYMin slice"><path d="M-10 58 90 24 210 44M60-10l26 150M132-10l-14 150M-10 104l220-22M170-10l24 150" /></svg><span class="ii" style="--a:var(--cbg,var(--lil))"><Icon n="pin" /></span><Icon n="arrow" s={18} class="go" /><span class="iw"><span class="xs">Прокласти маршрут</span><span class="b15 clamp3">{a}</span></span></a>}
+    {biz.extra?.point ? <PlaceMap biz={biz} /> : a && <a class="it map" href={mapUrl(biz.name, a)} target="_blank" rel="noopener"><svg class="streets" aria-hidden="true" viewBox="0 0 200 132" preserveAspectRatio="xMaxYMin slice"><path d="M-10 58 90 24 210 44M60-10l26 150M132-10l-14 150M-10 104l220-22M170-10l24 150" /></svg><span class="ii" style="--a:var(--cbg,var(--lil))"><Icon n="pin" /></span><Icon n="arrow" s={18} class="go" /><span class="iw"><span class="xs">Прокласти маршрут</span><span class="b15 clamp3">{a}</span></span></a>}
     {biz.phone && <a class="it" href={'tel:' + biz.phone}><span class="ii" style="--a:var(--blu)"><Icon n="phone" /></span><Icon n="arrow" s={18} class="go" /><span class="iw"><span class="xs">Подзвонити</span><span class="b15">{showPhone(biz.phone)}</span></span></a>}
     {rows && <div class="it wk"><div class="wkd" aria-hidden="true">{WD.map((d, i) => <span key={d} class={cx(biz.hours[i + 1]?.length ? 'y' : 'n', i + 1 === today && 't')}>{d}</span>)}</div><Hours rows={rows} /></div>}
   </section>;
@@ -130,12 +131,12 @@ export const CodeBox = ({ el, code, bad, onCode }) => <div class={cx('code', bad
 export function Privacy({ onClose, name }) {
   return <Sheet title="Ваші дані" sub="Коротко про те, що ми зберігаємо" onClose={onClose}><div class="doc">
     <h3>Що зберігається</h3><p>Імʼя, телефон або пошта, коментар до запису, обрані послуги, майстер і час візиту. Якщо ви входите в кабінет, ще й адреса пошти для входу.</p>
-    <h3>Для чого</h3><p>Щоб заклад{name ? ` «${name}»` : ''} прийняв вас у вибраний час і міг повідомити про зміни. Якщо ви вкажете пошту, надішлемо на неї підтвердження, нагадування за добу до візиту й лист, коли запис змінять. Якщо ви стали в лист очікування, напишемо, коли звільниться час. Запрошення й пропозиції надсилаємо, лише якщо ви погодилися окремо, і відписатися можна з кожного листа. Після візиту заклад може один раз попросити вас оцінити його. Ваш відгук може зʼявитися на сторінці закладу з імʼям і першою літерою прізвища, без контактів. Контакти бачать лише працівники закладу, у який ви записалися. Ваших даних нікому не продаємо.</p>
+    <h3>Для чого</h3><p>Щоб заклад{name ? ` «${name}»` : ''} прийняв вас у вибраний час і міг повідомити про зміни. Якщо ви вкажете пошту, надішлемо на неї підтвердження, нагадування за добу до візиту й лист, коли запис змінять. Якщо ви стали в лист очікування, напишемо, коли звільниться час. Запрошення й пропозиції надсилаємо, лише якщо ви погодилися окремо, і відписатися можна з кожного листа. Якщо ви підключите Telegram, нагадування й зміни приходитимуть і туди: для цього ми памʼятаємо номер вашого чату з ботом і забуваємо його за добу після візиту або щойно ви надішлете боту /stop. Після візиту заклад може один раз попросити вас оцінити його. Ваш відгук може зʼявитися на сторінці закладу з імʼям і першою літерою прізвища, без контактів. Контакти бачать лише працівники закладу, у який ви записалися. Ваших даних нікому не продаємо.</p>
     <h3>Захист від спаму</h3><p>Щоб зупиняти масові записи, ми добу памʼятаємо, з якої мережі зроблено запис, у зашифрованому вигляді. Саму адресу мережі не зберігаємо.</p>
     <h3>Хто відповідає</h3><p>Записи веде заклад, а Hodynka надає йому застосунок і зберігає ці дані за його дорученням на захищених серверах Supabase.</p>
     <h3>Скільки часу</h3><p>Поки заклад веде історію візитів або поки ви не попросите її видалити.</p>
     <h3>Ваші права</h3><p>Ви можете дізнатися, які дані про вас є, виправити їх або попросити видалити: зверніться до закладу. Кабінет можна видалити самостійно в меню кабінету.</p>
-    <h3>У вашому браузері</h3><p>Тут зберігаються посилання на ваші записи, щоб ви знайшли їх, коли повернетеся. Рекламних файлів cookie сторінка не використовує.</p>
+    <h3>У вашому браузері</h3><p>Тут зберігаються посилання на ваші записи, щоб ви знайшли їх, коли повернетеся, а ми підказали вашого минулого майстра. Карту показує OpenStreetMap, лише коли ви до неї догорнули. Рекламних файлів cookie сторінка не використовує.</p>
   </div></Sheet>;
 }
 export const Who = ({ name, sub, photo, i = 0, s = 44, dim = 'var(--ink2)', bg }) => <div class="row" style="gap:14px;min-width:0"><Avatar name={name} s={s} bg={bg || tint(i)[0]} photo={photo} /><div class="grow"><div class="t2">{name}</div>{sub && <div class="sm" style={{ color: dim }}>{sub}</div>}</div></div>;

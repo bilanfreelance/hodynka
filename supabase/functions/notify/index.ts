@@ -1,8 +1,9 @@
 // Забирає з бази готові завдання і відправляє: сигнали на телефони закладу (Firebase) і листи клієнтам (SMTP).
-// Секрети лише в налаштуваннях Supabase: FIREBASE_KEY (JSON сервісного акаунта) і SMTP_PASS.
+// Секрети лише в налаштуваннях Supabase: FIREBASE_KEY (JSON сервісного акаунта), SMTP_PASS і TELEGRAM_BOT_TOKEN.
 // Викликає тільки база: ключ із заголовка перевіряє вона сама (notify_take).
 import nodemailer from 'npm:nodemailer@7.0.11';
 import { letter } from './letter.js';
+import { sendTelegram } from './telegram.js';
 import { newKeys, webPush } from './webpush.js';
 
 const env = (k: string) => Deno.env.get(k) ?? '', BASE = 'https://bilanfreelance.github.io/hodynka/';
@@ -62,7 +63,15 @@ Deno.serve(async req => {
     }));
     box.close();
   };
-  await Promise.all([pushes().catch(e => console.error(String(e))), mails().catch(e => console.error(String(e)))]);
+  // Токена немає або його прибрали: кнопки на сторінках запису зникають, решта працює як раніше
+  const telegram = async () => {
+    const t = env('TELEGRAM_BOT_TOKEN').trim(); if (!t) return void await rpc('bot_ready', { p_name: null });
+    const list = await rpc('tg_take', { p_key, p_base: env('WEB_URL') || BASE }); if (!list.length) return;
+    const r = await sendTelegram(t, list, { api: env('TELEGRAM_API') || undefined });
+    if (r.off) await rpc('bot_ready', { p_name: null });
+    if (r.ok.length || r.gone.length) await rpc('tg_done', { p_key, p_ok: r.ok, p_gone: r.gone });
+  };
+  await Promise.all([telegram().catch(e => console.error(String(e))), pushes().catch(e => console.error(String(e))), mails().catch(e => console.error(String(e)))]);
   if (ok.length || dead.length) await rpc('notify_done', { p_key, p_ok: ok, p_dead: dead });
   return Response.json({ taken: jobs.length, done: ok.length });
 });

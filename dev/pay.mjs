@@ -2,8 +2,8 @@
 import fs from 'node:fs'; import path from 'node:path'; import { createHmac } from 'node:crypto'; import { transform } from 'esbuild'; import { ROOT } from './pg.mjs';
 export const md5 = (key, ...p) => createHmac('md5', key).update(p.map(x => x ?? '').join(';')).digest('hex');
 /** handler(Request) → Response з файлу функції */
-export async function payFunction(env) {
-  const { code } = await transform(fs.readFileSync(path.join(ROOT, 'supabase/functions/pay/index.ts'), 'utf8'), { loader: 'ts', format: 'esm' });
+export async function payFunction(env, name = 'pay') {
+  const { code } = await transform(fs.readFileSync(path.join(ROOT, `supabase/functions/${name}/index.ts`), 'utf8'), { loader: 'ts', format: 'esm' });
   let h; const was = globalThis.Deno; globalThis.Deno = { env: { get: k => env[k] }, serve: f => { h = f; } };
   try { await import('data:text/javascript;base64,' + Buffer.from(code + '\n//' + Math.random()).toString('base64')); } finally { if (was) globalThis.Deno = was; }
   // функція читає env під час виклику

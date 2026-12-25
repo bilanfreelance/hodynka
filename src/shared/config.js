@@ -10,3 +10,7 @@ export const inviteUrl = token => WEB + 'app/?invite=' + encodeURIComponent(toke
 export const widgetCode = slug => `<script src="${WEB}widget.js" data-hodynka="${slug}" async></script>`;
 // У WebView системний буфер надійніший за браузерний
 if (native?.copy) try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => { native.copy(String(t)); return Promise.resolve(); } } }); } catch { /* лишається браузерний */ }
+// Карта розташування: звичайні плитки OpenStreetMap. Умови (operations.osmfoundation.org/policies/tiles): видима атрибуція, Referer, без масового завантаження.
+// Адреси тримаємо тут, щоб за потреби змінити постачальника одним рядком
+export const TILES = dev ? API + '/dev/tile/{z}/{x}/{y}.svg' : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const GEOCODE = dev ? API + '/dev/geocode' : 'https://nominatim.openstreetmap.org/search';
