@@ -48,7 +48,7 @@ const code = e => e.code === 'P0001' ? e.message : e.code;
 const err = async (p, want, name) => { try { const r = await p; ok(false, name, `помилки не було (${JSON.stringify(r)?.slice(0, 150)}), очікували ${want}`); } catch (e) { const c = code(e); ok([].concat(want).includes(c), name, `отримано ${c} ${e.detail || ''}, очікували ${want}`); } };
 const newUser = async email => one('insert into auth.users (email) values ($1) returning id', [email]);
 const today = await one(`select to_char(now() at time zone 'Europe/Kyiv','YYYY-MM-DD')`), add = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), wd = d => (new Date(d).getUTCDay() + 6) % 7 + 1;
-let mon = add(today, 8 - wd(today)); if (mon < add(today, 3)) mon = add(mon, 7);                                   // майбутній понеділок
+let mon = add(today, 8 - wd(today)); while (mon < add(today, 12)) mon = add(mon, 7);                                   // майбутній понеділок
 const at = (d, h) => one(`select to_char(($1::timestamp at time zone 'Europe/Kyiv') at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')`, [`${d} ${h}`]);
 const S = await seed(pool), B = await one(`select id from businesses where slug='studiia-lileia'`);
 console.log(S);
