@@ -316,7 +316,7 @@ language sql security definer set search_path = pg_catalog, public, internal, pg
 create function public.bot_update(p jsonb, p_base text) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
 -- Одне повідомлення від Telegram. Повертає готове sendMessage або null. Справжність (secret_token) уже перевірила функція
-declare id_ bigint := (p ->> 'update_id')::bigint; m jsonb := p -> 'message'; chat_ bigint; t text; c internal.tg_codes; v public.visits; r jsonb; was internal.tg_updates; n int;
+declare id_ bigint := (p ->> 'update_id')::bigint; m jsonb := p -> 'message'; chat_ bigint; t text; c internal.tg_codes; v public.visits; r jsonb; was internal.tg_updates; n int; vid uuid;
 begin
   if id_ is null then return null; end if;
   perform pg_advisory_xact_lock(hashtextextended('tg/' || id_, 0));
@@ -327,8 +327,13 @@ begin
   elsif m #>> '{chat,type}' = 'private' then
     chat_ := (m #>> '{chat,id}')::bigint; t := btrim(coalesce(m ->> 'text', ''));
     if t ~ '^/start(@[A-Za-z0-9_]+)? +[A-Za-z0-9_-]{1,64}$' then
-      delete from internal.tg_codes where hash = internal.key_hash(regexp_replace(t, '^[^ ]+ +', '')) and at > now() - interval '30 minutes' returning * into c;     -- одноразовий
-      if c.visit_id is not null then v := internal.lock_visit(c.visit_id); end if;
+      -- Спершу візит, потім код, як у tg_code: людина могла натиснути кнопку на сайті ще раз саме зараз
+      select visit_id into vid from internal.tg_codes where hash = internal.key_hash(regexp_replace(t, '^[^ ]+ +', ''));
+      if vid is not null then
+        v := internal.lock_visit(vid);
+        delete from internal.tg_codes where hash = internal.key_hash(regexp_replace(t, '^[^ ]+ +', '')) and at > now() - interval '30 minutes' returning * into c;     -- одноразовий
+        if c.visit_id is null then v := null; end if;
+      end if;
       if v.id is null then r := jsonb_build_object('text', 'Це посилання вже не діє. Відкрийте свій запис і натисніть «Нагадати в Telegram» ще раз.');
       elsif v.status not in ('confirmed', 'cancel_requested') or v.starts_at <= now() then r := jsonb_build_object('text', 'Цей запис уже не діє, тому нагадувати немає про що.');
       else

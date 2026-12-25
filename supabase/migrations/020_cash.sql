@@ -51,7 +51,8 @@ begin
   select * into o from internal.prepay_orders where id = p_order for update;
   select * into h from internal.prepay_holds where visit_id = v.id;
   if p_st = 'approved' and o.paid_at is null then
-    other := exists (select from internal.prepay_orders where visit_id = v.id and paid_at is not null and returned_at is null);
+    -- Удруге: онлайн уже платили або все взяли на місці
+    other := exists (select from internal.prepay_orders where visit_id = v.id and paid_at is not null and returned_at is null) or v.paid_at is not null and v.total > v.prepaid;
     update internal.prepay_orders set state = 'paid', paid_at = clock_timestamp() where id = o.id;
     if o.returned_at is null then
       if v.status = 'cancelled' and h.expired_at is not null and not other and internal.prepay_restore(v) then v.status := 'confirmed'; end if;
@@ -347,6 +348,7 @@ language plpgsql security definer set search_path = pg_catalog, public, internal
 -- Банк скасував рахунок: заплатити за ним уже не можна
 declare o internal.prepay_orders;
 begin
+  perform internal.lock_visit(visit_id) from internal.prepay_orders where ref = p_ref and via = 'mono';      -- спершу візит, потім замовлення, як усюди: інакше зчепиться зі сповіщенням банку
   update internal.prepay_orders set dropped = true where ref = p_ref and via = 'mono' and invoice is not null returning * into o;
   if o.id is null then return '{"error": "UNKNOWN_ORDER"}'; end if;
   perform internal.prepay_apply(o.id, 'declined', true);
@@ -359,7 +361,8 @@ begin perform internal.mono_bad(business_id) from internal.prepay_orders where r
 create function internal.mono_free() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
 begin if exists (select from internal.prepay_orders where visit_id = new.id and via = 'mono' and state = 'open' and invoice is not null and not dropped) then perform internal.mono_poke(); end if; return null; end $$;
-create trigger mono_free after update of pay_until on public.visits for each row when (old.pay_until is not null and new.pay_until is null) execute function internal.mono_free();
+-- status і total: там pay_until стирає тригер prepay_hold, і самого «update of pay_until» не досить
+create trigger mono_free after update of pay_until, status, total on public.visits for each row when (old.pay_until is not null and new.pay_until is null) execute function internal.mono_free();
 
 create function internal.tick_cash() returns void language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
 begin
@@ -380,7 +383,8 @@ begin
       'last_paid', (select internal.local(max(paid_at), tz_) from internal.prepay_orders where business_id = b.id and merchant = k.merchant and via = k.via and paid_at >= k.connected_at),
       'due', (select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'visit_id', q.visit_id, 'amount', q.amount, 'why', q.why, 'client_name', q.client_name, 'local_start', internal.local(q.starts_at, tz_)) order by q.paid_at desc), '[]')
         from (select o.id, o.visit_id, o.amount, o.paid_at, v.client_name, v.starts_at,
-                case when exists (select from internal.prepay_orders e where e.visit_id = o.visit_id and e.paid_at is not null and e.returned_at is null and (e.paid_at, e.id) < (o.paid_at, o.id)) then 'double'
+                case when exists (select from internal.prepay_orders e where e.visit_id = o.visit_id and e.paid_at is not null and e.returned_at is null and (e.paid_at, e.id) < (o.paid_at, o.id))
+                       or v.status <> 'cancelled' and (select sum(p.amount) from internal.visit_parts p where p.visit_id = v.id) > v.total - v.prepaid then 'double'      -- 021: усе вже взяли на місці
                      when v.status = 'cancelled' and o.late then 'late' when v.status = 'cancelled' then 'cancelled' end why
               from internal.prepay_orders o join public.visits v on v.id = o.visit_id
               where o.business_id = b.id and o.paid_at is not null and o.returned_at is null and o.kept_at is null order by o.paid_at desc limit 500) q where q.why is not null))
@@ -424,10 +428,11 @@ language plpgsql security definer set search_path = pg_catalog, public, internal
 -- p_merchant null: банк не прийняв токен, забуваємо його
 declare n internal.mono_new;
 begin
+  -- Спершу заклад, потім квиток, як у mono_connect: власник міг натиснути «Підключити» ще раз саме зараз
+  perform 1 from public.businesses where id = (select business_id from internal.mono_new where ticket = p_ticket) for no key update;
   delete from internal.mono_new where ticket = p_ticket returning * into n;
   if n.business_id is null then return '{"error": "NOT_FOUND"}'; end if;
   if nullif(p_merchant, '') is null or length(p_merchant) > 200 or p_key is null or p_key !~ '^[A-Za-z0-9+/=]+$' or length(p_key) not between 40 and 2000 then return '{"ok": false}'; end if;
-  perform 1 from public.businesses where id = n.business_id for no key update;
   insert into internal.prepay_keys (business_id, merchant, secret, via, name, pubkey, pubkey_at) values (n.business_id, p_merchant, n.token, 'mono', left(p_name, 200), p_key, now())
     on conflict (business_id) do update set merchant = excluded.merchant, secret = excluded.secret, connected_at = now(), via = 'mono', name = excluded.name, pubkey = excluded.pubkey, pubkey_at = now(), bad_at = null;
   return '{"ok": true}';
@@ -443,7 +448,8 @@ begin
   return internal.prepay_view(v.id) || jsonb_build_object('can', desk, 'until_local', internal.local(v.pay_until, tz_),
     'payments', (select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'ref', o.ref, 'via', o.via, 'amount', o.amount, 'refunded', o.refunded, 'at', internal.local(o.paid_at, tz_), 'late', o.late, 'returned', internal.local(o.returned_at, tz_),
         'auto', o.returned_auto, 'kept', o.kept_at is not null,
-        'double', o.returned_at is null and exists (select from internal.prepay_orders e where e.visit_id = v.id and e.paid_at is not null and e.returned_at is null and (e.paid_at, e.id) < (o.paid_at, o.id))) order by o.paid_at, o.id), '[]')
+        'double', o.returned_at is null and (coalesce((select sum(p.amount) from internal.visit_parts p where p.visit_id = v.id) > v.total - v.prepaid, false)
+            or exists (select from internal.prepay_orders e where e.visit_id = v.id and e.paid_at is not null and e.returned_at is null and (e.paid_at, e.id) < (o.paid_at, o.id)))) order by o.paid_at, o.id), '[]')
       from internal.prepay_orders o where o.visit_id = v.id and o.paid_at is not null));
 end $$;
 

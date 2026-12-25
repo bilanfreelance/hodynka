@@ -99,6 +99,32 @@ begin
   if x.till is not null then insert into internal.visit_till (visit_id, business_id, till) values (v.id, v.business_id, x.till) on conflict (visit_id) do update set till = excluded.till; end if;
 end $$;
 
+-- Онлайн-оплату повернули, а решту вже взяли на місці: у касі лежить лише та решта, повернуте клієнт винен знову.
+-- Без цього «оплачено» накрило б і повернуте, і каса показала б гроші, яких у ній немає. Позначку зняли: усе стає, як було
+alter function internal.prepay_sync(uuid) rename to prepay_sync_core;
+create function internal.prepay_sync(p_visit uuid) returns void
+language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
+declare v public.visits; s bigint; t bigint;
+begin
+  select * into v from public.visits where id = p_visit;
+  select amount into s from internal.prepay_orders where visit_id = p_visit and paid_at is not null and returned_at is null order by paid_at, id limit 1;
+  if coalesce(s, 0) < v.prepaid and v.status <> 'cancelled' and v.paid_at is not null then
+    if v.total > v.prepaid then perform internal.part_open(v);
+    else update public.visits set paid_at = null, updated_at = now() where id = v.id; end if;              -- решту закрили знижкою чи абонементом: «оплачено» стояло саме, на місці нічого не брали
+  elsif s > v.prepaid and v.status <> 'cancelled' then
+    perform internal.part_open(v);                                                                         -- за все взяли на місці, а потім дійшла ще й онлайн-оплата: готівка з каси від цього не зникає
+  end if;
+  perform internal.prepay_sync_core(p_visit);
+  t := internal.taken(p_visit); select * into v from public.visits where id = p_visit;
+  if t > 0 and v.total - v.prepaid = t then perform internal.part_settle(p_visit); end if;
+end $$;
+
+-- «Уже взято» буває й у звичайного запису, не лише в проживання
+create or replace function internal.staff_visits(p_ids uuid[]) returns table (id uuid, starts_at timestamptz, j json) language sql stable as $$
+  select x.id, x.starts_at, case when s.visit_id is not null or exists (select from internal.visit_parts p where p.visit_id = x.id) then (x.j::jsonb || internal.visit_more(x.id))::json
+      when t.till is not null then (rtrim(x.j::text, '}') || ', "till":' || to_json(t.till) || '}')::json else x.j end
+  from internal.staff_core(p_ids) x left join public.stays s on s.visit_id = x.id left join internal.visit_till t on t.visit_id = x.id $$;
+
 -- Знижки й сертифікати: частину грошей уже взято, тож спершу «Повернути», як і в оплаченого
 create or replace function internal.money_visit(p_visit uuid) returns public.visits language plpgsql as $$
 declare v public.visits := internal.lock_visit(p_visit);
@@ -123,6 +149,8 @@ begin
   perform internal.need_till(p_till);
   if p_paid and v.status in ('cancelled', 'waitlisted') then perform internal.fail('WRONG_STATUS', v.status::text); end if;
   if not p_paid and v.paid_at is null then delete from internal.visit_parts where visit_id = v.id; end if;
+  -- Гроші вже взяли на місці: передоплати більше не чекаємо, інакше за кілька хвилин база скасувала б оплачений запис
+  if p_paid and v.pay_until is not null then update public.visits set pay_until = null, updated_at = now() where id = v.id; end if;
   if p_paid <> (v.paid_at is not null) then update public.visits set paid_at = case when p_paid then now() end, updated_at = now() where id = v.id; end if;
   if p_paid and p_till is not null then
     insert into internal.visit_till (visit_id, business_id, till) values (v.id, v.business_id, p_till) on conflict (visit_id) do update set till = excluded.till;
@@ -189,11 +217,26 @@ begin
   return jsonb_set(c, '{_,items,0,price}', to_jsonb((c #>> '{_,items,0,price}')::bigint + x));
 end $$;
 
+create function internal.stay_keep(p_visit uuid, p_items jsonb) returns void language plpgsql as $$
+-- Абонемент закриває певну послугу візиту. Рядки візиту переписуються за порядком, тож спершу ставимо кожен на нове місце:
+-- сауна лишається сауною, хоч перед нею й додали чан. Послуги, якої вже немає, заняття повертається на абонемент
+declare e jsonb; o int; x uuid;
+begin
+  update public.visit_items set pos = pos + 1000 where visit_id = p_visit and pos > 1;
+  for e, o in select y, z from jsonb_array_elements(p_items) with ordinality q(y, z) where z > 1 order by z loop
+    select i.id into x from public.visit_items i where i.visit_id = p_visit and i.pos > 1000 and i.service_id = (e ->> 'service_id')::uuid order by i.starts_at <> (e ->> 'start')::timestamptz, i.pos limit 1;
+    if x is not null then update public.visit_items set pos = o where id = x; end if;
+  end loop;
+  delete from public.pass_uses u using public.visit_items i, public.passes p where u.visit_id = p_visit and i.id = u.item_id and i.pos = 1 and p.id = u.pass_id
+    and p.service_ids <> '{}' and not (p_items #>> '{0,service_id}')::uuid = any (p.service_ids);
+end $$;
+
 create function internal.stay_put(v public.visits, s public.stays, i jsonb, c jsonb, old uuid[], p_tell boolean) returns void language plpgsql as $$
 -- Записати пораховане (stay_calc) у бронювання. Блоки на візиті, проживанні й ресурсах уже є, права й гроші перевірив викликач
-declare f bigint := v.total + v.discount + v.covered; nf bigint := (c ->> 'total')::bigint; items jsonb := c #> '{_,items}'; moved boolean;
+declare f bigint := v.total + v.discount + v.covered; nf bigint := (c ->> 'total')::bigint; items jsonb := c #> '{_,items}'; moved boolean; uses boolean := exists (select from public.pass_uses where visit_id = v.id and item_id is not null);
 begin
   perform internal.free_visit(v.id);
+  if uses then v := internal.part_open(v); perform internal.stay_keep(v.id, items); end if;                                             -- заняття може повернутися на абонемент, і тоді доплата зросте
   delete from public.allocations a using public.visit_items x where x.visit_id = v.id and x.pos > jsonb_array_length(items) and a.visit_item_id = x.id;
   delete from public.visit_item_resources r using public.visit_items x where x.visit_id = v.id and x.pos > jsonb_array_length(items) and r.visit_item_id = x.id;
   delete from public.visit_items where visit_id = v.id and pos > jsonb_array_length(items);
@@ -205,7 +248,7 @@ begin
   update public.stays set unit_id = (c ->> 'unit_id')::uuid, from_d = (c ->> 'from')::date, to_d = (c ->> 'to')::date, out_at = (c #>> '{_,out_at}')::timestamptz, guests = (c ->> 'guests')::int, kids = (c ->> 'kids')::int,
       check_in = (c ->> 'check_in')::time, check_out = (c ->> 'check_out')::time, late_out = (c ->> 'late_out')::time, ask = i, terms = c #> '{_,terms}', hours = c #> '{_,hours}', lines = c -> 'lines',
       deposit = case when deposit_state = 'none' then (c ->> 'deposit')::bigint else deposit end where visit_id = v.id;
-  if nf <> f then                                                                                                                      -- знижка й абонементи лишаються, перераховуємо від нової вартості
+  if nf <> f or uses then                                                                                                              -- знижка й абонементи лишаються, перераховуємо від нової вартості
     update public.visits set total = nf, discount = 0, covered = 0, paid_at = case when v.total <= v.prepaid then null else paid_at end where id = v.id;
     perform internal.reprice(v.id, v.discount_rate, v.discount);
     perform internal.part_settle(v.id);
@@ -780,8 +823,8 @@ begin
     if f.n <> 'tg_take' then execute format('grant execute on function %s to authenticated', f.s); end if;
     if f.n = any (guest) then execute format('grant execute on function %s to anon', f.s); end if;
   end loop;
-  for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'internal'::regnamespace and p.proname = any (array['taken', 'vis_cash', 'part_open', 'part_settle', 'money_visit', 'till_moves', 'till_moves_core', 'app_cash_core', 'set_till_core', 'stay_calc', 'stay_calc_core',
-      'stay_put', 'qr_code', 'day_ua', 'nights_ua', 'sum_ua', 'is_here', 'has_unit', 'late_rule', 'more_gate', 'more_open', 'more_calc', 'addon_used', 'addon_times', 'ask_stay', 'ask_base', 'ask_why', 'ask_json', 'qr_unit', 'more_days', 'ask_say', 'ask_tell', 'tg_take_core',
+  for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'internal'::regnamespace and p.proname = any (array['taken', 'vis_cash', 'staff_visits', 'prepay_sync', 'prepay_sync_core', 'part_open', 'part_settle', 'money_visit', 'till_moves', 'till_moves_core', 'app_cash_core', 'set_till_core', 'stay_calc', 'stay_calc_core',
+      'stay_put', 'stay_keep', 'qr_code', 'day_ua', 'nights_ua', 'sum_ua', 'is_here', 'has_unit', 'late_rule', 'more_gate', 'more_open', 'more_calc', 'addon_used', 'addon_times', 'ask_stay', 'ask_base', 'ask_why', 'ask_json', 'qr_unit', 'more_days', 'ask_say', 'ask_tell', 'tg_take_core',
       'tick_qr', 'notify_tick', 'qr_forget']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.s);
   end loop;
