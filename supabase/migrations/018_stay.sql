@@ -430,10 +430,8 @@ begin
   end if;
 
   -- Ночі. Ціна тих, що вже були в бронюванні, не змінюється
-  for m in 0 .. n - 1 loop
-    q := coalesce(t -> 'nights' -> (d0 + m)::text, internal.unit_rate(u, d0 + m));
-    nights := nights || (q || jsonb_build_object('d', d0 + m)); sum_ := sum_ + (q ->> 'p')::bigint;
-  end loop;
+  select jsonb_agg(y.r || jsonb_build_object('d', y.d) order by y.d), sum((y.r ->> 'p')::bigint) into nights, sum_
+    from (select d0 + k d, coalesce(t -> 'nights' -> (d0 + k)::text, internal.unit_rate(u, d0 + k)) r from generate_series(0, n - 1) k offset 0) y;      -- одним запитом: рік по одній ночі гальмував пошук
   select coalesce(jsonb_agg(jsonb_build_object('t', case y.k when 'season' then y.s when 'weekend' then 'Ночі у вихідні' else 'Проживання' end, 'n', y.c, 'price', y.p, 'sum', y.c * y.p, 'kind', y.k) order by y.f), '[]') into lines
     from (select e2 ->> 'k' k, e2 ->> 's' s, (e2 ->> 'p')::bigint p, count(*) c, min(e2 ->> 'd') f from jsonb_array_elements(nights) e2 group by 1, 2, 3) y;
   gin := coalesce((t ->> 'guests_in')::int, u.guests_in); ex := coalesce((t ->> 'extra')::bigint, u.extra_guest); cl := coalesce((t ->> 'cleaning')::bigint, u.cleaning); dep := coalesce((t ->> 'deposit')::bigint, u.deposit);
@@ -562,7 +560,8 @@ begin
   for u in select * from public.units where business_id = b.id and mode = 'night' and gone_at is null and (not hidden or not pub) order by sort, created_at, id loop
     p := jsonb_build_object('unit_id', u.id, 'from', p_from, 'to', p_to, 'guests', p_guests);
     c := internal.stay_calc(b, p, pub, s);
-    res := res || (internal.stay_hinted(b, p, c, pub, null, 2) - '{ok,from,to,nights,guests,kids,late_out,currency}'::text[] || jsonb_build_object('free', c -> 'ok'));
+    -- Понад два місяці сусідніх дат не шукаємо: сто номерів на рік наперед займали б базу надовго
+    res := res || (case when p_to - p_from > 60 then (c - '_') || '{"near": []}' else internal.stay_hinted(b, p, c, pub, null, 2) end - '{ok,from,to,nights,guests,kids,late_out,currency}'::text[] || jsonb_build_object('free', c -> 'ok'));
   end loop;
   return jsonb_build_object('from', p_from, 'to', p_to, 'nights', p_to - p_from, 'guests', p_guests, 'currency', b.currency, 'units', res);
 end $$;
