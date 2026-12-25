@@ -3,6 +3,7 @@
 // Викликає тільки база: ключ із заголовка перевіряє вона сама (notify_take).
 import nodemailer from 'npm:nodemailer@7.0.11';
 import { letter } from './letter.js';
+import { newKeys, webPush } from './webpush.js';
 
 const env = (k: string) => Deno.env.get(k) ?? '', BASE = 'https://bilanfreelance.github.io/hodynka/';
 const rpc = async (fn: string, args: unknown) => {
@@ -35,10 +36,19 @@ Deno.serve(async req => {
   const p_key = req.headers.get('x-notify-key') ?? ''; if (req.method !== 'POST' || !p_key) return new Response('', { status: 404 });
   let jobs: Job[]; try { jobs = await rpc('notify_take', { p_key }); } catch (e) { console.error(String(e)); return new Response('', { status: 403 }); }
   const ok: number[] = [], dead: string[] = [];
+  // Ключі для сповіщень у браузері: створюємо один раз, далі беремо з бази
+  const vapid = async () => (await rpc('notify_vapid', { p_key })) ?? rpc('notify_vapid', { p_key, p: await newKeys() });
+  const ring = async (all: string[]) => {
+    const web = all.filter(t => t.startsWith('https://')), phones = all.filter(t => !t.startsWith('https://')), fail = (e: unknown) => { console.error(String(e)); return 'retry'; };
+    const keys = await vapid(), fb = env('FIREBASE_KEY') ? JSON.parse(env('FIREBASE_KEY')) : null; if (!fb && phones.length) console.error('FIREBASE_KEY не задано');
+    const res = new Map<string, string>(), by: Record<string, string[]> = {}; web.forEach(t => (by[new URL(t).origin] ??= []).push(t));
+    await Promise.all([...phones.map(async t => res.set(t, fb ? await push(fb, t).catch(fail) : 'retry')),
+      ...Object.values(by).map(async l => { for (const t of l) res.set(t, await webPush(keys, t, 'mailto:hodynka@bilandesign.site', (pass: unknown) => rpc('notify_vapid', { p_key, p: { pass } })).catch(fail)); })]);
+    return res;
+  };
   const pushes = async () => {
-    const list = jobs.filter(j => j.kind === 'push'); if (!list.length) return;
-    if (!env('FIREBASE_KEY')) return console.error('FIREBASE_KEY не задано');
-    const key = JSON.parse(env('FIREBASE_KEY')), all = [...new Set(list.flatMap(j => j.tokens!))], res = new Map(await Promise.all(all.map(async t => [t, await push(key, t).catch(e => { console.error(String(e)); return 'retry'; })] as const)));
+    const list = jobs.filter(j => j.kind === 'push'); if (!list.length) return void await vapid();
+    const res = await ring([...new Set(list.flatMap(j => j.tokens!))]);
     for (const [t, r] of res) if (r === 'dead') dead.push(t);
     for (const j of list) if (j.tokens!.every(t => res.get(t) !== 'retry')) ok.push(j.id);
   };

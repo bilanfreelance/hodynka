@@ -1,0 +1,21 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:nodemailer@7.0.11": "7.0.11"
+  },
+  "npm": {
+    "nodemailer@7.0.11": {
+      "integrity": "sha512-gnXhNRE0FNhD7wPSCGhdNh46Hs6nm+uTyg+Kq0cZukNQiYdnCsoQjodNP9BQVG9XrcK/v6/MgpAPBUFyzh9pvw=="
+    }
+  },
+  "workspace": {
+    "packageJson": {
+      "dependencies": [
+        "npm:embedded-postgres@*",
+        "npm:esbuild@0.24",
+        "npm:pg@^8.13.0",
+        "npm:preact@^10.24.0"
+      ]
+    }
+  }
+}

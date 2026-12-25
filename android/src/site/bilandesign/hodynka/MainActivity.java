@@ -225,6 +225,18 @@ public class MainActivity extends Activity {
                 else answer();
             } });
         }
+        /** Виробник телефона: на деяких треба окремо дозволити роботу у фоні. */
+        @JavascriptInterface public String maker() { return Build.MANUFACTURER == null ? "" : Build.MANUFACTURER; }
+        /** Список «Запуск програм», а де його немає, сторінка застосунку в налаштуваннях. */
+        @JavascriptInterface public void openBackgroundSettings() {
+            runOnUiThread(new Runnable() { public void run() {
+                String[][] to = {{"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                        {"com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                        {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"}};
+                for (String[] x : to) try { startActivity(new Intent().setClassName(x[0], x[1])); return; } catch (RuntimeException e) { /* інший телефон */ }
+                try { startActivity(new Intent("android.settings.APPLICATION_DETAILS_SETTINGS", Uri.parse("package:" + getPackageName()))); } catch (RuntimeException e) { /* екрана немає */ }
+            } });
+        }
         @JavascriptInterface public void openNotificationSettings() {
             runOnUiThread(new Runnable() { public void run() {
                 Intent i = Build.VERSION.SDK_INT >= 26

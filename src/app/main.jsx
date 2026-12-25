@@ -2,21 +2,21 @@ import '../shared/theme.css'; import './app.css'; import './day/day.css';
 import { render } from 'preact'; import { useEffect, useRef, useState } from 'preact/hooks';
 import { rpc, store } from '../shared/api.js'; import { native } from '../shared/config.js'; import { Btn, Icon, Skeleton, Toasts, goBack, toast } from '../shared/ui.jsx';
 import { AppProvider, useApp } from './store.jsx'; import { BIZ } from './biz/index.jsx'; import { Invite, Login, authText, finishAuth, inviteToken } from './auth.jsx'; import { Onboarding } from './onboard.jsx';
-import { Today } from './day/today.jsx'; import { Calendar } from './day/calendar.jsx'; import { Visit } from './day/visit.jsx'; import { New } from './day/new.jsx'; import { Client, Clients } from './day/clients.jsx'; import { News, useWatch } from './day/news.jsx'; import { Retry, forget } from './day/util.jsx';
+import { Today } from './day/today.jsx'; import { Calendar } from './day/calendar.jsx'; import { Visit } from './day/visit.jsx'; import { New } from './day/new.jsx'; import { Client, Clients } from './day/clients.jsx'; import { News, useWatch } from './day/news.jsx'; import { Retry, forget } from './day/util.jsx'; import { useWebPush } from './webpush.jsx';
 import * as stats from './stats/index.jsx'; import * as money from './money/index.jsx'; import * as passes from './passes/index.jsx'; import * as reviews from './reviews/index.jsx'; import * as waitlist from './waitlist/index.jsx'; import * as lapsed from './lapsed/index.jsx'; import * as prepay from './prepay/index.jsx';
 
 const SCREENS = { ...BIZ, ...Object.assign({}, ...[stats, money, passes, reviews, waitlist, lapsed, prepay].map(m => m.SCREENS)), today: Today, calendar: Calendar, visit: Visit, new: New, clients: Clients, client: Client, news: News, start: () => <Onboarding extra /> };
 
 // Глибокі посилання можуть прийти раніше, ніж намалюється екран
 let sink; const waiting = []; const open = url => sink ? sink(url) : waiting.push(url); window.__open = open;
-if (!native && /[?#&](code|error|error_code|invite|visit)=/.test(location.search + location.hash)) { waiting.push(location.href); history.replaceState(null, '', location.pathname); }
+if (!native && /[?#&](code|error|error_code|invite|visit|go)=/.test(location.search + location.hash)) { waiting.push(location.href); history.replaceState(null, '', location.pathname); }
 // Свайп «назад» у браузері веде на попередній екран, а не геть із кабінету
 if (!native) { history.pushState({ hdk: 1 }, ''); window.addEventListener('popstate', () => { if (goBack()) history.pushState({ hdk: 1 }, ''); else history.back(); }); }
 
 function Root() {
   const a = useApp(), { session, uid, me, meErr, loadMe, cfg, cfgErr, reload, cur, go, biz, switchBiz, offline, touch, logout } = a;
   const [invite, setInv] = useState(store.get('hdk.invite')), [login, setLogin] = useState(false), [err, setErr] = useState(), [visit, setVisit] = useState(), [jump, setJump] = useState(), fresh = useRef(Date.now()), putInv = t => { store.set('hdk.invite', t); setInv(t); setLogin(false); };
-  useEffect(() => { sink = async url => { const t = inviteToken(url), v = url.match(/hodynka:\/\/visit\/([\w-]+)/) || url.match(/[?&]visit=([\w-]+)/); if (t) return putInv(t); if (v) return setVisit(v[1]); const j = url.match(/hodynka:\/\/go\/(\w+)(?:\?b=([\w-]+))?/); if (j) return setJump({ to: j[1], b: j[2] }); try { setErr(null); await finishAuth(url); } catch (e) { setErr(e); toast(authText(e)); } }; waiting.splice(0).forEach(sink); return () => { sink = null; }; }, []);
+  useEffect(() => { sink = async url => { const t = inviteToken(url), v = url.match(/hodynka:\/\/visit\/([\w-]+)/) || url.match(/[?&]visit=([\w-]+)/); if (t) return putInv(t); if (v) return setVisit(v[1]); const j = url.match(/hodynka:\/\/go\/(\w+)(?:\?b=([\w-]+))?/) || url.match(/[?&]go=(\w+)(?:&b=([\w-]+))?/); if (j) return setJump({ to: j[1], b: j[2] }); try { setErr(null); await finishAuth(url); } catch (e) { setErr(e); toast(authText(e)); } }; waiting.splice(0).forEach(sink); return () => { sink = null; }; }, []);
   // Сповіщення: запис може бути з іншого бізнесу цієї людини
   useEffect(() => { if (!visit || !me || !biz) return; setVisit(null); rpc('app_visit', { p_visit_id: visit }).then(v => { const b = me.businesses.find(x => x.slug === v.slug); if (!b) return toast('Цей запис належить іншому бізнесу. Немає доступу'); if (b.id !== biz.id) switchBiz(b.id); go('visit', { id: visit, visit: v }); }, e => toast(e.code === 'OFFLINE' ? authText(e) : 'Цього запису вже немає або він недоступний')); }, [visit, me, biz?.id]);
   // Підказка на телефоні відкриває свій екран потрібного бізнесу
@@ -25,7 +25,7 @@ function Root() {
   // Дозвіл на сповіщення просимо один раз, коли в людини вже є бізнес
   useEffect(() => { if (!native?.askNotifications || !biz || store.get('hdk.asked')) return; const t = setTimeout(() => { store.set('hdk.asked', 1); native.askNotifications(); }, 1500); return () => clearTimeout(t); }, [biz?.id]);
   useEffect(() => { if (!session) forget(); else setLogin(false); }, [session]); useEffect(() => { forget(); }, [biz?.id]);
-  useWatch(!!biz);
+  useWatch(!!biz); useWebPush(!!biz);
   if (invite && !(login && !session)) return <Invite token={invite} onClose={() => putInv(null)} onLogin={() => setLogin(true)} />;
   if (!session) return <Login onInvite={putInv} invite={invite} err={err} />;
   if (!me) return meErr ? <Lost e={meErr} onRetry={loadMe} logout={logout} /> : <Wait />;

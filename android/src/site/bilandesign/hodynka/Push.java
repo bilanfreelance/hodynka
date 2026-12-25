@@ -8,7 +8,7 @@ import com.google.firebase.messaging.RemoteMessage;
 
 /** Миттєвий сигнал «є новини». Через Google не йде нічого про клієнтів: текст застосунок бере сам зі своєї бази. */
 public class Push extends FirebaseMessagingService {
-    @Override public void onMessageReceived(RemoteMessage m) { NewsJob.check(getApplicationContext()); }
+    @Override public void onMessageReceived(RemoteMessage m) { NewsJob.signal(getApplicationContext()); }
     @Override public void onNewToken(String t) { NewsJob.link(getApplicationContext(), t); }
 
     /** Немає сервісів Google або мережі: лишається звичайна перевірка раз на 15 хвилин. */

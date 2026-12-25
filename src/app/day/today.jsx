@@ -2,7 +2,7 @@ import { BizLogo, Flower, Photo, coverClass, isPhoto, photoUrl } from '../../sha
 import { useState } from 'preact/hooks';
 import { addDays, cnt, dm, full, hm, mins, money, plural, relDay, time } from '../../shared/dates.js';
 import { Btn, Icon, Round, Sheet, Skeleton, tint } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx';
-import { Ava, Pill, Retry, cash, first, inWords, isOver, mem, minsLeft, openAt, paidSum, place, services, shareLink, span, tel, tintOf, useCal, vocative, who } from './util.jsx'; import { useNews } from './news.jsx'; import { WaitHint } from '../waitlist/index.jsx';
+import { Ava, Pill, Retry, cash, first, inWords, isOver, mem, minsLeft, openAt, paidSum, place, services, shareLink, span, tel, tintOf, useCal, vocative, who } from './util.jsx'; import { useNews } from './news.jsx'; import { IphoneHint } from '../webpush.jsx'; import { WaitHint } from '../waitlist/index.jsx';
 
 const status = (cfg, today, now) => { const o = openAt(cfg, null, today), m = mins(now), cur = o.find(r => m >= r[0] && m < r[1]), next = o.find(r => r[0] > m); if (cur) return `Відчинено до ${hm(cur[1])}`; if (next) return `Відчиняється о ${hm(next[0])}`; for (let i = 1; i < 8; i++) { const d = addDays(today, i), x = openAt(cfg, null, d)[0]; if (x) return `${o.length ? 'Зачинено' : 'Вихідний'}, відчиняється ${i === 1 ? 'завтра' : dm(d)} о ${hm(x[0])}`; } return 'Графік ще не задано'; };
 
@@ -41,7 +41,7 @@ export function Today() {
     <div style="margin-top:20px"><h1 class="h1" style="overflow-wrap:anywhere">Вітаю{me.user.name && `, ${vocative(me.user.name)}`}!</h1><div class="dim" style="margin-top:4px;font-weight:500">{full(today)}</div></div>
     {!d ? <div style="margin-top:16px">{e ? <Retry e={e} onClick={reload} /> : <div class="col g8"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="sk" style="height:140px" /><div class="sk" style="height:140px" /></div><div class="sk" style="height:236px;border-radius:28px" /><Skeleton h={56} n={3} /></div>}</div> : <>
       <Requests list={all.filter(v => v.status === 'cancel_requested' && !(v.local_end <= now))} />
-      <WaitHint />
+      <WaitHint /><IphoneHint />
       {list.length > 0 && <Tiles list={list} seesAll={seesAll} now={now} />}
       {next && <Next v={next} now={now} />}
       {rest.length > 0 && <section style="margin-top:20px"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 class="t1">Далі сьогодні</h2><span class="sm dim">{cnt(rest.length, 'запис', 'записи', 'записів')}</span></div><div style="margin-top:4px">{rest.map(v => <VisitRow key={v.visit_id} v={v} />)}</div></section>}
