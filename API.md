@@ -111,3 +111,7 @@ stay   = {unit_id,unit,kind,from,to,nights,guests,kids,check_in,check_out,lines:
 `p = {unit_id,from,to,guests,kids,addons:[{id,qty}],package_id,hours:[{unit_id,start,duration_min}],agree:true}`. Заставу до `total` не додаємо, показуємо окремо.
 Команда: `app_stays(p_business_id,p_from,p_to)`, `save_unit`, `save_season`, `save_addon`, `save_package`, `delete_*`, `staff_stay`, `stay_change`, `stay_state`, `unit_clean`, `block_unit`.
 **Карта території** (необовʼязкова, у кожного бізнесу своя): `business.territory = {on, photo|null, items:[{k,x,y,s,r}]}`, k: `lake river path trees parking bridge fire gate`, x,y 0..100 (відсотки поля), s масштаб .5..2.5, r кут. Тло: чисте поле в нашому стилі, на яке власник кладе своє, або фото чи план. Місця стоять за `unit.map`; без карти гість бачить звичайний список. Це не те саме, що карта розташування з адресою (019).
+
+## Вигляд розділу «Бізнес» (2.0)
+Бази не чіпає. `Screen class="ln"` (або `b-scr` на екранах із вкладками) дає контур усім карткам, чипам і кнопкам «гортати» на світлому тлі. `AddBtn` у шапці екрана акцентна, `AddBtn soft` біля підзаголовка лілова. У «Послугах» кольорова мітка показує тривалість. Назви: «Робота з клієнтами», «Усе для запису», «Хто давно не був» (екран `lapsed`), «Підсумок» у «Грошах» однаковий для плюса й мінуса.
+Строк у `lapsed`: `MIN`/`MAX` повторюють межі `businesses.return_days` (7..365); якщо міняти, то в обох місцях.

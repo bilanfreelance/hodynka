@@ -41,7 +41,7 @@
 .chip.sv-i{padding:0 16px 0 12px;box-shadow:inset 0 0 0 1.5px var(--line);gap:6px}
 .sv-r{background:var(--mut)}.sv-r[disabled]{opacity:.45;cursor:default}.sv-d{display:flex;align-items:center;justify-content:center;gap:12px;min-height:60px;border-radius:20px}.sv-d>.h2{white-space:nowrap}
 .sv-q{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px}.sv-q>.chip{background:var(--mut);padding:0 2px}.sv-q>.chip[aria-pressed=true]{background:var(--ink)}
-.sv-p{display:block;background:var(--card);border-radius:28px;padding:14px 20px 16px;border:1.5px solid var(--fl);cursor:text;transition:border-color .2s}.sv-p:focus-within{border-color:var(--vio)}.sv-p.bad{border-color:var(--red)}.sv-p>.row{position:relative;align-items:baseline;margin-top:4px}.sv-p input,.sv-p i,.sv-p b{font:400 40px/46px Mulish,system-ui,sans-serif;letter-spacing:-.05em}.sv-p input{border:0;background:none;outline:none;padding:0;min-width:26px;max-width:calc(100% - 40px)}.sv-p input::placeholder{color:var(--line);opacity:1}.sv-p b{color:var(--ink2);font-size:28px}.sv-p i{position:absolute;visibility:hidden;white-space:pre;left:0;top:0}
+.sv-p{display:block;background:var(--card);border-radius:28px;padding:14px 20px 16px;border:1.5px solid var(--fl);cursor:text;transition:border-color .2s}.sv-p:focus-within{border-color:var(--vio)}.sv-p.bad{border-color:var(--red)}.sv-p>.row{position:relative;align-items:baseline;margin-top:4px}.sv-p input,.sv-p i,.sv-p b{font:400 40px/46px Mulish,system-ui,sans-serif;letter-spacing:-.05em}.sv-p input{border:0;background:none;outline:none;padding:0;min-width:26px;max-width:calc(100% - 40px)}.sv-p input::placeholder{color:var(--ink2);opacity:.5}.sv-p b{color:var(--ink2);font-size:28px}.sv-p i{position:absolute;visibility:hidden;white-space:pre;left:0;top:0}
 .sv-s{border-radius:24px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);transition:background .2s,box-shadow .2s}.sv-s.on{background:var(--lil2);box-shadow:none}.sv-s>button:first-child{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:12px 16px 12px 12px;border-radius:24px}.sv-s.on .av{box-shadow:0 0 0 2px var(--card)}.sv-o{display:flex;align-items:center;gap:8px;width:calc(100% - 24px);min-height:44px;margin:0 12px 12px;padding:0 14px;border-radius:16px;background:var(--card);font-size:14px;font-weight:500}.sv-o b{font-weight:600}
 .sv-f>.b-line{min-height:64px}
 @media(hover:hover) and (pointer:fine){.sv-s:not(.on):hover{box-shadow:inset 0 0 0 1.5px var(--vio)}.sv-o:hover,.sv-d:hover{color:var(--vio)}}
@@ -59,3 +59,13 @@
 .hub-t{display:flex;flex-direction:column;gap:2px;width:100%}.hub-on{position:absolute;right:12px;top:14px;padding:4px 9px;border-radius:99px;background:var(--lil2);color:var(--ink);font-size:11px;line-height:14px;font-weight:600}
 .hub-c:active{transform:scale(.97)}
 @media(hover:hover) and (pointer:fine){.hub-c:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 1.5px var(--vio),var(--shd)}.hub-c:hover:active{transform:scale(.97)}}
+
+/* контур: картки й білі кнопки видно на світлому тлі */
+:is(.b-scr,.ln)>.scr-b :is(.card:not(.btn),.st-pg>.rb,.st-tiles>div),:is(.b-scr,.ln)>.scr-b>:not(.card) .chip:not([aria-pressed=true],[aria-current=page],.mut *,.sv-i),.scr-h>.rb,.b-rule{box-shadow:inset 0 0 0 1.5px var(--line)}.btn.card,.ln>.hdr .row>.rb,.sheet .bd>.card:not(.btn),.sheet .bd .g8>.card:not(.btn),.sheet .b-chips:not(.mut)>.chip:not([aria-pressed=true]){box-shadow:inset 0 0 0 1.5px var(--line)}.b-dash{border-color:var(--fl)}
+.btn.add{padding:0 18px 0 14px;gap:6px}.btn.soft{background:var(--lil);color:var(--ti);padding:0 14px 0 10px;gap:6px}
+
+/* список послуг */
+.card.sv-c{padding:0;border-radius:24px;transition:box-shadow .2s}.b-scr>.scr-b .card.sv-c.on{box-shadow:inset 0 0 0 1.5px var(--vio)}
+.sv-h{display:flex;align-items:center;gap:12px;width:100%;min-height:76px;padding:12px 14px 12px 12px;border-radius:24px;color:var(--ink)}
+.sv-k{width:52px;height:52px;border-radius:18px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:14px;font-weight:500;color:var(--ti)}.sv-k>b{font-size:17px;line-height:20px;font-weight:600;letter-spacing:-.04em}
+@media(hover:hover) and (pointer:fine){.b-scr>.scr-b .card.sv-c:hover{box-shadow:inset 0 0 0 1.5px var(--vio)}}

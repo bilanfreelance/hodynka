@@ -23,11 +23,11 @@ export const Look = withCfg('Вигляд сторінки', ({ a }) => {
   const [logoIn, pickLogo] = usePick(([f]) => swap('logo', f, p => attempt(() => save({ logo: p }), 'Логотип оновлено')));
   const dropCover = async () => { if (now === mine && !await choose(null, null)) return; if (await attempt(() => files.drop([mine]), 'Фото прибрано')) live.current && setMine(null); };
   const dropLogo = async () => { const old = b.logo; if (await attempt(() => save({ logo: null }), 'Логотип прибрано')) files.drop([old]).catch(() => {}); };
-  return <Screen title="Вигляд сторінки" back>{coverIn}{logoIn}
+  return <Screen title="Вигляд сторінки" back class="ln">{coverIn}{logoIn}
     <p class="sm dim" style="margin:-4px 4px 16px;line-height:20px">Обери обкладинку, і вона одразу зʼявиться на сторінці запису та на головному екрані.</p>
     <section class={cx('cvp', coverClass(now))} aria-label="Як виглядає зараз">{isPhoto(now) ? <Photo key={now} src={photoUrl(now)} /> : <Flower key={now} size={330} turn={18} bloom />}{b.logo && <BizLogo biz={b} s={56} class="hl" />}<div><p class="cvp-t">{b.name}</p>{b.address && <p class="sm" style="margin-top:8px;color:var(--ti2)">{b.address}</p>}</div></section>
     <Sec>Логотип</Sec>
-    <div class="card row g12"><BizLogo biz={b} s={64} /><span class="grow"><span class="t2" style="display:block">{b.logo ? 'Твій логотип' : 'Замість літери'}</span><span class="sm dim" style="display:block;margin-top:2px">У застосунку й на сторінці запису</span></span></div>
+    <div class="card row g12"><BizLogo biz={b} s={64} /><span class="grow"><span class="t2" style="display:block">{b.logo ? 'Твій логотип' : 'Логотипу ще немає'}</span><span class="sm dim" style="display:block;margin-top:2px">У застосунку й на сторінці запису</span></span></div>
     <div class="row g8" style="margin-top:8px"><Btn kind="card" size="s" class="grow" icon="image" busy={busy === 'logo'} disabled={!!busy} onClick={pickLogo}>{b.logo ? 'Змінити' : 'Додати логотип'}</Btn>{b.logo && <Btn kind="card" size="s" class="grow red" icon="trash" disabled={!!busy} onClick={dropLogo}>Прибрати</Btn>}</div>
     {team.length > 0 && <><Sec>Обличчя команди</Sec><div class="card" style="padding:16px"><p class="sm dim" style="margin-bottom:14px;line-height:20px">Клієнти бачать ці фото, коли обирають майстра.</p><div class="fcs">{team.map(s => <FacePick key={s.id} a={a} s={s} size={64} label={s.name.split(/\s+/)[0]} />)}</div></div></>}
     <Sec>Обкладинка: своє фото</Sec>
