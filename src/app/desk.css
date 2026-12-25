@@ -1,0 +1,90 @@
+/* Компʼютер від 1100 px. Усі правила під .desk: на телефоні й планшеті цього класу немає.
+   Каркас: меню | головний екран | панель. Далі розкладка окремих екранів через клас .p-назва */
+.desk{--side:232px;--panel:372px;--pad:32px;display:grid;grid-template-columns:var(--side) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+@media(min-width:1280px){.desk{--side:264px;--panel:400px}}@media(min-width:1700px){.desk{--panel:440px;--pad:40px}}
+.desk>.sd{grid-column:1;grid-row:1/3}.desk>.off-b{grid-column:2;grid-row:1;padding-top:12px}.desk>.view{grid-column:2;grid-row:2;display:flex;min-width:0;height:100%}
+.desk .pane.off{display:none}.desk .pane.main{flex:1;min-width:0}
+.desk .pane.side{flex:none;width:var(--panel);border-left:1px solid var(--line);animation:dk-in .24s var(--ez)}@keyframes dk-in{from{opacity:0;transform:translateX(24px)}}
+
+/* меню */
+.sd{background:var(--card);display:flex;flex-direction:column;gap:16px;padding:24px 16px 20px;min-height:0;overflow-y:auto;border-right:1px solid var(--line)}[data-theme=light] .sd,[data-theme=light] .desk .pane.side{border-color:transparent}
+.sd-b{display:flex;align-items:center;gap:12px;padding:4px 8px;border-radius:20px;min-height:56px;flex:none}.sd-b .t2{line-height:20px}.sd-o{display:block;line-height:15px;margin-top:2px}
+.sd-new{flex:none;height:56px;border-radius:99px;background:var(--lem);color:var(--ti);display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600;transition:transform .15s var(--ez),box-shadow .2s}.sd-new:active{transform:scale(.97)}
+.sd-l{flex:1;display:flex;flex-direction:column;gap:4px}.sd-gap{flex:1;min-height:16px}
+.sd-i{display:flex;align-items:center;gap:14px;height:48px;flex:none;padding:0 16px;border-radius:99px;color:var(--ink2);font-weight:500;transition:background .2s,color .2s}.sd-i[aria-current]{background:var(--ink);color:var(--inv);font-weight:600}
+.sd-n{font-style:normal;font-size:12px;line-height:22px;min-width:22px;padding:0 6px;border-radius:99px;text-align:center;font-weight:700;background:var(--red);color:var(--card)}
+@media(hover:hover) and (pointer:fine){.sd-i:hover:not([aria-current]),.sd-b:hover{background:var(--hov);color:var(--ink)}.sd-new:hover:not([disabled]){box-shadow:inset 0 0 0 99px rgba(31,29,38,.06)}}
+
+/* вміст головного екрана: ліворуч від меню один і той самий відступ, поля не розтягуються */
+.desk .main{--cw:1160px}
+.desk .main>.scr>.hdr{padding:24px var(--pad) 8px;min-height:80px}.desk .main .hdr-t{font-size:28px;line-height:34px;font-weight:500}
+.desk .main>.scr>.scr-b{padding:28px var(--pad) 48px}.desk .main>.scr.has-bar>.scr-b{padding-top:12px}
+.desk .main>.scr>.scr-b>*{max-width:var(--cw)}.desk .scr-c{display:block}
+.desk .main>.scr>.scr-f{padding:14px var(--pad);border-radius:0;border-top:1px solid var(--line)}.desk .main>.scr>.scr-f>*{max-width:360px}
+.desk .scr-b{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+/* панель */
+.desk .side>.scr,.desk .mid>.scr{background:var(--card)}.desk .side .hdr,.desk .mid .hdr{padding:20px 20px 6px 24px;min-height:68px}.desk .side .hdr-t,.desk .mid .hdr-t{font-size:15px;line-height:20px;font-weight:600;letter-spacing:-.02em;color:var(--ink2)}
+.desk .side .hdr:has(>.rb),.desk .mid .hdr:has(>.rb){padding-left:20px}
+.desk .side .rb,.desk .mid .rb{background:var(--mut)}.desk :is(.side,.mid) .hdr .rb{width:44px;height:44px;box-shadow:none}
+.desk .side .scr-b,.desk .mid .scr-b{padding:6px 24px 24px}.desk :is(.side,.mid)>.scr>.scr-f{padding:16px 24px 20px;border-radius:0;border-top:1px solid var(--line)}
+.desk :is(.side,.mid) :is(.scr-c .card,.vrow,.svc,.chip:not([aria-pressed=true]),.press):not([class*=cv-]){box-shadow:inset 0 0 0 1.5px var(--line)}
+.desk :is(.side,.mid) .scr-c .card .vrow{box-shadow:none}
+/* запис у панелі */
+.vp-c{display:flex;align-items:center;gap:8px;margin-top:16px;padding:14px;border-radius:24px;background:var(--lil);color:var(--ti)}.vp-c .av{width:52px;height:52px;background:var(--card);color:var(--ink)}.vp-c .grow>.grow>span{display:block;overflow-wrap:anywhere}.vp-c .sm{color:var(--ti2);margin-top:2px}.desk .vp-c .rb{background:var(--glass);color:var(--ink)}
+.vp-r{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 4px;border-bottom:1px solid var(--line);text-align:left}.vp-r>.dim{flex:1;min-width:0;overflow-wrap:anywhere}.vp-v{flex:0 1 auto;max-width:62%;text-align:right;font-weight:600;overflow-wrap:anywhere}.vp-v>span{display:block}.vp-r>svg{color:var(--ink2)}button.vp-r:hover{color:var(--vio)}
+
+/* календар */
+.desk .cday{padding:0}.desk .cday-h{padding:0}.desk .ch{display:flex;align-items:center;gap:16px;padding:24px var(--pad) 12px}.desk .ch>header{flex:1;min-width:0;gap:12px}
+.desk .ch .h1{order:3;flex:0 1 auto;padding-left:4px;margin-right:auto}.desk .ch .ch-now{order:4;padding:0 18px}.desk .ch .rb{width:44px;height:44px}.desk .ch-v,.desk .ch-x{margin:0;flex:none;width:300px}.desk .ch-x{width:200px}
+.desk .ch.tight{gap:10px;padding-left:20px;padding-right:20px}.desk .ch.tight>header{gap:6px}.desk .ch.tight .h1{font-size:26px}.desk .ch.tight .ch-v{width:226px}.desk .ch.tight .ch-v button{padding:0 2px}
+.desk .cday-g{padding:0 calc(var(--pad) - 16px) 24px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.desk .cday-g::-webkit-scrollbar{display:block}
+.desk .chead{height:60px}.desk .chead>.wc{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;text-align:left;padding:4px 6px}.desk .wc .av{display:flex;font-size:14px;line-height:1;font-weight:600;color:inherit}.desk .wc b{font-size:15px;line-height:19px;color:var(--ink)}
+.desk .cbl{border-radius:14px}
+.desk .ch.tiny .h1{font-size:21px;padding-left:2px}.desk .ch.tiny .rb{width:40px;height:40px}.desk .ch.tiny .ch-v{width:206px}.desk .ch.tiny .ch-v button{font-size:13px;letter-spacing:-.045em}
+/* чиї записи */
+.wf{display:flex;flex-wrap:wrap;gap:8px;padding:0 var(--pad) 8px}.wf .chip{height:40px;padding:0 14px;max-width:180px}.wf i{width:12px;height:12px;border-radius:99px;flex:none}
+/* тиждень */
+.ww-h.nar>button{flex-direction:column;gap:0;padding:4px 0;text-align:center}.ww-h.nar b{font-size:20px;line-height:24px;margin:0!important}
+.ww-h{position:sticky;top:0;z-index:8;display:grid;grid-template-columns:60px repeat(7,minmax(0,1fr));background:var(--bg);padding:4px 16px 10px 0;gap:0}.ww-h>button{display:flex;align-items:center;gap:8px;min-width:0;margin:0 3px;padding:6px 8px;border-radius:16px;min-height:48px}.ww-h b{font-size:24px;line-height:28px;font-weight:500;letter-spacing:-.05em;flex:none}.ww-h>button>span{min-width:0;overflow:hidden}.ww-h span span,.ww-h small{display:block;font-size:12px;line-height:15px;font-weight:600;white-space:nowrap}.ww-h small{font-weight:500;color:var(--ink2)}.ww-h .now b{background:var(--lem);color:var(--ti);border-radius:99px;padding:0 8px;margin-left:-4px}
+.ww{position:relative;margin-top:8px;display:grid;grid-template-columns:60px repeat(7,minmax(0,1fr));padding-right:16px}.ww-d{position:relative;margin:0 3px;border-radius:14px}.ww-d.now{background:var(--card)}.ww-off{position:absolute;left:0;right:0;border-radius:12px;background:var(--hatch);opacity:.75;pointer-events:none}
+.ww-n{position:absolute;left:-3px;right:-3px;height:2px;border-radius:2px;background:var(--ink);z-index:3;pointer-events:none}.ww-t{position:absolute;left:9px;width:44px;margin-top:-11px;z-index:6;height:22px;border-radius:99px;background:var(--lem);color:var(--ti);font-size:12px;line-height:22px;font-weight:700;text-align:center}
+/* місяць */
+.wm-w{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:4px 16px 8px;background:var(--bg);font-size:13px;line-height:18px;font-weight:600;color:var(--ink2)}.wm-w>span{padding-left:10px}
+.wm{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:0 16px}.wm-d{position:relative;display:flex;flex-direction:column;gap:3px;min-width:0;overflow:hidden;padding:6px;border-radius:18px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}.wm-d.past{background:none}.wm-d.shut{background:var(--hatch)}.wm-d.out{background:none;box-shadow:none;color:var(--ink2);opacity:.6}
+.wm-o{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:28px;width:100%;padding:0 4px 0 0;border-radius:12px;flex:none}.wm-n{min-width:28px;height:28px;padding:0 6px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;flex:none}.shut .wm-n{background:var(--bg)}.now .wm-n{background:var(--lem);color:var(--ti)}
+.wm-v{display:flex;align-items:center;gap:6px;height:23px;flex:none;padding:0 8px;border-radius:8px;font-size:12px;line-height:16px;font-weight:500;min-width:0}.wm-v b{font-weight:700;flex:none}.wm-m{white-space:nowrap;font-size:12px;line-height:16px;font-weight:600;color:var(--ink2);padding:2px 8px;border-radius:8px;align-self:flex-start}
+.wm-p{position:absolute;right:6px;top:6px;width:28px;height:28px;border-radius:99px;background:var(--ink);color:var(--inv);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s}.wm-d:hover>.wm-p,.wm-p:focus-visible{opacity:1}
+@media(hover:hover) and (pointer:fine){.ww-h>button:hover,.wm-o:hover{background:var(--hov)}.wm-v:hover,.wm-m:hover{color:var(--vio);box-shadow:inset 0 0 0 1.5px var(--vio)}.wm-v[aria-pressed=true]:hover{color:var(--inv)}.desk .cbl:not(.off):hover{transform:none;box-shadow:0 0 0 2px var(--vio)}}
+
+/* сьогодні */
+.desk .p-today .btn.s{max-width:360px}.desk .p-today .td-l+.btn{max-width:none}
+.td2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px;align-items:start}.td2>div>:first-child{margin-top:20px!important}.td-l{background:var(--card);border-radius:28px;padding:18px 20px 12px}.desk .p-today .td-l+.btn{background:var(--mut)}
+.desk .open>.p-today .td2{grid-template-columns:minmax(0,1fr)}@media(min-width:1700px){.desk .open>.p-today .td2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
+/* клієнти: список | картка | запис */
+.desk .two>.p-clients{flex:none;width:clamp(336px,28vw,420px);border-right:1px solid var(--line)}.desk .two>.p-clients>.scr>.scr-b{padding:24px 20px 32px}
+.desk .mid{flex:1;min-width:0}.desk .two>.side{flex:1;width:auto}.desk .two>.side>.scr>*{max-width:600px}@media(min-width:1400px){.desk .two>.side{flex:none;width:var(--panel)}}
+.desk .cl[aria-current]{background:var(--ink);color:var(--inv)}.desk .cl[aria-current] .dim{color:inherit;opacity:.8}
+/* на великому екрані картка клієнта теж у дві колонки: хто це | його записи */
+.desk .mid>.scr>.scr-f>.btn{max-width:360px}@media(min-width:1700px){.desk .two:not(.open)>.mid .scr-c{columns:2;column-gap:24px;column-fill:auto}.desk .two:not(.open)>.mid .scr-c>*{break-inside:avoid}.desk .two:not(.open)>.mid .scr-c>h2{break-before:column;margin-top:0!important}.desk .two:not(.open)>.mid .scr-c>h2~h2{break-before:auto;margin-top:22px!important}}
+.dk-none{margin:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;padding:24px;max-width:340px}.dk-none .av{width:72px;height:72px;background:var(--lil2);color:var(--ink);margin-bottom:10px}
+
+/* розділи бізнесу. Вкладки, перемикачі й стрілки періоду не розтягуються */
+.desk .main .hdr{max-width:calc(var(--cw) + 2*var(--pad))}
+.desk .main .scr-c>.scroll-x{margin-left:0;margin-right:0;padding:0;flex-wrap:wrap}.desk .main .scr-c>.scroll-x>.chip.grow{flex:none;padding:0 22px}
+.desk .main .scr-c>.seg{max-width:360px}.desk .main .st-pg{width:360px;max-width:100%}
+.desk .main .scr-c>:is(.btn,div>.btn:only-child){max-width:360px}
+.desk :is(.p-news,.p-services,.p-team,.p-rooms,.p-reviews){--cw:760px}.desk :is(.p-service,.p-member,.p-room,.p-timeoff,.p-passtype,.p-passsell,.p-start){--cw:640px}
+.desk .p-biz .hub{grid-template-columns:repeat(auto-fill,minmax(176px,1fr))}.desk .p-works .wg{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.desk .p-stats .scr-c{display:grid;grid-template-columns:360px minmax(0,1fr);gap:0 24px;align-items:center}.desk .p-stats .scr-c>*{grid-column:1/-1}.desk .p-stats .scr-c>.seg{grid-column:1;width:100%}.desk .p-stats .scr-c>.st-pg{grid-column:2}
+.desk .p-stats .scr-c>.card{max-width:calc(50% - 12px)}
+/* дві колонки. Друга починається з названого розділу, а не «де вийде», тож ніщо не перескакує, коли вміст росте.
+   Поки поруч відкрита панель, місця лишається на одну */
+@media(min-width:1700px){.desk .main{--two:2}}.desk .view:not(.open)>.main{--two:2}
+.desk :is(.p-stats,.p-money,.p-pay)>.scr>.scr-b>.scr-c>div:not(.seg,.st-pg,.card),.desk :is(.p-settings,.p-passes,.p-prepay,.p-schedule,.p-share,.p-look)>.scr>.scr-b>.scr-c{columns:var(--two,auto);column-gap:24px;column-fill:auto}
+.desk .main :is(.scr-c,.scr-c>div)>*{break-inside:avoid}
+.desk :is(.p-schedule,.p-passes,.p-look) .scr-c>:is(.scroll-x:first-child,.seg,.cvp,p:first-child){column-span:all;margin-bottom:16px}
+.desk :is(.p-money,.p-pay,.p-share,.p-schedule) .b-sec,.desk :is(.p-stats,.p-passes,.p-prepay,.p-look) .b-sec~.b-sec,.desk .p-settings .b-sec~.b-sec~.b-sec{break-before:column}
+.desk :is(.p-money,.p-pay,.p-share,.p-schedule) .b-sec~.b-sec,.desk :is(.p-stats,.p-passes,.p-prepay,.p-look) .b-sec~.b-sec~.b-sec,.desk .p-settings .b-sec~.b-sec~.b-sec~.b-sec{break-before:auto}
+.desk .view:not(.open)>:is(.p-money,.p-pay,.p-share,.p-schedule) .b-sec:not(.b-sec~.b-sec){margin-top:0}
+.desk .view:not(.open)>:is(.p-stats,.p-passes,.p-prepay,.p-look) .b-sec~.b-sec:not(.b-sec~.b-sec~.b-sec),.desk .view:not(.open)>.p-settings .b-sec~.b-sec~.b-sec:not(.b-sec~.b-sec~.b-sec~.b-sec){margin-top:0}

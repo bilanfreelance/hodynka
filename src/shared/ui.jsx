@@ -33,8 +33,10 @@ export function Field({ label, as: T = 'input', value, onInput, error, children,
 // ---------- кнопка «Назад» (Android, Esc) ----------
 const backs = [];
 export function useBack(fn, on = true) { const r = useRef(fn); r.current = fn; useEffect(() => { if (!on) return; const f = () => r.current(); backs.push(f); return () => { const i = backs.indexOf(f); if (i >= 0) backs.splice(i, 1); }; }, [on]); }
+/** Скільки обробників «назад» зараз діє */
+export const backsDepth = () => backs.length; let esc = false; /** «Назад» натиснули клавішею Esc */ export const isEsc = () => esc;
 export const goBack = () => { const f = backs[backs.length - 1]; if (!f) return false; return f() !== false; };
-if (typeof window !== 'undefined') { window.__back = goBack; window.addEventListener('keydown', e => { if (e.key === 'Escape' && backs.length) { e.preventDefault(); goBack(); } }); }
+if (typeof window !== 'undefined') { window.__back = goBack; window.addEventListener('keydown', e => { if (e.key === 'Escape' && backs.length) { e.preventDefault(); esc = true; try { goBack(); } finally { esc = false; } } }); }
 
 /** Шторка знизу. footer: кнопки. Закривається фоном, «Назад», Esc */
 export function Sheet({ title, onClose, footer, children, sub }) {
