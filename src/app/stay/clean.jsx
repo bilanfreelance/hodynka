@@ -1,0 +1,18 @@
+// Прибирання: що прибрати сьогодні, до котрої години й на скількох гостей.
+import { rpc } from '../../shared/api.js'; import { time } from '../../shared/dates.js'; import { Btn, Empty, Icon, Skeleton, cx, toast } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx'; import { Retry, act, dayTitle } from '../day/util.jsx';
+import { ICON, near, nights, useStays, whoText } from './dates.jsx';
+
+/** Позначити місце прибраним (або навпаки), з кнопкою «Повернути» */
+export async function cleanDone(app, id, name, clean = true) { const f = c => act(() => rpc('unit_clean', { p_unit_id: id, p_clean: c })); if (!await f(clean)) return; app.touch(); if (clean) toast(`${name}: прибрано`, ['Повернути', async () => { if (await f(false)) app.touch(); }]); else toast(`${name}: у списку на прибирання`); }
+/** Коли сюди заїдуть: [текст, чи сьогодні] */
+const till = (c, today) => !c.next_at ? ['Нових заїздів поки немає', false] : c.next_at.slice(0, 10) <= today ? [`Встигнути до ${time(c.next_at)}`, true] : [`Наступний заїзд ${near(c.next_at.slice(0, 10), today).replace(/ (?=\S+$)/, '\u00a0')} о\u00a0${time(c.next_at)}`, false];
+export function CleanRow({ c }) {
+  const app = useApp(), { today } = app, [t, hot] = till(c, today), dirty = c.state === 'dirty';
+  return <div class={cx('sy-cl', hot && 'hot')}><span class="av" style={{ background: dirty ? 'var(--blu)' : 'var(--mut)', color: dirty ? 'var(--ti)' : 'var(--ink2)' }}><Icon n={ICON(c.kind)} s={20} /></span><span class="grow"><span class="t2">{c.unit}</span><span class="sm"><b>{t}</b></span>{c.next_guests > 0 && <span class="sm dim">{hot ? 'Заїде' : 'Приїде'} {whoText(c.next_guests, c.next_kids)}</span>}{!dirty && <span class="sm dim">Гості ще тут, виїзд до {time(c.free_at)}</span>}</span>{dirty && <Btn size="xs" icon="check" onClick={() => cleanDone(app, c.unit_id, c.unit)}>Готово</Btn>}</div>;
+}
+export function Clean() {
+  const app = useApp(), { today } = app, [d, e, reload] = useStays(today, today), a = (d?.clean || []).filter(c => c.state === 'dirty'), b = (d?.clean || []).filter(c => c.state !== 'dirty'), sec = (t, l) => l.length > 0 && <><h2 class="t1 nh">{t}</h2><div class="col g8">{l.map(c => <CleanRow key={c.unit_id} c={c} />)}</div></>;
+  return <Screen back title="Прибирання" class="ln"><p class="sm dim" style="padding:0 4px">{dayTitle(today, today)}</p>{!nights(app.cfg).length ? <Empty icon="broom" title="Тут поки порожньо" text="Прибирання зʼявиться, коли в закладі будуть місця, які здають подобово." /> : !d ? e ? <Retry e={e} onClick={reload} /> : <Skeleton h={88} n={3} /> : <>{!a.length && !b.length && !d.cleaned.length && <Empty icon="broom" title="Усе чисто" text="Коли гості виїдуть, місце саме зʼявиться тут." />}
+    {!a.length && (b.length > 0 || d.cleaned.length > 0) && <div class="sy-all"><Icon n="check" s={22} /><span class="t2">Зараз усе прибрано</span></div>}{sec('Можна прибирати', a)}{sec('Звільняться сьогодні', b)}
+    {d.cleaned.length > 0 && <><h2 class="t1 nh">Уже прибрано</h2><div class="card" style="padding:4px 16px">{d.cleaned.map((c, i) => { const u = app.cfg.business.units.find(x => x.id === c.unit_id); return <div key={c.unit_id} class="row g12" style={{ minHeight: 56, borderTop: i ? '1px solid var(--line)' : 0 }}><Icon n="check" s={18} /><span class="grow"><span class="t2 cut" style="display:block">{u?.name}</span><span class="sm dim">{[`о ${time(c.at)}`, c.by].filter(Boolean).join(', ')}</span></span><Btn kind="sec" size="xs" onClick={() => cleanDone(app, c.unit_id, u?.name, false)}>Повернути</Btn></div>; })}</div></>}</>}</Screen>;
+}

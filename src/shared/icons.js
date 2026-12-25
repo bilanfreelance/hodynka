@@ -41,6 +41,7 @@ export const ICONS = {
   percent: '<path d="M18 6 6 18"/><circle cx="7.500" cy="7.500" r="2.500"/><circle cx="16.500" cy="16.500" r="2.500"/>',
   coins: '<ellipse cx="9.500" cy="7" rx="5.500" ry="2.500"/><path d="M4 7v5c0 1.400 2.500 2.500 5.500 2.500M15 7v2.500M4 12v4.500C4 17.900 6.500 19 9.500 19"/><ellipse cx="15" cy="12.500" rx="5" ry="2.300"/><path d="M10 12.500v4.700c0 1.300 2.200 2.300 5 2.300s5-1 5-2.300v-4.700"/>',
   hourglass: '<path d="M7 4h10M7 20h10M8 4v3.500L12 12l4-4.500V4M8 20v-3.500L12 12l4 4.500V20"/>',
+  undo: '<path d="M8.500 5 4.500 9l4 4M4.500 9H14a5 5 0 0 1 0 10h-4"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
  "home": "<path d=\"M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z\"/>",
  "calendar": "<rect x=\"4\" y=\"5.5\" width=\"16\" height=\"14.5\" rx=\"3\"/><path d=\"M4 10.5h16M8.5 3.5v4M15.5 3.5v4\"/>",

@@ -1,36 +1,36 @@
 // Календар: день, тиждень, місяць. Стан живе в mem, щоб «Назад» із запису повертало туди ж.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { rpc } from '../../shared/api.js'; import { MONG, WD, addDays, addMonths, cnt, dayNum, daysInMonth, diffDays, dm, dur, full, hm, initials, mins, monday, money, monthTitle, time, toUtc, wd } from '../../shared/dates.js';
-import { Btn, Field, Icon, Round, Segmented, Sheet, Skeleton, cx, tint, toast } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Nav } from '../frame.jsx'; import { WideMonth, WideWeek } from './wide.jsx';
+import { Btn, Field, Icon, Round, Segmented, Sheet, Skeleton, cx, tint, toast } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Nav } from '../frame.jsx'; import { WideMonth, WideWeek } from './wide.jsx'; import { Places } from '../stay/grid.jsx'; import { hasVisits, nights, unitsOf } from '../stay/dates.jsx';
 import { Ava, Menu, MonthSheet, Pill, Retry, act, blocks, cash, columns, dayTitle, lowTitle, first, inWords, isOver, lanes, mem, minsLeft, openAt, paidSum, services, span, swipe, tintOf, useCal, who } from './util.jsx';
 
 const VIEWS = [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']];
 const KIND = { timeoff: ['sun', 'Не працює'], block: ['clock', 'Заблоковано'], break: ['clock', 'Перерва'] };
-export const live = d => (d?.visits || []).filter(v => v.status !== 'waitlisted');
+/** Записи для показу. Сауна чи чан разом із проживанням приходять у blocks (kind 'stay'): тут вони стають звичайними записами, що відкривають бронювання */
+export const live = d => [...(d?.visits || []).filter(v => v.status !== 'waitlisted'), ...stayHours(d)];
+const stayHours = d => { const by = new Map(); for (const b of d?.blocks || []) if (b.kind === 'stay') { const k = b.visit_id + b.local_start.slice(0, 10), i = { item_id: b.id, service: 'Разом із проживанням', starts_at: b.local_start + ':00Z', ends_at: b.local_end + ':00Z', resources: [{ id: b.resource_id, kind: 'room', name: '' }] }, v = by.get(k); if (v) { v.items.push(i); if (b.local_end > v.local_end) v.local_end = b.local_end; } else by.set(k, { part: true, visit_id: b.visit_id, status: 'confirmed', client_name: b.reason || 'Проживання', local_start: b.local_start, local_end: b.local_end, starts_at: i.starts_at, ends_at: i.ends_at, total: 0, items: [i] }); } return [...by.values()]; };
 export function Calendar() {
-  const { cur, today, wide } = useApp(), [s, setS] = useState(() => cur.p.date && mem.cal?.from !== cur.k ? { view: cur.p.view || 'day', date: cur.p.date } : mem.cal || { view: 'day', date: today });
+  const { cur, cfg, today, wide } = useApp(), def = nights(cfg).length ? 'places' : 'day', [s, setS] = useState(() => cur.p.date && mem.cal?.from !== cur.k ? { view: cur.p.view || def, date: cur.p.date } : mem.cal || { view: def, date: today });
   const set = p => setS(x => { const y = { move: 0, ...x, ...p, from: cur.k }; if (!('move' in p)) y.move = 0; mem.cal = y; return y; });
   useEffect(() => { mem.cal = { ...mem.cal, ...s, from: cur.k }; mem.onCal?.(); }, [s.view, s.date]);
-  const V = (CALS.find(c => c[0] === s.cal) || CALS[0])[2]; return <V s={s} set={set} />;
+  const V = { places: unitsOf(cfg).length ? Places : Day, day: Day, week: wide ? WideWeek : Week, month: wide ? WideMonth : Month }[s.view] || Day; return <V s={s} set={set} />;
 }
-const Visits = ({ s, set }) => { const { wide } = useApp(), V = { day: Day, week: wide ? WideWeek : Week, month: wide ? WideMonth : Month }[s.view] || Day; return <V s={s} set={set} />; };
-/** Види календаря: [ключ, назва, екран({ s, set })]. Щойно тут буде другий рядок (сітка місць оренди), у шапці самі зʼявляться вкладки.
- *  Екран малює Head сам, тож шапка й перемикач лишаються на місці */
-const CALS = [['visits', 'Записи', Visits]];
-/** Шапка календаря: назва періоду зі стрілками, під нею День / Тиждень / Місяць. Однакова в усіх трьох, тому перемикач не рухається.
+/** Види календаря для цього закладу: з орендою першими «Місця», а коли є лише ночі, інших видів немає */
+const viewsOf = cfg => !unitsOf(cfg).length ? VIEWS : hasVisits(cfg) ? [['places', 'Місця'], ...VIEWS] : [];
+/** Шапка календаря: назва періоду зі стрілками, під нею День / Тиждень / Місяць. Однакова в усіх видах, тому перемикач не рухається.
  *  На компʼютері все в один рядок; short: назва, коли поруч відкрита панель і місця мало. pick(дата): назва відкриває вибір дня */
 export function Head({ title, short, what, on, s, set, pick, home, class: c }) {
   const { cfg, wide } = useApp(), [sheet, open] = useState(false), el = useRef(), [w, setW] = useState(0);
   useLayoutEffect(() => { if (!wide) return; const f = () => setW(el.current?.clientWidth || 0); f(); const o = new ResizeObserver(f); o.observe(el.current); return () => o.disconnect(); }, [wide]);
-  const tight = wide && w < (home ? 900 : 780), t = tight && short || title, name = pick ? <button type="button" class="cut ch-t" aria-label={`${s.view === 'day' ? full(s.date) : monthTitle(s.date)}, обрати дату`} onClick={() => open(true)}>{t}</button> : t, tabs = CALS.length > 1 && <div class="ch-x"><Segmented label="Який календар" value={s.cal || CALS[0][0]} options={CALS} onChange={cal => set({ cal })} /></div>;
-  return <div class={cx('ch', tight && 'tight', tight && w < 560 && 'tiny', c)} ref={el}><header class="row g8" style="height:48px"><h1 class="h1 grow cut">{name}</h1><Arrows what={what} on={on} />{wide && home && !(tight && w < 640) && <button type="button" class="chip ch-now" onClick={home}>Сьогодні</button>}</header>{wide && tabs}<div class="ch-v"><Views s={s} set={set} /></div>{!wide && tabs}
+  const tight = wide && w < (home ? 900 : 780), t = tight && short || title, name = pick ? <button type="button" class="cut ch-t" aria-label={`${s.view === 'day' ? full(s.date) : monthTitle(s.date)}, обрати дату`} onClick={() => open(true)}>{t}</button> : t, views = viewsOf(cfg);
+  return <div class={cx('ch', tight && 'tight', tight && w < 560 && 'tiny', c)} ref={el}><header class="row g8" style="height:48px"><h1 class="h1 grow cut">{name}</h1><Arrows what={what} on={on} />{wide && home && !(tight && w < 640) && <button type="button" class="chip ch-now" onClick={home}>Сьогодні</button>}</header>{views.length > 1 && <div class={cx('ch-v', views.length > 3 && 'four')}><Views s={s} set={set} views={views} /></div>}
     {sheet && <MonthSheet value={s.date} onPick={pick} closed={x => !openAt(cfg, null, x).length} onClose={() => open(false)} />}</div>;
 }
-export const Views = ({ s, set }) => <Segmented label="Вигляд календаря" value={s.view} options={VIEWS} onChange={view => set({ view, scroll: undefined })} />;
+export const Views = ({ s, set, views = VIEWS }) => <Segmented label="Вигляд календаря" value={s.view} options={views} onChange={view => set({ view, scroll: undefined })} />;
 const Arrows = ({ what, on }) => <><Round icon="back" label={`Попередній ${what}`} onClick={() => on(-1)} /><Round icon="next" label={`Наступний ${what}`} onClick={() => on(1)} /></>;
 /** Робочі межі доби для показу, у хвилинах, рівні години */
 export function bounds(cfg, cols, dates, bl) { let a = 1440, b = 0; for (const d of dates) for (const id of [null, ...cols.map(c => c.id)]) for (const r of openAt(cfg, id === 'none' ? null : id, d)) { a = Math.min(a, r[0]); b = Math.max(b, r[1]); } if (a >= b) { a = 540; b = 1140; } for (const x of bl) { a = Math.min(a, x.a); b = Math.max(b, Math.min(1440, x.b)); } return [Math.floor(a / 60) * 60, Math.ceil(b / 60) * 60]; }
-export const cutBlocks = (list, date) => (list || []).filter(b => b.local_start.slice(0, 10) <= date && b.local_end > date + 'T00:00').map(b => ({ ...b, a: b.local_start.slice(0, 10) < date ? 0 : mins(b.local_start), b: b.local_end.slice(0, 10) > date ? 1440 : mins(b.local_end) }));
+export const cutBlocks = (list, date) => (list || []).filter(b => b.kind !== 'stay' && b.local_start.slice(0, 10) <= date && b.local_end > date + 'T00:00').map(b => ({ ...b, a: b.local_start.slice(0, 10) < date ? 0 : mins(b.local_start), b: b.local_end.slice(0, 10) > date ? 1440 : mins(b.local_end) }));
 
 // ---------- день ----------
 function Day({ s, set }) {

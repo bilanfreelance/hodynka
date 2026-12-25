@@ -123,7 +123,7 @@ line   = {t,n,price|null,sum,kind:'night'|'weekend'|'season'|'guest'|'clean'|'pa
 - `desk.jsx`: бічне меню `Side` і `Desk`, що розкладає стос на головний екран і панелі. Кожен екран отримує свої `cur` і `go`, тож екранам не треба знати, де вони намальовані. `shown.visit` і `shown.client`: що зараз відкрито в панелі.
 - Пункт меню додається в `NAV` (`frame.jsx`), він одразу є і на телефоні, і на компʼютері.
 - `desk.css`: усе під `.desk`. Екран має клас `.p-назва`, його вміст лежить у `.scr-c` (на телефоні `display:contents`). Дві колонки: додай назву екрана до списків наприкінці файла, друга колонка починається з указаного за рахунком `.b-sec`.
-- Календар: `day/wide.jsx` (тиждень і місяць), спільна шапка `Head` у `day/calendar.jsx`. Новий вид, наприклад сітка місць оренди: ще один рядок у `CALS` і компонент `({ s, set })`, який малює `Head`. Вкладки «Записи / …» зʼявляться самі, щойно видів стане два.
+- Календар: `day/wide.jsx` (тиждень і місяць), спільна шапка `Head` у `day/calendar.jsx`. Види перелічує `viewsOf(cfg)`, компоненти лежать у `V`: `({ s, set })`, шапку малює `Head`. Вид `places` (сітка місць) стоїть першим, коли в закладі є подобові місця.
 - Адреса на компʼютері показує поточний екран: `?go=calendar&d=2026-12-28&v=week`, `?go=client&id=…`, `?visit=…`, для кількох бізнесів ще `b=`. Ці ж посилання працюють і на телефоні.
 **Де що лежить.** `app_config.business`: `units, seasons, addons, packages, territory` (ключів немає, якщо в закладу немає місць). `get_public_business`: `units` (без схованих і без полів команди), `addons, packages, territory|null` (так само лише коли є видимі місця). Погодинні місця є й у публічних `services`.
 
@@ -141,12 +141,19 @@ line   = {t,n,price|null,sum,kind:'night'|'weekend'|'season'|'guest'|'clean'|'pa
 - `app_stays(p_business_id,p_from,p_to)` (до 100 днів) → `{today, stays:[візит, як у app_calendar, зі stay], blocks:[{id,unit_id,local_start,local_end,reason}], hours:[{visit_id,unit_id,local_start,local_end,client_name,stay:bool}], clean:[{unit_id,unit,kind,state:'dirty'|'today',free_at,next_at,next_guests,next_kids}], cleaned:[{unit_id,at,by}]}`. `clean` і `cleaned` завжди про сьогодні. Хто бачить лише своє, дістає `stays` як `{visit_id,status,local_start,local_end,stay}` без імен і грошей.
 - `app_calendar`: ночей і їхніх блокувань тут більше немає; сауна, заброньована разом із ночами, приходить у `blocks` як `{kind:'stay',visit_id,…}` (зняти не можна, відкриває візит).
 - `staff_stay(p_business_id,p_client,p,p_idempotency_key?,p_expected_total?,p_staff_notes?)`: мінімум ночей, гостей і час можна порушити (`warn` у `stay_quote`), зайняті дати ні.
-- `stay_state(p_visit_id,{state?,deposit_state?})`; `out` = у список на прибирання. Минув час виїзду, а ніхто не натиснув: база закриває сама.
+- `stay_state(p_visit_id,{state?,deposit_state?})`; `out` = у список на прибирання. Минув час виїзду, а ніхто не натиснув: база закриває сама. `in` знімає з місця позначку «прибрати»: якщо гості вже всередині, прибирати нема чого.
 - `unit_clean(p_unit_id,p_clean=true)`: будь-хто з команди. `block_unit(p_unit_id,p_from,p_to,p_reason?)` → `{timeoff_ids,affected_visits}`: за ніч ночі `[from,to)`, за годину дні включно або `"2026-08-01T10:00"`; зняти `remove_timeoff`.
 - Власник і адміністратор: `save_unit | save_season | save_addon | save_package (p_business_id,p)` → `{id}` (`save_unit` ще `ids`): без `id` створює, чого немає в `p`, те не змінює, `new_id` захищає від подвійного натискання; для нового місця досить `{kind}`, `count` до 100 однакових. `delete_unit | delete_season | delete_addon | delete_package (p_id)`. `delete_unit` відмовить (`UNIT_HAS_STAYS`), поки є майбутні бронювання: сховай через `hidden`.
 - `start_business(…, p_units)`: «що у вас є» при реєстрації, `["cabin","sauna"]` або `[{kind,count,…поля unit}]`.
 - Фото: місце `<business>/unit-….jpg`, план території `<business>/map-….jpg`, далі як інші фото.
 - Синхронізація з Booking і Airbnb: місце лишено (`stays.channel`, `ext_ref`), самої синхронізації немає.
+## Оренда в застосунку: сітка, карта, прибирання (src/app/stay)
+- Без місць за ніч нічого з цього не видно. `dates.jsx`: спільне (`unitsOf`, `nights`, `hourly`, `useStays(from,to)`, `useQuote`, `DatesField`, `Lines`, `Count`, тексти). `grid.jsx`: вид календаря `places`. `visit.jsx`: проживання всередині звичайного екрана візиту. `today.jsx`: заїзди, виїзди, прибирання на «Сьогодні».
+- Екрани: `go('territory')` (карта, лише адміністратор і власник), `go('clean')` (прибирання, уся команда), `go('new', { kind: 'stay', unit_id?, date?, to?, client? })`, `go('new', { kind: 'hour', roomId?, date? })`, `go('new', { kind: 'visit' })`. Без `kind` екран сам питає, що створюємо, якщо видів більше одного.
+- Блок календаря з `kind:'stay'` (години в межах проживання) відкриває візит проживання.
+- Карта: `save_business({territory})` і `save_unit({id,map})`. Фото має імʼя `map-…`, зайві прибирає сам екран. Незбережене захищає `useGuard`.
+- `dev/shot.mjs`: дії `drag` (миша), `touch` (палець), `key`. Точки у пікселях вікна або код, що їх повертає; третій аргумент `hold` не відпускає.
+
 ## Додатково (019_extra): Telegram, друзі, сертифікат, посилання на відгуки, точка, підказки
 Усе лежить під ключем `extra` в `app_config.business`, `get_public_business` і візиті. Зберігає `save_business(p.extra = {friend_on, friend_percent 1..50, google|null, insta|null, point:{lat,lng}|null})`; знижку для друзів міняє лише власник. Помилки: `BAD_LINK`, `CERT_FORMAT`, `TELEGRAM_OFF`, `NO_REWARD`.
 - **Точка** належить адресі: змінили адресу, і точка ховається (`point_old:true`), доки її не поставлять знову. У візит вона потрапляє лише для листів (service_role), решта бере `business.extra.point`. У базі: `internal.point(location)`. Посилання: `routeUrl` із `shared/map.jsx`. Плитки й пошук адреси: `TILES`, `GEOCODE` у `shared/config.js`.

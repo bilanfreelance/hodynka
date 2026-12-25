@@ -13,7 +13,7 @@ export const act = async (fn, ok) => { try { const r = await fn(); ok && toast(o
 
 // ---------- дані календаря з кешем ----------
 const KEYS = 'hdk.c.calkeys', ck = (b, f, t) => `cal.${b}.${f}.${t}`;
-const remember = k => { const l = (store.get(KEYS) || []).filter(x => x !== k); l.push(k); while (l.length > 14) store.set('hdk.c.' + l.shift(), null); store.set(KEYS, l); };
+export const remember = k => { const l = (store.get(KEYS) || []).filter(x => x !== k); l.push(k); while (l.length > 14) store.set('hdk.c.' + l.shift(), null); store.set(KEYS, l); };
 /** Одразу поправити збережені дні після зміни запису: patch = null прибирає його */
 export function patchVisit(id, patch) { for (const k of store.get(KEYS) || []) { const c = store.get('hdk.c.' + k); if (!c?.visits?.some(v => v.visit_id === id)) continue; store.set('hdk.c.' + k, { ...c, visits: patch ? c.visits.map(v => v.visit_id === id ? { ...v, ...patch } : v) : c.visits.filter(v => v.visit_id !== id) }); } }
 export function useCal(from, to) {
@@ -53,7 +53,8 @@ export function columns(cfg, seesAll, visits = []) {
   const kids = r => r?.child_ids?.length ? r.child_ids : r ? [r.id] : [], lvl = s => post(cfg, s);
   const cols = [], add = (id, kind, name, sub, ti) => { if (!cols.some(c => c.id === id)) cols.push({ id, kind, name, sub, ti }); };
   (cfg.staff || []).forEach((s, i) => { if (s.active && (seesAll || s.id === cfg.me.resource_id)) add(s.id, 'staff', s.name, lvl(s), i); });
-  const rent = (cfg.services || []).filter(s => s.active && !s.needs_staff);
+  // Місця за ніч мають свою сітку (stay/grid.jsx), у колонках дня лишаються погодинні
+  const night = new Set((cfg.business.units || []).filter(u => u.by === 'night').map(u => u.service_id)), rent = (cfg.services || []).filter(s => s.active && !s.needs_staff && !night.has(s.id));
   if (rent.length && seesAll) { const want = new Set(rent.flatMap(s => s.room_ids || [])); (cfg.rooms || []).filter(r => r.active && (!want.size || want.has(r.id))).flatMap(kids).forEach(id => { const r = cfg.rooms.find(x => x.id === id), i = cfg.rooms.indexOf(r); if (r?.active) add(id, 'room', r.name, '', i); }); }
   // Записи до тих, кого вже прибрали, теж мають бути видні
   visits.forEach(v => v.items.forEach(it => { const st = it.resources.filter(r => r.kind === 'staff'); if (st.length) return st.forEach(r => { if (!cols.some(c => c.id === r.id)) { const i = cfg.staff.findIndex(s => s.id === r.id); add(r.id, 'staff', r.name, lvl(cfg.staff[i]), i < 0 ? 4 : i); } });
