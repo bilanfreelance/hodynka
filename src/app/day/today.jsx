@@ -2,7 +2,7 @@ import { BizLogo, Flower, Photo, coverClass, isPhoto, photoUrl } from '../../sha
 import { useState } from 'preact/hooks';
 import { addDays, cnt, dm, full, money, plural, relDay, time } from '../../shared/dates.js';
 import { Btn, Icon, Round, Skeleton } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx';
-import { Ava, Pill, Retry, cash, first, inWords, isOver, mem, minsLeft, openText, paidSum, place, services, shareLink, span, tel, tintOf, useCal, vocative, who } from './util.jsx'; import { useNews } from './news.jsx'; import { IphoneHint } from '../webpush.jsx'; import { BizPick } from '../desk.jsx'; import { WaitHint } from '../waitlist/index.jsx'; import { StayToday, useStayDay } from '../stay/today.jsx'; import { hasVisits, range } from '../stay/dates.jsx';
+import { Ava, Pill, Retry, cash, first, inWords, isOver, mem, minsLeft, openText, paidSum, place, services, shareLink, span, tel, tintOf, useCal, vocative, who } from './util.jsx'; import { useNews } from './news.jsx'; import { IphoneHint } from '../webpush.jsx'; import { BizPick } from '../desk.jsx'; import { AskHint } from '../qr/asks.jsx'; import { WaitHint } from '../waitlist/index.jsx'; import { StayToday, useStayDay } from '../stay/today.jsx'; import { hasVisits, range } from '../stay/dates.jsx';
 
 export function Requests({ list }) {
   const { go, today, cfg } = useApp(); if (!list.length) return null;
@@ -41,7 +41,7 @@ export function Today() {
   const side = wide && !only && (rest.length > 0 ? plan('Далі сьогодні', rest) : near ? <>{plan(`Записи: ${relDay(soon.local_start, today).toLowerCase()}`, near)}{openDay}</> : <section class="td-l"><h2 class="t1">{next ? 'Далі сьогодні' : 'Найближчі записи'}</h2><p class="sm dim" style="margin-top:8px">{next ? 'Після цього запису на сьогодні більше нікого.' : 'На найближчі дні записів ще немає.'}</p></section>);
   const main = d && <>
       <Requests list={[...all, ...(st.d?.stays || []).filter(v => v.client_name)].filter(v => v.status === 'cancel_requested' && !(v.local_end <= now))} />
-      <WaitHint /><IphoneHint />
+      <AskHint /><WaitHint /><IphoneHint />
       {st.on && <StayToday st={st} />}
       {(list.length > 0 || (st.x.in.length > 0 && seesAll)) && <Tiles list={list} stays={st.x.in} seesAll={seesAll} now={now} />}
       {next && <Next v={next} now={now} />}

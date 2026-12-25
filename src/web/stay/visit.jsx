@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { store } from '../../shared/api.js'; import { Btn, Icon, Skeleton, toast } from '../../shared/ui.jsx'; import { addDays, diffDays, dm, dur as len, full, money, plural } from '../../shared/dates.js'; import { routeUrl } from '../../shared/map.jsx';
 import { bookUrl, call, copy, mapUrl, nb, outside, span, useData } from '../lib.js'; import { Clock, Head, Hero } from '../parts.jsx'; import { Pay } from '../visit.jsx'; import { payLine } from '../extra/pay.jsx';
-import { Guests, Lines, Near, at, errStay, kindIcon, nights, people, useAsk, why } from './kit.jsx'; import { Dates, dropDays } from './calendar.jsx'; import { inside } from './place.jsx'; import { Tail } from './tail.jsx';
+import { Guests, Lines, Near, at, errStay, kindIcon, nights, people, useAsk, why } from './kit.jsx'; import { Dates, dropDays } from './calendar.jsx'; import { inside } from './place.jsx';
 
 const route = (v, biz) => biz?.extra?.point ? routeUrl(biz.extra.point) : v.address ? mapUrl(v.business, v.address) : null;
 
@@ -65,7 +65,7 @@ function Change({ v, biz, token, now, close, moved, stale }) {
 
 /** Усе, чим сторінка бронювання відрізняється від сторінки запису */
 export const StayVisit = {
-  Details, Change, Arrival, Tail,
+  Details, Change, Arrival,
   when: v => span(v.stay.from, v.stay.to), again: v => bookUrl(v.slug) + '&u=' + v.stay.unit_id,
   title: { new: <>Вас<br />чекають</>, moved: <>Бронювання<br />змінено</>, past: <>Дякуємо,<br />що були</>, gone: <>Бронювання<br />скасовано</> },
 };

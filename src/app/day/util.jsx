@@ -78,9 +78,9 @@ export function lanes(list, min = 20) {
 }
 // total = платить клієнт за цей візит (без знижки й абонемента); prepaid = частина total, яку вже внесли онлайн
 /** Скільки ще взяти на місці */
-export const toPay = v => Math.max(0, (v.total || 0) - (v.prepaid || 0));
+export const toPay = v => Math.max(0, (v.total || 0) - (v.prepaid || 0) - (v.taken || 0));
 /** Скільки грошей за візит уже є */
-export const got = v => v.paid ? v.total || 0 : Math.min(v.prepaid || 0, v.total || 0);
+export const got = v => v.paid ? v.total || 0 : Math.min((v.prepaid || 0) + (v.taken || 0), v.total || 0);
 /** Каса дня: усе, що мають заплатити, а з неприходу лише те, що справді лишилося */
 export const cash = l => l.reduce((s, v) => s + (v.status === 'no_show' ? got(v) : v.total || 0), 0);
 export const paidSum = l => l.reduce((s, v) => s + got(v), 0);
