@@ -61,7 +61,7 @@
 @media(hover:hover) and (pointer:fine){.hub-c:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 1.5px var(--vio),var(--shd)}.hub-c:hover:active{transform:scale(.97)}}
 
 /* контур: картки й білі кнопки видно на світлому тлі */
-:is(.b-scr,.ln)>.scr-b :is(.card:not(.btn),.st-pg>.rb,.st-tiles>div),:is(.b-scr,.ln)>.scr-b>:not(.card) .chip:not([aria-pressed=true],[aria-current=page],.mut *,.sv-i),.scr-h>.rb,.b-rule{box-shadow:inset 0 0 0 1.5px var(--line)}.btn.card,.ln>.hdr .row>.rb,.sheet .bd>.card:not(.btn),.sheet .bd .g8>.card:not(.btn),.sheet .b-chips:not(.mut)>.chip:not([aria-pressed=true]){box-shadow:inset 0 0 0 1.5px var(--line)}.b-dash{border-color:var(--fl)}
+:is(.b-scr,.ln)>.scr-b :is(.card:not(.btn),.st-pg>.rb,.st-tiles>div),:is(.b-scr,.ln)>.scr-b>:not(.card) .chip:not([aria-pressed=true],[aria-current=page],.mut *,.sv-i),.scr-h>.rb,.b-rule{box-shadow:inset 0 0 0 1.5px var(--line)}.btn.card,.ln>.hdr .row>.rb,.sheet .bd>.card:not(.btn),.sheet .bd .g8>.card:not(.btn),.sheet .chip:not([aria-pressed=true],.mut *,.day *){box-shadow:inset 0 0 0 1.5px var(--line)}.b-dash{border-color:var(--fl)}
 .btn.add{padding:0 18px 0 14px;gap:6px}.btn.soft{background:var(--lil);color:var(--ti);padding:0 14px 0 10px;gap:6px}
 
 /* список послуг */

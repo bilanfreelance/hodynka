@@ -55,9 +55,9 @@ const Prepay = ({ a }) => {
   const b = a.cfg.business, [s, e, reload, set] = useLoad(() => rpc('prepay_settings', { p_business_id: a.biz.id }), [a.biz.id, a.rev]), [ask, setAsk] = useState(null), [way, setWay] = useState(null);
   const done = r => { set(r); a.reload(); setAsk(null); }, save = async (p, ok) => { const r = await attempt(() => rpc('prepay_set', { p_business_id: a.biz.id, ...p }), ok); if (r) done(r); };
   const priced = a.cfg.services.filter(x => x.active && x.online && x.price > 0), sv = priced.sort((x, y) => y.price - x.price)[0], price = sv?.price || 1000, P = PAY[s?.via] || PAY.wfp, other = s?.via === 'mono' ? 'wfp' : 'mono';
-  if (!s) return <Screen back title="Передоплата">{e ? <Fail e={e} retry={reload} /> : <Skeleton h={120} n={4} />}</Screen>;
+  if (!s) return <Screen back class="ln" title="Передоплата">{e ? <Fail e={e} retry={reload} /> : <Skeleton h={120} n={4} />}</Screen>;
   const pre = sum(price, s.percent), uah = s.currency === 'UAH';
-  return <Screen back title="Передоплата">
+  return <Screen back class="ln" title="Передоплата">
     <div class="col g8">
       <section class="card"><Switch label="Просити передоплату" sub="Клієнт одразу сплачує частину ціни онлайн, і тоді запис підтверджено. Гроші приходять прямо тобі" checked={s.on} disabled={!s.connected && !s.on} onChange={v => setAsk(v ? 'on' : 'off')} />
         {!s.connected && <p class="b-note" style="margin-top:8px">{uah ? 'Щоб увімкнути, спершу обери, через кого приймати гроші, і підключи його.' : 'Оплата онлайн працює лише з гривнею, а в твоєму бізнесі інша валюта.'}</p>}</section>
