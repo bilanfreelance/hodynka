@@ -12,10 +12,10 @@ try {
   let id = 0; const wait = new Map(), send = (method, params = {}) => new Promise((ok, no) => { wait.set(++id, [ok, no]); ws.send(JSON.stringify({ id, method, params })); });
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { const [ok, no] = wait.get(d.id); wait.delete(d.id); d.error ? no(new Error(d.error.message)) : ok(d.result); } else if (d.method === 'Runtime.exceptionThrown') { bad++; console.log('  ✗ помилка на сторінці:', d.params.exceptionDetails.exception?.description?.slice(0, 300)); } else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') console.log('  console.error:', d.params.args.map(a => a.value || a.description).join(' ').slice(0, 300)); };
   const js = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || 'js'); return r.result.value; };
-  await send('Page.enable'); await send('Runtime.enable');
+  await send('Page.enable'); await send('Runtime.enable'); const AGENT = await js('navigator.userAgent');
   for (const s of plan) {
     const w = s.w || 390, h = s.h || 844; await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: s.scale || 1, mobile: w < 700 });
-    await send('Page.navigate', { url: WEB + '/404-порожньо' }); await nap(200); await js('localStorage.clear(); sessionStorage.clear()');
+    await send('Emulation.setUserAgentOverride', { userAgent: s.ua || AGENT, platform: s.ua ? 'iPhone' : '' }); await send('Page.navigate', { url: WEB + '/404-порожньо' }); await nap(200); await js('localStorage.clear(); sessionStorage.clear()');
     if (s.as) { const r = await fetch(`${API}/auth/v1/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: s.as + '@test.ua', token: '123456', type: 'email' }) }).then(x => x.json()); await js(`localStorage.setItem('hdk.session', ${JSON.stringify(JSON.stringify(r))})`); }
     await js(`localStorage.setItem('hdk.theme', ${JSON.stringify(JSON.stringify(s.dark ? 'dark' : 'light'))})`);
     await send('Page.navigate', { url: WEB + (s.url || '/app/') }); await nap(1500);

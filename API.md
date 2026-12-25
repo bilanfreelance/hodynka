@@ -63,3 +63,26 @@ visit: + `discount, covered, prepaid, pay_until, review`; `app_visit`: + `client
   `save_expense(p_business_id, p{amount,category,note,date,monthly,new_id?} | {id,month,scope:'month'|'on',…})`, `delete_expense(p_business_id,p_id,p_month?,p_scope? 'month'|'on'|'after')`, `save_pay_rule(p_resource_id,p{percent,fixed,month})` (місяць: цей або наступний), `add_pay_entry(p_resource_id,p{kind:'bonus'|'fine'|'payout',amount,month,date,note,new_id?})`, `delete_pay_entry(p_business_id,p_id)`.
   Категорії: rent, materials, ads, utilities, taxes, other. На цих таблицях немає аудиту навмисно: журнал бачить адміністратор.
 - `internal.tick_digest()`: підсумок тижня, понеділок від 9:00 (запасний час: до 21:00 вівторка), раз на тиждень, лише власнику.
+
+### 012: лист очікування і «Час повернутися»
+- Гість: `join_waitlist(p_business_id, p_client, p_items, p_from, p_to, p_part 'any'|'morning'|'day'|'evening')`, `get_wait/leave_waitlist(p_token)` (`#w=`), `get_promo/stop_promo(p_token)` (`#u=`, відписка).
+- Власник, адміністратор, рецепція: `app_waitlist(p_business_id)`, `wait_hint(p_business_id)`, `save_wait(p_business_id, p)`, `remove_wait(p_id, p_back?)`, `app_lapsed(p_business_id, p_muted?, p_limit?, p_offset?)`, `lapsed_count`, `lapsed_invite(p_business_id, p_client_id?)` (без клієнта: усім, хто погодився), `lapsed_stop`, `lapsed_mark(p_client_id, 'sms'|'undo'|'mute'|'unmute')`.
+- Власник і адміністратор: `save_return_text(p_business_id, p_text)`.
+
+### 013: абонементи, сертифікати, знижки
+- Власник і адміністратор: `save_pass_type(p_business_id, p)`.
+- Рецепція теж: `sell_pass(p_business_id, p)`, `cancel_pass(p_pass_id, p_cancel?)`, `app_passes(p_business_id, p_kind, p_done?, p_query?, p_limit?, p_offset?)`, `app_pass(p_pass_id)`, `use_pass(p_visit_id, p_pass_id? | p_code?, p_item_id?)`, `return_pass(p_visit_id, p_use_id)`, `set_visit_discount(p_visit_id, p_percent? | p_amount?)`, `set_client_discount(p_client_id, p_percent)`.
+- Гість: `get_visit_money(p_visit_id, p_token?)`. `app_visit.passes` = `{rate,uses,fit,no}`. `total` = скільки платить клієнт; повна вартість = `total + discount + covered`.
+
+### 014: відгуки
+- Гість: `leave_review(p_visit_id, p_token, p_stars, p_text?)`. Команда: `app_reviews(p_business_id, p_filter 'all'|'offer'|'low'|'shown', p_limit?, p_offset?)`. Власник і адміністратор: `set_review(p_visit_id, p_rev, p{shown?,reply?})`.
+
+### 015: передоплата WayForPay
+- Гість: `prepay_state/prepay_form/prepay_drop(p_visit_id, p_token?)`. Поки не сплачено, запис тримає `pay_until`.
+- Лише власник: `prepay_settings`, `prepay_connect(p_business_id, p_merchant, p_secret)`, `prepay_disconnect`, `prepay_set(p_business_id, p_on?, p_percent?)`. Ключ магазину назад не віддаємо, лише останні чотири знаки.
+- Команда: `prepay_visit(p_visit_id)`, рецепція й вище: `prepay_waive(p_visit_id)`, `prepay_return(p_id, p_what)`.
+- `prepay_callback(p_body)` лише для service_role: функція `pay` (JWT вимкнено) передає тіло як є, підпис і суму перевіряє база. Адреси в `internal.prepay_site`.
+
+### 016: сповіщення в браузері та на iPhone
+- `push_key()` → відкритий ключ. `set_push(p_token, p_push)` приймає токен FCM або адресу `https://` лише відомих служб сповіщень.
+- `notify_vapid(p_key, p)` лише для service_role. Ключі створює функція `notify` під час першого запуску, вони лежать в `internal.web_push`. Сигнал порожній: дані `sw.js` бере з `get_news`.

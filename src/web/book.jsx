@@ -38,11 +38,11 @@ function Flow({ biz, slug, off, reload }) {
   const args = list.length ? { p_business_id: biz.id, p_items: items } : null, sl = useSlots(step > 1 ? args : null, today, last);
   const chosen = who === 'any' ? null : biz.staff.find(x => x.id === who), mins = list.reduce((a, s) => a + durOf(s, sel[s.id], chosen), 0), low = list.reduce((a, s) => a + fromPrice(biz, s, sel[s.id]), 0), approx = list.some(s => varies(biz, s));
 
-  // Кроки живуть в історії браузера, тож «Назад» на телефоні повертає на крок, а не закриває сторінку
+  // Кроки живуть в історії браузера, тож «Назад» на телефоні повертає на крок, а не закриває сторінку. Відкриту картку спершу закриває
   const to = (n, back) => { setDir(back ? 'back' : 'go'); setStep(n); if (!back && !EMBED) history.pushState({ s: n }, ''); window.scrollTo(0, 0); tell('step'); };
   const backTo = n => { if (!EMBED && history.state?.s === step) history.back(); else to(n, true); };
   useEffect(() => { if (!jump || EMBED) return; if ((history.state?.s || 1) < 2) { history.replaceState({ s: 1 }, ''); history.pushState({ s: 2 }, ''); } else history.replaceState({ s: 2 }, ''); }, []);
-  useEffect(() => { const h = () => { if (location.hash) return; const n = Math.min(history.state?.s || 1, list.length ? 3 : 1); if (n !== step) { setDir(n < step ? 'back' : 'go'); setStep(n); window.scrollTo(0, 0); } }; window.addEventListener('popstate', h); return () => window.removeEventListener('popstate', h); });
+  useEffect(() => { const h = () => { if (location.hash) return; const x = step > 1 && document.querySelector('.sheet .hd button'); if (x) { x.click(); history.pushState({ s: step }, ''); return; } const n = Math.min(history.state?.s || 1, list.length ? 3 : 1); if (n !== step) { setDir(n < step ? 'back' : 'go'); setStep(n); window.scrollTo(0, 0); } }; window.addEventListener('popstate', h); return () => window.removeEventListener('popstate', h); });
   useEffect(() => { draft.set({ name: f.name, phone: f.phone, email: f.email, by: f.by }); }, [f.name, f.phone, f.email, f.by]);
   useEffect(() => { if (getSession()) rpc('app_me').then(m => (acct = !!m?.customer) && setF(x => ({ ...x, name: x.name || m.customer.name || '', phone: x.phone.d ? x.phone : phoneParse(m.customer.phone || '', '380') })), () => {}); }, []);
 
@@ -139,7 +139,7 @@ function Contacts({ biz, f, setF, slot, setSlot, items, pin, dir, finish, lost, 
       else { if (e.code === 'VERIFY_REQUIRED') { acct = false; reload(); } setErr(errVy(e) + '.'); }
     } finally { busy.current = false; }
   };
-  const show = tried, mailF = <Field2 id="email" icon={<Mark n="mail" ok={!mailErr(f.email)} a={by === 'phone' ? 'var(--lem)' : 'var(--blu)'} />} label={by === 'phone' && !mailMust ? 'Пошта, необовʼязково' : 'Електронна пошта'} type="email" inputMode="email" autoComplete="email" placeholder={mailMust ? 'На неї прийде код' : by === 'phone' ? 'Для підтвердження й нагадування' : 'name@example.com'} value={f.email} onInput={v => put({ email: v })} error={show && emE} />;
+  const show = tried, mailF = <Field2 id="email" icon={<Mark n="mail" ok={!mailErr(f.email)} a={by === 'phone' ? 'var(--lem)' : 'var(--blu)'} />} label={by === 'phone' && !mailMust ? 'Пошта, необовʼязково' : 'Електронна пошта'} type="email" inputMode="email" autoComplete="email" placeholder={mailMust ? 'На неї прийде код' : by === 'phone' ? 'Для підтвердження' : 'name@example.com'} value={f.email} onInput={v => put({ email: v })} error={show && emE} />;
   return <><form class={cx('body', dir)} onSubmit={e => { e.preventDefault(); document.getElementById('send')?.click(); }} noValidate>
     {price != null && <p class="note warn" role="alert" style="margin:0 0 12px"><Icon n="card" s={20} /><span>Поки ви записувалися, ціна змінилася: було {nb(money(price, biz.currency))}, тепер {nb(money(slot.total, biz.currency))}. Якщо все гаразд, натисніть «Записатися» ще раз.</span></p>}
     <div class="form" style="margin-top:var(--ft,0)">
