@@ -9,7 +9,7 @@ async function load(uid) {
   let t = store.get('hdk.news'), fresh = !t;
   if (fresh) { t = (await rpc('news_token')).token; store.set('hdk.news', t); }
   if (!store.get('hdk.newsOff')) native?.setNews?.(t);
-  try { return await rpc('get_news', { p_token: t, p_since: since }, { auth: false }); }
+  try { return await rpc('get_news', { p_token: t, p_since: since, p_more: true }, { auth: false }); }
   catch (e) { if (fresh || e.code !== 'NEWS_TOKEN_INVALID') throw e; store.set('hdk.news', null); return load(uid); }
 }
 /** Події та кількість непрочитаних; з мережі не частіше, ніж раз на 30 с */
@@ -30,9 +30,9 @@ export function useWatch(on) {
     const look = async () => {
       if (busy || dead || document.hidden) return; const k = store.get('hdk.news'); if (!k) return void setTimeout(look, 1500); busy = true;
       try {
-        const r = await rpc('get_news', { p_token: k, p_since: since }, { auth: false }), first = !start, xs = r.items.filter(x => !seen.has(x.visit_id + x.at) && x.at > (start || r.now)); start ||= r.now; since = r.now; if (dead) return;
+        const r = await rpc('get_news', { p_token: k, p_since: since, p_more: true }, { auth: false }), first = !start, xs = r.items.filter(x => !seen.has(x.visit_id + x.at) && x.at > (start || r.now)); start ||= r.now; since = r.now; if (dead) return;
         xs.forEach(x => seen.add(x.visit_id + x.at));
-        if (!first && xs.length) { last = 0; const { touch, go, today } = f.current, x = xs[xs.length - 1]; touch(); if (!native) toast(xs.length > 1 ? `Нових подій: ${xs.length}` : `${K[x.kind][1]}: ${x.client_name}, ${relDay(x.local_start, today).toLowerCase()} о ${time(x.local_start)}`, ['Відкрити', () => xs.length > 1 ? go('news') : go('visit', { id: x.visit_id })]); }
+        if (!first && xs.length) { last = 0; const { touch, go, today } = f.current, x = xs[xs.length - 1]; touch(); if (!native) toast(xs.length > 1 ? `Нових подій: ${xs.length}` : x.kind === 'info' ? x.title : `${(K[x.kind] || K.new)[1]}: ${x.client_name}, ${relDay(x.local_start, today).toLowerCase()} о ${time(x.local_start)}`, ['Відкрити', () => xs.length > 1 ? go('news') : x.kind === 'info' ? go(x.go || 'news') : go('visit', { id: x.visit_id })]); }
       } catch { /* наступного разу */ } finally { busy = false; }
     };
     const tick = () => { clearInterval(t); if (!document.hidden) { look(); t = setInterval(look, native ? 60000 : 15000); } };
@@ -41,12 +41,14 @@ export function useWatch(on) {
   }, [on, uid]);
 }
 const K = { new: ['plus', 'Новий запис', 'var(--lil)', 'var(--ti)'], cancelled: ['x', 'Скасовано', 'var(--mut)', 'var(--ink)'], cancel_request: ['clock', 'Просить скасувати', 'var(--lem)', 'var(--ti)'], moved: ['repeat', 'Перенесено', 'var(--blu)', 'var(--ti)'] };
+/** Підказка від самого застосунку: підсумок тижня, вільне місце, новий відгук. go = назва екрана */
+const Info = ({ x, isNew }) => { const { go, biz, me, switchBiz } = useApp(), T = x.go ? 'button' : 'div', other = x.business_id && x.business_id !== biz.id; return <T {...(x.go && { type: 'button', onClick: () => { if (other) switchBiz(x.business_id); go(x.go); } })} class="vrow" style="background:var(--card);padding:14px;min-height:76px"><span class="av" style="width:44px;height:44px;background:var(--lil2);color:var(--ink)"><Icon n={x.icon || 'sparkle'} s={20} /></span><span class="grow"><span class="t2" style="display:block">{x.title}</span>{x.body && <span class="sm dim" style="display:block;margin-top:2px">{x.body}</span>}{me.businesses.length > 1 && <span class="sm dim cut" style="display:block">{x.business}</span>}</span><span class="xs dim" style="align-self:flex-start;display:flex;align-items:center;gap:6px;padding-top:3px">{isNew && <i role="img" aria-label="Нова подія" style="width:8px;height:8px;border-radius:9px;background:var(--red)" />}{time(x.l)}</span></T>; };
 export function News() {
   const { go, me, tz, today } = useApp(), n = useNews(true), was = useRef(n.seen).current;
   useEffect(() => { if (n.items?.length) store.set('hdk.c.seen', n.items[0].at); }, [n.items?.[0]?.at]);
   const days = {}; (n.items || []).forEach(x => { const l = nowIn(tz, new Date(x.at)); (days[l.slice(0, 10)] ||= []).push({ ...x, l }); });
-  return <Screen back title="Події" sub="За останні 7 днів">{!n.items ? n.e ? <Retry e={n.e} onClick={n.run} /> : <Skeleton h={76} n={5} /> : !n.items.length ? <Empty icon="bell" title="Поки тихо" text="Тут зʼявляться нові, перенесені та скасовані записи." /> :
-    Object.entries(days).map(([d, l]) => <section key={d}><h2 class="t1" style="margin:16px 4px 8px">{relDay(d, today)}{d < addDays(today, -1) && `, ${dm(d)}`}</h2><div class="col g8">{l.map(x => { const [i, t, bg, fg] = K[x.kind] || K.new, isNew = x.at > was; return <button type="button" key={x.kind + x.visit_id + x.at} class="vrow" style="background:var(--card);padding:14px;min-height:76px" onClick={() => go('visit', { id: x.visit_id })}>
+  return <Screen back title="Події" sub="За останні 7 днів">{!n.items ? n.e ? <Retry e={n.e} onClick={n.run} /> : <Skeleton h={76} n={5} /> : !n.items.length ? <Empty icon="bell" title="Поки тихо" text="Тут зʼявляться нові, перенесені та скасовані записи й підсумок тижня." /> :
+    Object.entries(days).map(([d, l]) => <section key={d}><h2 class="t1" style="margin:16px 4px 8px">{relDay(d, today)}{d < addDays(today, -1) && `, ${dm(d)}`}</h2><div class="col g8">{l.map(x => { if (x.kind === 'info') return <Info key={x.visit_id} x={x} isNew={x.at > was} />; const [i, t, bg, fg] = K[x.kind] || K.new, isNew = x.at > was; return <button type="button" key={x.kind + x.visit_id + x.at} class="vrow" style="background:var(--card);padding:14px;min-height:76px" onClick={() => go('visit', { id: x.visit_id })}>
       <span class="av" style={{ width: 44, height: 44, background: bg, color: fg }}><Icon n={i} s={20} /></span><span class="grow"><span class="t2 cut" style="display:block">{x.client_name}</span><span class="sm dim" style="display:block">{t}: {dm(x.local_start)} о {time(x.local_start)}</span><span class="sm dim cut" style="display:block">{x.service}{me.businesses.length > 1 && `, ${x.business}`}</span></span>
       <span class={cx('xs dim')} style="align-self:flex-start;display:flex;align-items:center;gap:6px;padding-top:3px">{isNew && <i role="img" aria-label="Нова подія" style="width:8px;height:8px;border-radius:9px;background:var(--red)" />}{time(x.l)}</span></button>; })}</div></section>)}</Screen>;
 }

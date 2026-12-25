@@ -53,3 +53,9 @@
 .fcv{display:block;width:200px;height:200px;border-radius:50%;object-fit:cover;margin:8px auto}
 .fcb{position:relative;width:280px;height:280px;margin:4px auto 0;border-radius:28px;overflow:hidden;background:var(--mut);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.fcb:active{cursor:grabbing}.fcb img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none}.fcb>i{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 200px rgba(20,18,30,.56),inset 0 0 0 2px #fff;pointer-events:none}
 .fcz{display:flex;align-items:center;gap:12px;width:280px;margin:12px auto 0;height:44px;color:var(--ink2)}.fcz input{flex:1;min-width:0;accent-color:var(--vio);height:44px;margin:0;cursor:pointer}
+/* розділ «Бізнес» */
+.hub{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.hub-c{position:relative;min-height:128px;padding:14px;border-radius:24px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);display:flex;flex-direction:column;justify-content:space-between;gap:14px;align-items:flex-start;text-align:left;min-width:0;transition:transform .25s var(--ez),box-shadow .25s;animation:h-in .3s var(--ez) backwards}
+.hub-t{display:flex;flex-direction:column;gap:2px;width:100%}.hub-on{position:absolute;right:12px;top:14px;padding:4px 9px;border-radius:99px;background:var(--lil2);color:var(--ink);font-size:11px;line-height:14px;font-weight:600}
+.hub-c:active{transform:scale(.97)}
+@media(hover:hover) and (pointer:fine){.hub-c:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 1.5px var(--vio),var(--shd)}.hub-c:hover:active{transform:scale(.97)}}

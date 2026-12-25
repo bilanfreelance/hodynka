@@ -4,7 +4,9 @@ import { rpc, cached, store, getSession, onSession, signOut } from '../shared/ap
 const Ctx = createContext(); export const useApp = () => useContext(Ctx);
 
 /** Екрани з нижнім меню: перехід між ними не росте в глибину */
-export const TABS = ['today', 'calendar', 'clients', 'services', 'team', 'schedule', 'rooms'];
+export const TABS = ['today', 'calendar', 'clients', 'biz'];
+/** Екрани розділу «Бізнес» із вкладками: «назад» веде до розділу */
+export const SUB = ['services', 'team', 'schedule', 'rooms'];
 export function AppProvider({ children }) {
   const [session, setS] = useState(getSession()), [me, setMe] = useState(), [meErr, setMeErr] = useState(), [bizId, setBiz] = useState(store.get('hdk.biz')), [cfg, setCfg] = useState(), [cfgErr, setCfgErr] = useState(), [offline, setOff] = useState(false);
   const [stack, setStack] = useState([{ name: 'today', p: {}, k: 0 }]), dir = useRef('fwd'), key = useRef(1);
@@ -20,13 +22,13 @@ export function AppProvider({ children }) {
   const reload = useCallback(() => biz && cached('cfg.' + biz.id, () => net(rpc('app_config', { p_business_id: biz.id })), (v, m) => { setCfg(v); setCfgErr(null); if (!m.stale) setOff(false); }).catch(e => { setCfgErr(e); }), [biz?.id]);
   useEffect(() => { if (cfg && cfg.business.id !== biz?.id) setCfg(undefined); reload(); }, [reload]);
   const cur = stack[stack.length - 1];
-  const go = useCallback((name, p = {}, o = {}) => { dir.current = 'fwd'; const s = { name, p, k: key.current++ }; setStack(x => o.root ? [s] : o.replace || (TABS.includes(name) && TABS.includes(x[x.length - 1].name)) ? [...(TABS.includes(name) && name !== 'today' ? [{ name: 'today', p: {}, k: 0 }] : x.slice(0, -1).filter(y => !TABS.includes(name) || y.name !== name)), s] : [...x, s]); }, []);
+  const go = useCallback((name, p = {}, o = {}) => { dir.current = 'fwd'; const s = { name, p, k: key.current++ }; setStack(x => o.root ? [s] : SUB.includes(name) && (SUB.includes(x[x.length - 1].name) || x[x.length - 1].name === 'biz') ? [{ name: 'today', p: {}, k: 0 }, { name: 'biz', p: {}, k: 0 }, s] : o.replace || (TABS.includes(name) && [...TABS, ...SUB].includes(x[x.length - 1].name)) ? [...(TABS.includes(name) && name !== 'today' ? [{ name: 'today', p: {}, k: 0 }] : x.slice(0, -1).filter(y => !TABS.includes(name) || y.name !== name)), s] : [...x, s]); }, []);
   const back = useCallback(() => { dir.current = 'bck'; let ok = false; setStack(x => { ok = x.length > 1; return ok ? x.slice(0, -1) : x; }); return ok; }, []);
   useBack(() => { if (stack.length < 2) return false; back(); }, stack.length > 1);
   const tz = cfg?.business.tz || 'Europe/Kyiv', now = nowIn(tz);
   const v = { session, uid, me, meErr, loadMe, biz, cfg, cfgErr, reload, switchBiz: id => { store.set('hdk.biz', id); setBiz(id); setStack([{ name: 'today', p: {}, k: key.current++ }]); }, cur, dir: dir.current, go, back, theme, setTheme: setT, tz, now, today: now.slice(0, 10), offline, setOffline: setOff,
     /** rev росте після будь-якої зміни записів: екрани з useLoad додають його в deps */ rev, touch: () => setRev(x => x + 1), toast, logout: signOut,
-    isDesk: ['owner', 'admin', 'receptionist'].includes(cfg?.me.role), isAdmin: ['owner', 'admin'].includes(cfg?.me.role), seesAll: !!cfg && (cfg.me.role !== 'staff' || cfg.me.can_see_all) };
+    isDesk: ['owner', 'admin', 'receptionist'].includes(cfg?.me.role), isAdmin: ['owner', 'admin'].includes(cfg?.me.role), /** гроші, зарплату й прибуток бачить лише власник; сервер перевіряє сам */ isOwner: cfg?.me.role === 'owner', seesAll: !!cfg && (cfg.me.role !== 'staff' || cfg.me.can_see_all) };
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
 }
 /** Довідники з cfg за id */

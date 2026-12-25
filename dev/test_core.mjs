@@ -94,6 +94,12 @@ await root.query('create database tpl owner sb_owner');
     alter default privileges for role sb_owner in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges for role sb_owner in schema public grant all on functions to anon, authenticated, service_role;
     alter default privileges for role sb_owner in schema public grant all on sequences to anon, authenticated, service_role`);
+  // Сховище фото: лише те, на що спираються політики (те саме, що в pg.mjs)
+  await s.query(`create schema storage authorization sb_owner; grant usage on schema storage to anon, authenticated, service_role;
+    create table storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets, name text, unique (bucket_id, name));
+    alter table storage.buckets owner to sb_owner; alter table storage.objects owner to sb_owner; alter table storage.objects enable row level security;
+    grant all on storage.objects to anon, authenticated, service_role`);
   await s.end();
   const c = new pg.Client({ host: '127.0.0.1', port: PORT, user: 'sb_owner', password: 'pw', database: 'tpl' }); await c.connect();
   await c.query('create table public._probe (id bigint generated always as identity)');       // доказ, що пастка справді ввімкнена
@@ -103,6 +109,8 @@ await root.query('create database tpl owner sb_owner');
     const text = fs.readFileSync(path.join(MIG, f), 'utf8');
     try { await c.query('begin;' + text + ';commit'); } catch (e) { console.error(`${f}: рядок ${text.slice(0, e.position - 6).split('\n').length}: ${e.message}`, e.where || ''); process.exit(1); }
   }
+  // Застосунок змінює бізнес лише через save_business. Ці тести пишуть у таблицю напряму, тож дозволяємо їм перевірки фото
+  for (const f of ['photo_ok(uuid,text,text)', 'cover_ok(uuid,text)', 'works_ok(uuid,text[])']) if (FILES.length > 3) await c.query(`grant execute on function internal.${f} to authenticated`);
   await c.end(); }
 const clone = async n => { await root.query(`create database ${n} template tpl owner sb_owner`); return new DB(n); };
 
@@ -463,7 +471,7 @@ await section('Контакт клієнта: телефон, пошта, без
   const a = await st('11:00', {}), b = await st('11:30', {}); eq([a.client_name, b.client_name], ['Без імені', 'Без імені'], 'власник записує без імені й телефону');
   eq(await db.one(`select count(distinct client_id) from visits where id = any($1)`, [[a.visit_id, b.visit_id]]), 2, 'безіменні не зливаються в одну людину');
   await err(st('11:00', {}), 'SLOT_TAKEN', 'але накладки й тут немає');
-  await set({ contact_required: 'phone', max_open_per_client: 3 }); const c = { name: 'Спам', phone: '+380670000000' }, T = ['12:00', '12:30', '13:00', '13:30', '14:00', '14:30', '15:00', '15:30'];
+  await set({ contact_required: 'phone', max_open_per_client: 3 }); const c = { name: 'Спам', phone: '+380670000001' }, T = ['12:00', '12:30', '13:00', '13:30', '14:00', '14:30', '15:00', '15:30'];
   const r = tally(await Promise.allSettled(T.map(t => B.book(it, `${day(0)} ${t}`, { client: c })))); eq(r, { ok: 3, TOO_MANY_BOOKINGS: 5 }, '8 одночасних з одного номера → рівно 3');
   ok(!!await B.book(it, `${day(0)} 16:00`, { client: { name: 'Інша', phone: '+380670000001' } }), 'іншій людині не заважає');
 });
@@ -559,7 +567,7 @@ await section('Запрошення майстра', async () => {
 await section('Supabase: дефолтні GRANT-и роздали все — міграція забрала', async () => {
   const GUEST = ['book_class_seat', 'cancel_booking', 'create_booking', 'create_series', 'decline_invite', 'get_booking', 'get_free_slots', 'get_invite', 'get_public_business', 'reschedule_booking'];
   const MEMBER = ['accept_invite', 'add_timeoff', 'cancel_class_session', 'claim_booking', 'create_business', 'create_class_session', 'invite_staff', 'my_bookings', 'reassign_booking', 'register_customer', 'remove_timeoff', 'revoke_invite', 'set_business_status', 'set_visit_status', 'staff_create', 'swap_visits'];
-  if (APP) { GUEST.push('get_news', 'revoke_news_token'); GUEST.sort(); MEMBER.push('app_me', 'start_business', 'app_config', 'app_calendar', 'app_visit', 'set_visit_paid', 'set_visit_notes', 'resolve_cancel_request', 'app_clients', 'app_client', 'save_client', 'save_service', 'delete_service', 'save_level', 'delete_level', 'save_staff', 'set_member_access', 'remove_member', 'save_room', 'save_hours', 'save_exception', 'delete_exception', 'save_business', 'news_token', 'delete_my_account'); }
+  if (APP) { GUEST.push('get_news', 'revoke_news_token', 'set_push'); GUEST.sort(); MEMBER.push('app_me', 'start_business', 'app_config', 'app_calendar', 'app_visit', 'set_visit_paid', 'set_visit_notes', 'resolve_cancel_request', 'app_clients', 'app_client', 'save_client', 'save_service', 'delete_service', 'save_level', 'delete_level', 'save_staff', 'set_member_access', 'remove_member', 'save_room', 'save_hours', 'save_exception', 'delete_exception', 'save_business', 'news_token', 'delete_my_account', 'set_staff_photo'); }
   const fns = r => db.q(`select proname::text n from pg_proc where pronamespace='public'::regnamespace and has_function_privilege($1,oid,'execute') order by 1`, [r]).then(x => x.map(y => y.n));
   eq(await fns('anon'), GUEST, 'anon: рівно дозволені функції'); eq(await fns('authenticated'), [...GUEST, ...MEMBER].sort(), 'authenticated: рівно дозволені'); eq(await db.one(`select count(*) from pg_proc where pronamespace='internal'::regnamespace and has_function_privilege('anon',oid,'execute')`), 0, 'internal: anon — жодної');
   eq(await db.q(`select relname, p from pg_class, unnest('{select,insert,update,delete,truncate,references,trigger}'::text[]) p where relnamespace='public'::regnamespace and relkind in ('r','v','m','p') and has_table_privilege('anon',oid,p)`), [], 'anon: 0 привілеїв на всі таблиці');
@@ -585,7 +593,7 @@ await section('Гонки: один слот, подвійний клік, ві�
     if (bk.status === 'fulfilled') first++; if (to.status !== 'fulfilled' || (bk.status === 'fulfilled') !== (aff === 1) || (bk.status === 'rejected' && code(bk.reason) !== 'SLOT_TAKEN')) bad++; }
   console.log(`  відпустка проти запису, 150 раундів: запис перший ${first}, відпустка перша ${150 - first}, непомічених ${bad}`); eq(bad, 0, 'візит або у списку зачеплених, або відхилений');
   const y = await B.svc('Клас', 60, { is_class: true, staff: [b] }); const S = (await B.staff('create_class_session', { business_id: B.id, service_id: y, start: await B.t(`${day(1)} 10:00`), capacity: 10 })).session_id;
-  const cs = tally(await go(200, i => db.rpc(null, 'book_class_seat', { business_id: B.id, session_id: S, client: { name: 'К', phone: '+3805' + String(10000000 + i) }, idempotency_key: uuid() }))); eq(cs, { ok: 10, CLASS_FULL: 190 }, '200 на 10 місць');
+  const cs = tally(await go(200, i => db.rpc(null, 'book_class_seat', { business_id: B.id, session_id: S, client: { name: 'К', phone: '+3805' + String(10000001 + i) }, idempotency_key: uuid() }))); eq(cs, { ok: 10, CLASS_FULL: 190 }, '200 на 10 місць');
   // ланцюжок взаємних обмінів: чи немає deadlock
   const vs = []; for (const h of ['09:00', '10:00', '11:00', '12:00']) for (const m of [b, c]) vs.push(await B.book({ service_id: s3, staff_ids: [m] }, `${day(2)} ${h}`));
   const sw = tally(await go(200, i => { const p = vs[i % 8], q = vs[(i * 3 + 1) % 8]; return p === q ? Promise.resolve() : B.staff('swap_visits', { visit_a: p.visit_id, visit_b: q.visit_id, what: i % 2 ? 'staff' : 'time' }); })); console.log('  200 одночасних обмінів:', sw); ok(!sw['40P01'], 'без deadlock');

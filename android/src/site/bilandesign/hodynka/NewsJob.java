@@ -125,7 +125,7 @@ public class NewsJob extends JobService {
         String token = p.getString("token", "");
         if (token.length() == 0) { set(c, ""); return; }
         if (!allowed(c)) return;
-        String[] r = call("get_news", new JSONObject().put("p_token", token).put("p_since", p.getString("since", null)));
+        String[] r = call("get_news", new JSONObject().put("p_token", token).put("p_since", p.getString("since", null)).put("p_more", true));
         String text = r[1];
         if (r[0].charAt(0) != '2') {
             if (r[0].equals("400") && text.contains("NEWS_TOKEN_INVALID")) set(c, "");
@@ -143,7 +143,6 @@ public class NewsJob extends JobService {
             seen.add(key);
             if (shown++ < 8) show(c, n);
         }
-        if (shown > 0) MainActivity.news();
         if (shown > 0) MainActivity.news();
         while (seen.size() > 200) seen.remove(0);
         StringBuilder s = new StringBuilder();
@@ -185,9 +184,26 @@ public class NewsJob extends JobService {
         m.createNotificationChannel(ch);
     }
 
+    /** Підсумок тижня й підказки: тихіший канал, який можна вимкнути окремо від записів. */
+    private static void info(Context c, NotificationManager m, JSONObject n) {
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) {
+            m.createNotificationChannel(new NotificationChannel("info", "Підсумки й підказки", NotificationManager.IMPORTANCE_DEFAULT));
+            b = new Notification.Builder(c, "info");
+        } else b = new Notification.Builder(c).setDefaults(Notification.DEFAULT_LIGHTS);
+        String id = n.optString("visit_id"), body = n.isNull("body") ? "" : n.optString("body"), go = n.isNull("go") ? "news" : n.optString("go");
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("hodynka://go/" + Uri.encode(go) + "?b=" + Uri.encode(n.optString("business_id"))), c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        b.setSmallIcon(R.drawable.ic_note).setColor(0xFF6D50E0).setAutoCancel(true).setShowWhen(true)
+                .setContentTitle(n.optString("title")).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body))
+                .setSubText(n.optString("business")).setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setContentIntent(PendingIntent.getActivity(c, id.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        m.notify(id, 1, b.build());
+    }
+
     private static void show(Context c, JSONObject n) throws Exception {
         NotificationManager m = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
         Notification.Builder b;
+        if ("info".equals(n.optString("kind"))) { info(c, m, n); return; }
         boolean off = "cancelled".equals(n.optString("kind"));           // скасування звучить інакше: ті самі ноти, але вниз
         Uri sound = Uri.parse("android.resource://" + c.getPackageName() + (off ? "/raw/hodynka_off" : "/raw/hodynka"));
         if (Build.VERSION.SDK_INT >= 26) {

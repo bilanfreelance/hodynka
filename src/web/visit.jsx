@@ -6,6 +6,7 @@ import { addDays, full, mins, money, dur as len, time } from '../shared/dates.js
 import { AFTER, BASE, bookUrl, call, copy, EMBED, endLocal, errVy, FRAMED, gcal, go, href, levelName, mapUrl, onDay, outside, range, remember, forget, saved, saveIcs, useBiz, useData, useSlots, visitUrl } from './lib.js';
 import { Clock, Fail, Head, Hero, TimePick, useNow, Who } from './parts.jsx';
 import { seo } from './seo.js';
+import { PayGate } from './extra/pay.jsx'; import { ReviewCard } from './extra/review.jsx'; import { Again } from './extra/again.jsx';
 
 let fresh = null; export const setFresh = v => { fresh = v; };
 export const rows = (v, biz) => { const m = new Map(); v.items.forEach(i => { const st = i.resources.filter(r => r.kind === 'staff'), rm = i.resources.filter(r => r.kind === 'room').map(r => r.name).join(', '); (st.length ? st : [{ id: rm || 'x', name: rm || v.business, room: true }]).forEach(s => { const x = m.get(s.id) || { ...s, rooms: new Set(), what: [] }; if (rm && !s.room) x.rooms.add(rm); x.what.push(i.service); m.set(s.id, x); }); }); return [...m.values()].map(x => { const k = biz?.staff?.findIndex(y => y.id === x.id) ?? -1; return { ...x, i: Math.max(0, k), photo: biz?.staff?.[k]?.photo, sub: [levelName(biz?.staff?.[k]), [...x.rooms].join(', ').replace(/^./, c => c.toLowerCase())].filter(Boolean).join(', ') || (m.size > 1 ? x.what.join(', ') : '') }; }); };
@@ -68,6 +69,7 @@ export function Visit({ id, token, move }) {
   const title = bloom === 'moved' ? <>Запис<br />перенесено</> : past ? <>Візит<br />завершено</> : asked ? <>Запит<br />надіслано</> : <>Ви<br />записані</>;
   return <div class={cx('lay s4', !past && skin(biz))}><div class="side"><Hero key={bloom} photo={!past && shot(biz)} class={cx('done', past && 'pass')} live={!!bloom} title={title} back={back} pill={off ? 'Немає інтернету, показуємо збережене' : null} lily={past ? { turn: 0, back: 'var(--line)', fold: 'var(--bg)', core: 'var(--line)', stamen: 'var(--line)' } : { turn: 0, check: !asked, bloom: !!bloom }} foot={<p style="font-size:18px;line-height:26px">{v.business}</p>} /></div>
     <div class="main"><div class="body"><Top back={back} />
+      <PayGate v={v} biz={biz} token={mine} reload={reload} />{past && <><ReviewCard v={v} biz={biz} token={mine} reload={reload} /><Again v={v} biz={biz} /></>}
       <Details v={v} biz={biz} />{!past && !asked && <Links v={v} url={token && visitUrl(id, token)} />}
       {token && !past && (claimed ? getSession() && <a class="row-b" style="margin-top:8px;background:var(--blu2);color:var(--ink)" {...href(BASE + '#me')}><Icon n="check" /><span class="grow t2">Запис у вашому кабінеті</span><Icon n="next" s={20} /></a> : <Btn kind="card" class="full" style="margin-top:8px;justify-content:flex-start;height:64px;border-radius:20px;padding:0 16px" onClick={claim}><Icon n="user" /><span class="grow">Зберегти в мій кабінет</span><Icon n="next" s={20} /></Btn>)}
       <div style="display:flex;justify-content:center;margin-top:8px"><a class="quiet" {...href(services)}><Icon n="plus" s={18} />Записатися ще</a></div>

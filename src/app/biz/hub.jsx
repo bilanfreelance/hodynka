@@ -1,0 +1,15 @@
+// Розділ «Бізнес»: усе, що не щоденний запис. Кожна картка веде на свій екран.
+import { Screen } from '../frame.jsx'; import { useApp } from '../store.jsx'; import { Icon } from '../../shared/ui.jsx';
+const T = { lil: ['var(--lil)', 'var(--ti)'], blu: ['var(--blu)', 'var(--ti)'], lem: ['var(--lem)', 'var(--ti)'], mut: ['var(--mut)', 'var(--ink)'] };
+const Card = ({ to, icon, title, text, tone = 'mut', on, i }) => { const { go } = useApp(); return <button type="button" class="hub-c" style={{ animationDelay: i * 25 + 'ms' }} onClick={() => go(to)}><span class="av" style={{ width: 44, height: 44, background: T[tone][0], color: T[tone][1] }}><Icon n={icon} s={21} /></span>{on && <span class="hub-on">Увімкнено</span>}<span class="hub-t"><span class="t2">{title}</span><span class="xs dim">{text}</span></span></button>; };
+export function Hub() {
+  const { cfg, isDesk, isAdmin, isOwner, go } = useApp(), b = cfg.business; let i = 0;
+  const G = [
+    ['Як ідуть справи', [isAdmin && ['stats', 'chart', 'Аналітика', 'Виручка, послуги, години', 'lil'], isOwner && ['money', 'wallet', 'Гроші', 'Прибуток, витрати, зарплата', 'lem']]],
+    ['Щоб поверталися', [isDesk && ['lapsed', 'heart', 'Час повернутися', 'Хто давно не був', 'lil'], isDesk && ['waitlist', 'hourglass', 'Лист очікування', 'Хто чекає на вільний час', 'blu', b.waitlist_on], isDesk && ['passes', 'gift', 'Абонементи', 'І подарункові сертифікати', 'lem'], isDesk && ['reviews', 'star', 'Відгуки', 'Що кажуть клієнти', 'blu', b.reviews_on]]],
+    ['Як працює бізнес', [['services', 'scissors', 'Послуги', 'Ціни й тривалість'], ['team', 'users', 'Команда', 'Майстри й доступ'], ['schedule', 'clock', 'Графік', 'Робочі години'], ['rooms', 'door', 'Зали', 'Місця й кабінети'], isAdmin && ['share', 'link', 'Посилання й QR', 'Для клієнтів і сайту'], isOwner && ['prepay', 'card', 'Передоплата', 'Оплата під час запису', 'mut', b.prepay_on]]],
+  ];
+  return <Screen nav title="Бізнес" right={<button type="button" class="rb" aria-label="Налаштування" onClick={() => go('settings')}><Icon n="settings" /></button>}>
+    {G.map(([t, l]) => { const xs = l.filter(Boolean); return xs.length > 0 && <section key={t}><h2 class="t1" style="margin:20px 4px 10px">{t}</h2><div class="hub">{xs.map(([to, icon, title, text, tone, on]) => <Card key={to} {...{ to, icon, title, text, tone, on }} i={i++} />)}</div></section>; })}
+  </Screen>;
+}

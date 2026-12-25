@@ -14,6 +14,9 @@ export function route() {
   const h = location.hash, b = new URLSearchParams(location.search).get('b'), v = h.match(/^#v=([0-9a-f-]{36})\.([0-9a-f]{32,128})$/i), me = h.match(/^#me(?:\/([0-9a-f-]{36})(\/move)?)?$/i);
   const privacy = h === '#privacy';
   if (v) return { name: 'visit', id: v[1], token: v[2], key: 'v' + v[1] };
+  const x = h.match(/^#([uw])=([0-9a-f]{32,128})$/i);
+  if (x) return { name: x[1].toLowerCase() === 'u' ? 'unsub' : 'unwait', token: x[2], key: h };
+  if (/^#[uw]=/.test(h)) return { name: 'bad', key: 'bad' };
   if (h.startsWith('#v=')) return { name: 'bad', key: 'bad' };
   if (me) return me[1] ? { name: 'mine', id: me[1], move: !!me[2], key: 'm' + me[1] } : { name: 'me', key: 'me' };
   return b ? { name: 'book', slug: b, key: 'b' + location.search, privacy } : { name: 'home', key: 'home', privacy };

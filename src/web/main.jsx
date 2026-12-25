@@ -12,6 +12,7 @@ import { Book } from './book.jsx';
 import { BadLink, Visit } from './visit.jsx';
 import { Me } from './me.jsx';
 import { seo } from './seo.js';
+import { LeaveWait } from './extra/wait.jsx'; import { Unsubscribe } from './extra/promo.jsx';
 setClient('hodynka-web');
 ICONS.minus = '<path d="M5 12h14"/>';
 
@@ -34,8 +35,8 @@ function App({ start }) {
   const [r, set] = useState(route);
   useEffect(() => { const f = e => { if (e.type === 'hashchange' && location.hash === '#privacy') inPage = true; set(route()); }, evs = ['popstate', 'hashchange', 'hdk:nav']; evs.forEach(e => window.addEventListener(e, f)); return () => evs.forEach(e => window.removeEventListener(e, f)); }, []);
   useEffect(() => { if (!r.privacy) window.scrollTo(0, 0); }, [r.key]);
-  const secret = ['visit', 'mine', 'me', 'bad'].includes(r.name);
-  const page = FRAMED && secret ? <Guard /> : r.name === 'book' ? <Book key={r.key} slug={r.slug} /> : r.name === 'visit' ? <Visit key={r.key} id={r.id} token={r.token} /> : r.name === 'mine' ? <Visit key={r.key} id={r.id} token="" move={r.move} /> : r.name === 'me' ? <Me error={start} /> : r.name === 'bad' ? <BadLink /> : <Home />;
+  const secret = ['visit', 'mine', 'me', 'bad', 'unwait', 'unsub'].includes(r.name);
+  const page = FRAMED && secret ? <Guard /> : r.name === 'book' ? <Book key={r.key} slug={r.slug} /> : r.name === 'visit' ? <Visit key={r.key} id={r.id} token={r.token} /> : r.name === 'mine' ? <Visit key={r.key} id={r.id} token="" move={r.move} /> : r.name === 'me' ? <Me error={start} /> : r.name === 'bad' ? <BadLink /> : r.name === 'unwait' ? <LeaveWait key={r.key} token={r.token} /> : r.name === 'unsub' ? <Unsubscribe key={r.key} token={r.token} /> : <Home />;
   return <>{page}{r.privacy && <Privacy onClose={() => { if (inPage) { inPage = false; history.back(); } else go(location.pathname + location.search, true); }} />}<Toasts /></>;
 }
 

@@ -21,7 +21,7 @@ for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(0));
 try {
   await createDb(srv, 'app');
   pool = new pg.Pool({ ...srv.conn('app'), max: 20 }); pool.on('error', () => {});
-  if (process.argv.includes('--seed')) { const { seed } = await import('./seed.mjs'); console.log(await seed(pool)); }
+  if (process.argv.includes('--seed')) { const { seed } = await import('./seed.mjs'); console.log(await seed(pool)); const D = path.join(ROOT, 'dev', 'demo'); for (const f of fs.existsSync(D) ? fs.readdirSync(D).filter(x => x.endsWith('.mjs')).sort() : []) await (await import(path.join(D, f))).default(pool); }
 } catch (e) { console.error(e.message, e.detail || '', e.where || ''); await stop(1); }
 
 // ---------- токени ----------

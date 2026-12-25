@@ -61,7 +61,7 @@ await section('Форма app_me і app_config', async () => {
   const me = await rpc(OLENA, 'app_me'); eq([me.user, me.businesses.map(b => [b.name, b.slug, b.status, b.role, b.resource_id === olena, b.can_see_all, b.can_edit_schedule]), me.customer], [{ id: OLENA, name: 'Олена Гнатюк' }, [['Студія Лілея', 'studiia-lileia', 'active', 'owner', true, true, true]], null], 'app_me власниці');
   eq(await rpc(MARTA, 'app_me'), { user: { id: MARTA, name: null }, businesses: [], customer: null }, 'app_me новачка');
   eq(Object.keys(C0).sort(), ['business', 'exceptions', 'hours', 'invites', 'levels', 'me', 'members', 'rooms', 'services', 'staff'], 'ключі config');
-  eq(Object.keys(C0.business).sort(), ['address', 'cancel_deadline_min', 'contact_required', 'cover', 'currency', 'id', 'location_id', 'logo', 'max_advance_days', 'max_open_per_client', 'min_notice_min', 'name', 'online_enabled', 'online_verify', 'phone', 'slug', 'sphere', 'status', 'trial_daily_limit', 'tz', 'works'], 'ключі business');
+  eq(Object.keys(C0.business).sort(), ['address', 'cancel_deadline_min', 'contact_required', 'cover', 'currency', 'digest_on', 'id', 'location_id', 'logo', 'max_advance_days', 'max_open_per_client', 'min_notice_min', 'name', 'online_enabled', 'online_verify', 'phone', 'prepay_on', 'prepay_percent', 'return_days', 'reviews_on', 'slug', 'sphere', 'status', 'trial_daily_limit', 'tz', 'waitlist_on', 'works'], 'ключі business');
   eq([C0.levels.map(l => l.name), C0.staff.map(s => s.name), C0.rooms.map(r => r.name)], [['Початківець', 'Майстер', 'Топ-майстер'], ['Олена Гнатюк', 'Марія Левчук', 'Ірина Савчук'], ['Кабінет 1', 'Кабінет 2', 'Кабінет 3']], 'порядок рівнів, майстрів, кабінетів');
   eq([mani.price, mani.duration_min, mani.needs_staff, Object.values(mani.levels).map(x => x.price).sort(), Object.keys(mani.staff).length, mani.room_ids.length], [450, 90, true, [450, 600, 750], 3, 3], 'послуга');
   eq([C0.hours.business['4'], C0.hours.business['7'], C0.hours.resources[olena]['6']], [[['10:00', '19:00']], [], [['10:00', '13:00'], ['14:00', '16:00']]], 'графік з перервою');
@@ -434,6 +434,11 @@ await section('Пришвидшені слоти = слоти з functions.sql',
   let same = 0, total = 0, N = 60; for (let k = 0; k < N; k++) { const its = Array.from({ length: 1 + rnd(4) }, (_, j) => { const s = c.services[rnd(4)]; return { service_id: s.id, ...(rnd(3) ? {} : { staff_ids: [st[rnd(4)]] }), ...(j && !rnd(5) ? { parallel: true } : {}) }; }), a = { p_business_id: id, p_items: its, p_from: mon, p_to: add(mon, 6) }; const r = await Promise.all(['get_free_slots', 'old_slots'].map(f => rpc(u, f, a).catch(code))); same += JSON.stringify(r[0]) === JSON.stringify(r[1]); total += Array.isArray(r[0]) ? r[0].length : 0; }
   eq(same, N, 'однакові відповіді на випадкових наборах послуг'); ok(total > 200, 'і вони не порожні', total); await q('drop function public.old_slots');
 });
+
+// Можливості 1.1: кожна у своєму файлі dev/tests/*.mjs, export default async t => { await t.section('…', async () => {…}) }
+const service = async (fn, a) => { const c = await pool.connect(); try { await c.query('begin'); await c.query(`select set_config('role','service_role',true)`); const n = Object.keys(a), r = await c.query(`select public.${fn}(${n.map((k, i) => `${k} := $${i + 1}`)}) x`, Object.values(a)); await c.query('commit'); return r.rows[0].x; } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
+const kit = { section, ok, eq, err, rpc, q, one, pool, code, newUser, uuid, today, add, wd, mon, at, cfg, cal, book, free, B, olena, mariia, iryna, sv, OLENA, MARTA, MARIIA, asClient: async f => { HDR = { 'x-client-info': 'hodynka-web' }; try { return await f(); } finally { HDR = {}; } }, service };
+const more = path.join(ROOT, 'dev', 'tests'); if (fs.existsSync(more)) for (const f of fs.readdirSync(more).filter(x => x.endsWith('.mjs')).sort()) await (await import(path.join(more, f))).default(kit);
 
 console.log(`\nРАЗОМ 003: ${passed} перевірок пройдено, ${failed.length} провалено`); for (const f of failed) console.log('  ✗', f);
 if (process.env.KEEP) await new Promise(r => process.on('SIGUSR2', r));      // лишити базу для вимірів

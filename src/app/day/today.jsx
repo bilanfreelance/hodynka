@@ -2,7 +2,7 @@ import { BizLogo, Flower, Photo, coverClass, isPhoto, photoUrl } from '../../sha
 import { useState } from 'preact/hooks';
 import { addDays, cnt, dm, full, hm, mins, money, plural, relDay, time } from '../../shared/dates.js';
 import { Btn, Icon, Round, Sheet, Skeleton, tint } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx';
-import { Ava, Pill, Retry, cash, first, inWords, isOver, mem, minsLeft, openAt, paidSum, place, services, shareLink, span, tel, tintOf, useCal, vocative, who } from './util.jsx'; import { useNews } from './news.jsx';
+import { Ava, Pill, Retry, cash, first, inWords, isOver, mem, minsLeft, openAt, paidSum, place, services, shareLink, span, tel, tintOf, useCal, vocative, who } from './util.jsx'; import { useNews } from './news.jsx'; import { WaitHint } from '../waitlist/index.jsx';
 
 const status = (cfg, today, now) => { const o = openAt(cfg, null, today), m = mins(now), cur = o.find(r => m >= r[0] && m < r[1]), next = o.find(r => r[0] > m); if (cur) return `Відчинено до ${hm(cur[1])}`; if (next) return `Відчиняється о ${hm(next[0])}`; for (let i = 1; i < 8; i++) { const d = addDays(today, i), x = openAt(cfg, null, d)[0]; if (x) return `${o.length ? 'Зачинено' : 'Вихідний'}, відчиняється ${i === 1 ? 'завтра' : dm(d)} о ${hm(x[0])}`; } return 'Графік ще не задано'; };
 
@@ -13,13 +13,13 @@ export function Requests({ list }) {
 }
 /** Кожен запис дня як кружечок: із галочкою завершений, фіолетовий теперішній, порожній майбутній. Понад 12 — тонка шкала */
 function Tiles({ list, seesAll, now }) {
-  const real = list.filter(v => v.status !== 'no_show'), n = real.length, done = real.filter(v => isOver(v, now)).length, live = real.filter(v => !isOver(v, now) && v.local_start <= now).length, next = n - done - live, sum = cash(list), paid = paidSum(list);
+  const { isAdmin, go } = useApp(), Cash = isAdmin ? 'button' : 'section', real = list.filter(v => v.status !== 'no_show'), n = real.length, done = real.filter(v => isOver(v, now)).length, live = real.filter(v => !isOver(v, now) && v.local_start <= now).length, next = n - done - live, sum = cash(list), paid = paidSum(list);
   const said = [done > 0 && `${done}\u00a0завершено`, live > 0 && `${live}\u00a0зараз`, next > 0 && `${next}\u00a0попереду`].filter(Boolean).join(', '), ok = t => <span class="row" style="gap:6px;font-weight:600"><Icon n="check" s={16} w={2.2} />{t}</span>;
   return <div class="tiles" style={{ gridTemplateColumns: seesAll ? 'repeat(2,minmax(0,1fr))' : '1fr' }}>
     <section class="tile" aria-label="Записи сьогодні"><div class="sm tl-d">Записи</div><div class="tl-n">{n}</div>
       <div class="tl-f">{n > 12 ? <Scale part={done / n} /> : <div class="dots" aria-hidden="true">{real.map((v, i) => <i key={v.visit_id} class={i < done ? 'done' : i < done + live ? 'live' : ''}>{i < done && <Icon n="check" s={11} w={3} />}</i>)}</div>}<div class="xs tl-d">{n > 0 && done === n ? ok('Усі завершено') : said || 'Сьогодні без візитів'}</div></div></section>
-    {seesAll && <section class="tile cash" aria-label="Каса сьогодні"><div class="sm tl-d">Каса</div><div class="tl-n cut">{money(sum)}</div>
-      <div class="tl-f">{sum > 0 && paid < sum && <Scale part={paid / sum} />}<div class="xs tl-d">{!sum ? 'Оплат сьогодні немає' : paid >= sum ? ok('Усе оплачено') : <>Оплачено <span class="nw">{money(paid)}</span> із <span class="nw">{money(sum)}</span></>}</div></div></section>}</div>;
+    {seesAll && <Cash class="tile cash" aria-label={isAdmin ? 'Каса сьогодні, відкрити аналітику' : 'Каса сьогодні'} {...(isAdmin && { type: 'button', onClick: () => go('stats') })}><div class="sm tl-d row" style="justify-content:space-between">Каса{isAdmin && <Icon n="arrow" s={18} />}</div><div class="tl-n cut">{money(sum)}</div>
+      <div class="tl-f">{sum > 0 && paid < sum && <Scale part={paid / sum} />}<div class="xs tl-d">{!sum ? 'Оплат сьогодні немає' : paid >= sum ? ok('Усе оплачено') : <>Оплачено <span class="nw">{money(paid)}</span> із <span class="nw">{money(sum)}</span></>}</div></div></Cash>}</div>;
 }
 const Scale = ({ part }) => <div class="scale" aria-hidden="true"><i style={{ width: `${part > 0 ? Math.max(6, part * 100) : 0}%` }} /></div>;
 function Next({ v, now }) {
@@ -41,6 +41,7 @@ export function Today() {
     <div style="margin-top:20px"><h1 class="h1" style="overflow-wrap:anywhere">Вітаю{me.user.name && `, ${vocative(me.user.name)}`}!</h1><div class="dim" style="margin-top:4px;font-weight:500">{full(today)}</div></div>
     {!d ? <div style="margin-top:16px">{e ? <Retry e={e} onClick={reload} /> : <div class="col g8"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="sk" style="height:140px" /><div class="sk" style="height:140px" /></div><div class="sk" style="height:236px;border-radius:28px" /><Skeleton h={56} n={3} /></div>}</div> : <>
       <Requests list={all.filter(v => v.status === 'cancel_requested' && !(v.local_end <= now))} />
+      <WaitHint />
       {list.length > 0 && <Tiles list={list} seesAll={seesAll} now={now} />}
       {next && <Next v={next} now={now} />}
       {rest.length > 0 && <section style="margin-top:20px"><div class="row" style="justify-content:space-between;align-items:baseline"><h2 class="t1">Далі сьогодні</h2><span class="sm dim">{cnt(rest.length, 'запис', 'записи', 'записів')}</span></div><div style="margin-top:4px">{rest.map(v => <VisitRow key={v.visit_id} v={v} />)}</div></section>}

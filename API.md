@@ -46,3 +46,12 @@ src/shared (головний), src/app (застосунок бізнесу), sr
 ## Міст Android (`native`, готовий; у вебі null)
 `share(JSON.stringify({title,text,url}))`, `copy(text)` (navigator.clipboard.writeText уже веде сюди), `openUrl(url)` (https, tel:, sms:, mailto:; звичайні посилання <a href="tel:"> теж працюють), `setBars(dark)`, `setNews(token)` ('' вимикає), `notificationsAllowed()` → boolean, `askNotifications()` → відповідь у `window.__notify(bool)`, `openNotificationSettings()`.
 Глибокі посилання приходять у `window.__open(url)`: `hodynka://auth?code=…|error=…`, `hodynka://invite/TOKEN`, `hodynka://visit/VISIT_ID` (натиснули сповіщення; якщо запис з іншого бізнесу користувача, перемкнути бізнес або показати зрозуміле повідомлення). «Назад» викликає `window.__back()`. Відступи екрана: `--top`, `--bot` (ставить застосунок). Сповіщення: фонова перевірка раз на ~15 хв через `get_news`; на недійсний токен база має кидати `NEWS_TOKEN_INVALID` (P0001).
+
+## Версія 1.1 (010_base.sql … 015)
+Розділ «Бізнес» (`biz/hub.jsx`) веде на екрани можливостей: `src/app/{stats,money,passes,reviews,waitlist,lapsed,prepay}/index.jsx`, кожен віддає `SCREENS`. Сповіщення й підказки: `internal.tell(...)` + `go` = назва екрана.
+Гроші візиту: `total` = платить клієнт за цей візит; повна вартість = `total + discount + covered`; `prepaid` = частина `total`, вже внесена онлайн; `pay_until` не null = чекаємо на передоплату.
+`app_config.business`: + `waitlist_on, reviews_on, digest_on, return_days, prepay_on, prepay_percent`. `save_business` приймає `waitlist_on, reviews_on, digest_on, return_days` (не `prepay_on`).
+`get_public_business`: + `waitlist, prepay_percent (null = вимкнено), reviews`. `create_booking.p_client.promo = true` = згода на пропозиції (лише разом із поштою).
+visit: + `discount, covered, prepaid, pay_until, review`; `app_visit`: + `client_discount, passes`; `app_client`: + `promo, discount_pct, passes`.
+`get_news(p_token, p_since, p_more)`: p_more додає `{kind:'info', visit_id:'e…', icon, title, body, go, business_id}`.
+Доходи й витрати, зарплата: лише власник (`need_role '{owner}'`), сервер перевіряє сам.
