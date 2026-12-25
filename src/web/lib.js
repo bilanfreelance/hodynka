@@ -11,9 +11,9 @@ export const bookUrl = (slug, items, staff) => BASE + '?b=' + encodeURIComponent
 export const visitUrl = (id, token) => `${BASE}#v=${id}.${token}`;
 
 export function route() {
-  const h = location.hash, b = new URLSearchParams(location.search).get('b'), v = h.match(/^#v=([0-9a-f-]{36})\.([0-9a-f]{32,128})$/i), me = h.match(/^#me(?:\/([0-9a-f-]{36})(\/move)?)?$/i);
+  const h = location.hash, b = new URLSearchParams(location.search).get('b'), v = h.match(/^#v=([0-9a-f-]{36})\.([0-9a-f]{32,128})(?:&r=([1-5]))?$/i), me = h.match(/^#me(?:\/([0-9a-f-]{36})(\/move)?)?$/i);
   const privacy = h === '#privacy';
-  if (v) return { name: 'visit', id: v[1], token: v[2], key: 'v' + v[1] };
+  if (v) return { name: 'visit', id: v[1], token: v[2], rate: +v[3] || 0, key: 'v' + v[1] };
   const x = h.match(/^#([uw])=([0-9a-f]{32,128})$/i);
   if (x) return { name: x[1].toLowerCase() === 'u' ? 'unsub' : 'unwait', token: x[2], key: h };
   if (/^#[uw]=/.test(h)) return { name: 'bad', key: 'bad' };
@@ -60,6 +60,7 @@ const TEXT = {
   NOT_FOUND: 'Не знайдено', FORBIDDEN: 'Цей запис недоступний', LOGIN_REQUIRED: 'Спершу увійдіть', BUSINESS_SUSPENDED: 'Онлайн-запис зараз вимкнено', ONLINE_DISABLED: 'Онлайн-запис зараз вимкнено', CLIENT_BLOCKED: 'Онлайн-запис недоступний. Зателефонуйте, будь ласка, у заклад',
   DAILY_LIMIT: 'На сьогодні онлайн-запис закрито. Спробуйте завтра або зателефонуйте', TRIAL_LIMIT: 'На сьогодні онлайн-запис закрито. Спробуйте завтра або зателефонуйте', PRICE_CHANGED: 'Ціна щойно змінилася',
   UNKNOWN_SERVICE: 'Перелік послуг щойно змінився. Оберіть, будь ласка, ще раз', STAFF_CANNOT_DO_SERVICE: 'Цей майстер більше не виконує обрану послугу', NO_SUITABLE_RESOURCE: 'Зараз цю послугу нікому виконати. Оберіть іншу або зателефонуйте', BAD_DURATION: 'Така тривалість більше недоступна',
+  REVIEWS_OFF: 'Заклад зараз не збирає відгуків', REVIEW_EARLY: 'Оцінити можна після візиту', REVIEW_LATE: 'Відгук можна змінити лише протягом 7 днів', REVIEW_LIMIT: 'Цей відгук уже змінювали багато разів',
   ALREADY_CLAIMED: 'Цей запис уже в іншому кабінеті', RETRY: 'Забагато охочих одночасно. Спробуйте ще раз', BAD_INPUT: 'Перевірте введені дані',
   otp_expired: 'Код неправильний або застарів', email_address_not_authorized: 'Вхід поштою тимчасово недоступний. Записатися можна й без входу', over_email_send_rate_limit: 'Забагато листів. Спробуйте за кілька хвилин', over_request_rate_limit: 'Забагато спроб. Зачекайте хвилину', email_address_invalid: 'Перевірте адресу пошти', validation_failed: 'Перевірте адресу пошти', GOOGLE_FAILED: 'Не вдалося увійти через Google', refresh_token_not_found: 'Увійдіть ще раз',
 };

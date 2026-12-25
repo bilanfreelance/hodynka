@@ -24,6 +24,7 @@ export function bizSeo(biz, slug) {
     text: `Запишіться онлайн: ${biz.name}${addr ? ', ' + addr : ''}. ${names.slice(0, 5).join(', ')}${names.length > 5 ? ' та інше' : ''}. Оберіть послугу, майстра й вільний час.`.slice(0, 300),
     ld: {
       '@context': 'https://schema.org', '@type': 'LocalBusiness', '@id': url, name: biz.name, url, ...(biz.phone ? { telephone: biz.phone } : {}), ...(addr ? { address: { '@type': 'PostalAddress', streetAddress: addr } } : {}),
+      ...(biz.reviews?.avg ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: biz.reviews.avg, ratingCount: biz.reviews.count, bestRating: 5, worstRating: 1 } } : {}),
       ...(hours.length ? { openingHoursSpecification: hours } : {}), currenciesAccepted: biz.currency,
       makesOffer: biz.services.filter(s => !s.is_class).map(s => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: s.name }, priceSpecification: { '@type': 'UnitPriceSpecification', minPrice: s.per_hour ? s.price : fromPrice(biz, s), priceCurrency: biz.currency, ...(s.per_hour ? { unitCode: 'HUR' } : {}) } })),
       ...(biz.staff.length ? { employee: biz.staff.filter(x => biz.services.some(s => doers(biz, s).includes(x))).map(x => ({ '@type': 'Person', name: x.name })) } : {}),
