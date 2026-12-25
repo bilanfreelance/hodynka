@@ -20,6 +20,7 @@ export function route() {
   if (v) return { name: 'visit', id: v[1], token: v[2], rate: +v[3] || 0, key: 'v' + v[1] };
   const x = h.match(/^#([uw])=([0-9a-f]{32,128})$/i);
   if (x) return { name: x[1].toLowerCase() === 'u' ? 'unsub' : 'unwait', token: x[2], key: h };
+  const qr = h.match(/^#q=([A-Z2-9]{16})$/i); if (qr || h.startsWith('#q=')) return { name: 'qr', code: qr ? qr[1].toUpperCase() : 'x', key: h };
   if (/^#[uw]=/.test(h)) return { name: 'bad', key: 'bad' };
   if (h.startsWith('#v=')) return { name: 'bad', key: 'bad' };
   if (me) return me[1] ? { name: 'mine', id: me[1], move: !!me[2], key: 'm' + me[1] } : { name: 'me', key: 'me' };
@@ -66,6 +67,7 @@ const TEXT = {
   UNKNOWN_SERVICE: 'Перелік послуг щойно змінився. Оберіть, будь ласка, ще раз', STAFF_CANNOT_DO_SERVICE: 'Цей майстер більше не виконує обрану послугу', NO_SUITABLE_RESOURCE: 'Зараз цю послугу нікому виконати. Оберіть іншу або зателефонуйте', BAD_DURATION: 'Така тривалість більше недоступна',
   REVIEWS_OFF: 'Заклад зараз не збирає відгуків', REVIEW_EARLY: 'Оцінити можна після візиту', REVIEW_LATE: 'Відгук можна змінити лише протягом 7 днів', REVIEW_LIMIT: 'Цей відгук уже змінювали багато разів',
   WAIT_LIMIT: 'Ви вже чекаєте на три різні записи тут. Приберіть зайве або зателефонуйте', WAITLIST_OFF: 'Заклад щойно вимкнув лист очікування. Зателефонуйте, будь ласка',
+  DATES_TAKEN: 'Ці дати вже зайнято', QR_OLD: 'Цей код уже не діє', QR_SESSION: 'Ваше проживання завершилося', ADDON_MAX: 'Стільки вже немає. Оберіть менше', ADDON_UNFIT: 'Цю послугу щойно прибрали', EXTEND_OFF: 'Продовжити можна лише через заклад. Зателефонуйте, будь ласка', LATE_OFF: 'Про пізній виїзд домовтеся із закладом', TOO_MANY_ORDERS: 'Забагато запитів поспіль. Спробуйте за годину або зателефонуйте', ASK_DONE: 'Заклад уже відповів на цей запит', UNKNOWN_UNIT: 'Це місце щойно прибрали',
   CERT_FORMAT: 'У коді сертифіката має бути 8 літер і цифр', TELEGRAM_OFF: 'Telegram зараз недоступний. Збережіть візит у календар',
   PAY_EXPIRED: 'Час на оплату минув', PAY_PENDING: 'Попередня оплата ще обробляється. Зачекайте, будь ласка',
   ALREADY_CLAIMED: 'Цей запис уже в іншому кабінеті', RETRY: 'Забагато охочих одночасно. Спробуйте ще раз', BAD_INPUT: 'Перевірте введені дані',

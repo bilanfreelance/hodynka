@@ -6,9 +6,9 @@ import { addMonths, cnt, dm, monthTitle, relDay } from '../../shared/dates.js'; 
 import { Confirm, DatePick, Fail, Sec, attempt, digits, rpc, withCfg } from '../biz/lib.jsx'; import { Pager, money, useKeep } from '../stats/chart.jsx'; import { KEYS, TILL, TillPick } from './pick.jsx';
 
 const CAT = { rent: 'Оренда', materials: 'Матеріали', ads: 'Реклама', utilities: 'Комунальні', taxes: 'Податки', other: 'Інше' }, ACT = { in: ['Внести', 'plus'], out: ['Забрати', 'minus'], swap: ['Переказати', 'repeat'] };
-const WAY = { cash: 'З готівки на картку', card: 'З картки в готівку' }, ICON = { visit: 'calendar', pass: 'ticket', expense: 'wallet', payout: 'users', in: 'plus', out: 'minus', swap: 'repeat' }, another = t => t === 'cash' ? 'card' : 'cash';
+const WAY = { cash: 'З готівки на картку', card: 'З картки в готівку' }, ICON = { visit: 'calendar', part: 'calendar', pass: 'ticket', expense: 'wallet', payout: 'users', in: 'plus', out: 'minus', swap: 'repeat' }, another = t => t === 'cash' ? 'card' : 'cash';
 const minus = (n, c) => n ? '−' + money(n, c) : money(0, c), signed = (n, c) => n < 0 ? minus(-n, c) : money(n, c), src = x => x.kind === 'swap' && x.sum > 0 ? another(x.till) : x.till;
-const nameOf = x => ({ visit: x.name || 'Запис', pass: x.note || 'Абонемент', expense: CAT[x.name], payout: `Виплата, ${x.name}`, in: 'Внесли', out: 'Забрали', swap: WAY[src(x)] })[x.kind], noteOf = x => x.kind === 'pass' ? x.name : x.note;
+const nameOf = x => ({ visit: x.name || 'Запис', part: x.name || 'Запис', pass: x.note || 'Абонемент', expense: CAT[x.name], payout: `Виплата, ${x.name}`, in: 'Внесли', out: 'Забрали', swap: WAY[src(x)] })[x.kind], noteOf = x => x.kind === 'pass' ? x.name : x.note;
 
 /** Внести, забрати, переказати: нове або виправлення (x) */
 function Move({ a, kind, x, d, sel, c, onClose, onDone }) {
@@ -28,7 +28,7 @@ function Move({ a, kind, x, d, sel, c, onClose, onDone }) {
 }
 /** Чужий запис (візит, витрата, виплата, абонемент): тут міняється лише каса */
 function Op({ a, x, c, onClose, onDone }) {
-  const to = { visit: ['visit', { id: x.id }, 'Відкрити запис'], expense: ['money', {}, 'Відкрити «Гроші»'], payout: ['money', {}, 'Відкрити «Гроші»'], pass: ['passes', {}, 'Відкрити абонементи'] }[x.kind];
+  const to = { visit: ['visit', { id: x.id }, 'Відкрити запис'], part: ['visit', { id: x.visit_id }, 'Відкрити запис'], expense: ['money', {}, 'Відкрити «Гроші»'], payout: ['money', {}, 'Відкрити «Гроші»'], pass: ['passes', {}, 'Відкрити абонементи'] }[x.kind];
   const set = async till => { if (await attempt(() => rpc('set_till', { p_business_id: a.biz.id, p_kind: x.kind, p_id: x.id, p_till: till }), till ? `Записано: ${TILL[till][0].toLowerCase()}` : 'Касу прибрано')) { onClose(); onDone(); } };
   return <Sheet title={nameOf(x)} sub={[signed(x.sum, c), dm(x.date), noteOf(x)].filter(Boolean).join(', ')} onClose={onClose} footer={<Btn kind="sec" class="grow" onClick={() => { onClose(); a.go(to[0], to[1]); }}>{to[2]}</Btn>}><TillPick clear label={x.sum > 0 ? 'Куди прийшли гроші?' : 'З якої каси пішли гроші?'} value={x.till} onChange={set} />{x.kind === 'expense' && <p class="sm dim" style="padding:12px 4px 0;line-height:20px">Якщо витрата щомісячна, каса зміниться і в інших місяцях.</p>}</Sheet>;
 }
