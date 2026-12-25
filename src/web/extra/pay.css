@@ -1,0 +1,7 @@
+.pay{border-radius:28px;background:var(--card);padding:20px;margin-top:8px}.pay+.det{margin-top:8px}
+.pay-d{margin:8px 0 16px;color:var(--ink2)}.pay-s{display:block;margin-top:4px;font-weight:400}
+.pay-t{height:36px;padding:0 14px 0 10px;border-radius:99px;background:var(--lil);color:var(--ti);display:flex;align-items:center;gap:6px;font-weight:600;font-size:15px;flex:none}
+.pay-w{display:flex;justify-content:center;padding:8px 0 16px;color:var(--vio)}
+.pay-x{margin-top:12px;border-radius:16px;background:var(--lem);color:var(--ti);padding:10px 14px;font-size:14px;line-height:19px;font-weight:500}
+.pay-n{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;color:var(--ink2)}
+@media(min-width:900px){.pay{padding:28px;margin-top:0}}

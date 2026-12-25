@@ -7,7 +7,7 @@ import { Flower, Photo, coverClass, isPhoto, photoUrl } from '../shared/photo.js
 import { BizHero, BizInfo, Clock, CodeBox, Fail, Field2, Mark, Head, Phone, StaffPick, TimePick, Title, useNow, useWide, Who, Works } from './parts.jsx';
 import { bizSeo, seo } from './seo.js';
 import { Done, setFresh } from './visit.jsx';
-import { WaitJoin } from './extra/wait.jsx'; import { PromoAgree } from './extra/promo.jsx'; import { PayNote } from './extra/pay.jsx'; import { ReviewsShow } from './extra/review.jsx';
+import { WaitJoin } from './extra/wait.jsx'; import { PromoAgree } from './extra/promo.jsx'; import { PayNote, prepaySum } from './extra/pay.jsx'; import { ReviewsShow } from './extra/review.jsx';
 
 let acct = false;                                  // є вхід і картка клієнта: запис одразу потрапляє в кабінет
 const DRAFT = 'hdk.draft';
@@ -158,7 +158,7 @@ function Contacts({ biz, f, setF, slot, setSlot, items, pin, dir, finish, lost, 
     <input ref={trap} type="checkbox" name="confirm_all" tabIndex={-1} aria-hidden="true" style="position:absolute;left:-9999px;opacity:0" />
     <button type="submit" hidden />
   </form>
-  <div class="bar">{err && <p class="err" role="alert" style="padding:0 4px 12px;text-align:center">{err}</p>}<Btn id="send" class="full" onClick={send}>Записатися</Btn><p class="sm dim" style="margin-top:10px;text-align:center">{mailMust ? 'Надішлемо код на пошту, щоб підтвердити запис' : 'Без реєстрації й передоплати'}</p></div>
+  <div class="bar">{err && <p class="err" role="alert" style="padding:0 4px 12px;text-align:center">{err}</p>}<Btn id="send" class="full" onClick={send}>{prepaySum(biz, slot.total) ? 'Записатися й сплатити' : 'Записатися'}</Btn><p class="sm dim" style="margin-top:10px;text-align:center">{mailMust ? 'Надішлемо код на пошту, щоб підтвердити запис' : prepaySum(biz, slot.total) ? 'Далі відкриється оплата' : 'Без реєстрації й передоплати'}</p></div>
   {ask && <Verify mail={f.email.trim().toLowerCase()} onClose={() => setAsk(false)} onDone={async () => { await join(); setAsk(false); await send(); }} />}</>;
 }
 
