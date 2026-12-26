@@ -99,6 +99,8 @@ public class MainActivity extends Activity {
                             Collections.singletonMap("Cache-Control", "no-store"), getAssets().open("index.html"));
                 } catch (IOException e) { /* нижче 404 */ }
             }
+            // словник English: лежить поруч зі сторінкою
+            if (p.matches("/en-[0-9a-f]+\\.js")) try { return new WebResourceResponse("text/javascript", "utf-8", getAssets().open(p.substring(1))); } catch (IOException e) { /* нижче 404 */ }
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
                     Collections.<String, String>emptyMap(), new ByteArrayInputStream(new byte[0]));
         }

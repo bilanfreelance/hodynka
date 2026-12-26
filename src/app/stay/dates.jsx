@@ -1,5 +1,5 @@
 // Спільне для екранів оренди: місця, дані сітки, тексти, вибір дат, рядки ціни.
-import './stay.css';
+import { EN } from '../lang.js'; import './stay.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cached, rpc } from '../../shared/api.js'; import { addDays, addMonths, cnt, dayNum, diffDays, dm, dur, full, money, monthTitle, plural, relDay, time, wd } from '../../shared/dates.js';
 import { Btn, Icon, MonthGrid, Segmented, Round, cx, toast, useLoad } from '../../shared/ui.jsx'; import { UnitPic } from './kit.jsx'; import { dayPrice, daily, hourPrice, hourly as byHour, isSole, isWhole } from '../../shared/territory-groups.js'; import { explain, packed } from '../../shared/price.js'; import { useApp } from '../store.jsx'; import { linkOf, remember, say } from '../day/util.jsx';
@@ -75,7 +75,7 @@ export function StayDates({ unit, visit_id, from, to, lock, min, onChange }) {
   const edge = lock && (() => { let d = from, i = 0; while (i++ < 370 && free(d)) d = addDays(d, 1); return d; })();
   return <div class="card sy-cal" aria-busy={busy}><div class="row" style="margin-bottom:8px"><span class="t2 grow" aria-live="polite" style="padding-left:6px">{monthTitle(m)} {m.slice(0, 4)}</span><Round icon="back" label="Попередній місяць" s={20} disabled={m <= lo} onClick={() => setM(addMonths(m, -1))} /><Round icon="next" label="Наступний місяць" s={20} onClick={() => setM(addMonths(m, 1))} /></div>
     <MonthGrid month={m} cell={(d, inside, num) => { if (!inside) return <span class="sy-d" />; const x = by.sig === sig && by[d], out = (open && d > from && d <= end) || (lock && d > from && d <= edge), off = !out && (lock || d < lo || !free(d)), on = d === from || d === to, mid = to && d > from && d < to;
-      return <button type="button" class={cx('sy-d', d === today && 'now', mid && 'mid', on && to && (d === from ? 'a' : 'z'), x && !x.free && 'busy')} disabled={off} aria-pressed={on} aria-label={`${full(d)}${on ? d === from ? ', заїзд' : ', виїзд' : ''}${x ? x.free ? `, ${money(x.price)}` : ', зайнято' : ''}`} onClick={() => tap(d)}><b>{num}</b>{x && x.free && d >= lo && <small>{x.price >= 10000 ? `${Math.round(x.price / 100) / 10}т` : x.price}</small>}</button>; }} />
+      return <button type="button" class={cx('sy-d', d === today && 'now', mid && 'mid', on && to && (d === from ? 'a' : 'z'), x && !x.free && 'busy')} disabled={off} aria-pressed={on} aria-label={`${full(d)}${on ? d === from ? ', заїзд' : ', виїзд' : ''}${x ? x.free ? `, ${money(x.price)}` : ', зайнято' : ''}`} onClick={() => tap(d)}><b>{num}</b>{x && x.free && d >= lo && <small>{x.price >= 10000 ? `${Math.round(x.price / 100) / 10}${EN ? 'k' : 'т'}` : x.price}</small>}</button>; }} />
     <p class="sm dim" style="padding:10px 6px 2px">{lock ? 'Гості вже заїхали, тож можна змінити лише день виїзду.' : open ? 'Тепер натисни день виїзду.' : from ? 'Щоб змінити дати, натисни новий день заїзду.' : 'Натисни день заїзду.'}</p></div>;
 }
 /** Дві плашки «Заїзд» і «Виїзд», календар відкривається дотиком */

@@ -2,7 +2,7 @@
 //   PORT_BASE=100 node dev/shot.mjs кроки.json [тека]      сервер має вже працювати з --seed і тим самим PORT_BASE
 // кроки.json: [{ "as": "olena"|"mariia"|null, "url": "/app/", "dark": false, "w": 360, "h": 800, "do": [["go","stats"],["click","Текст"],["type","Підпис поля","значення"],["wait",300],["drag",[[x,y],…]],["touch","код, що повертає точки"],["key","ArrowLeft"],["js","код"],["shot","назва"],["full","назва на всю висоту"]] }]
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-const N = +(process.env.PORT_BASE || 0), WEB = `http://127.0.0.1:${5173 + N}`, API = `http://127.0.0.1:${54321 + N}`, PORT = 9300 + N / 100, out = process.argv[3] || '/tmp/shots', plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const N = +(process.env.PORT_BASE || 0), WEB = `http://127.0.0.1:${5173 + N}`, API = `http://127.0.0.1:${54321 + N}`, PORT = +(process.env.CDP || 9300 + N / 100), out = process.argv[3] || '/tmp/shots', plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 fs.mkdirSync(out, { recursive: true }); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hdk-chrome-')), nap = ms => new Promise(r => setTimeout(r, ms));
 const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--no-first-run', `--remote-debugging-port=${PORT}`, `--user-data-dir=${dir}`, 'about:blank'], { stdio: 'ignore' });
 let bad = 0;

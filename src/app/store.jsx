@@ -1,7 +1,7 @@
 // Спільний стан застосунку бізнесу. Екрани отримують усе через useApp().
 import { createContext } from 'preact'; import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { rpc, cached, store, getSession, onSession, signOut } from '../shared/api.js'; import { native } from '../shared/config.js'; import { nowIn } from '../shared/dates.js'; import { backsDepth, isEsc, goBack, useBack, toast } from '../shared/ui.jsx';
-import { turnOff } from './webpush.jsx'; import { tidy } from './stay/tidy.js';
+import { turnOff } from './webpush.jsx'; import { tidy } from './stay/tidy.js'; import { sameLang } from './lang.js';
 export const Ctx = createContext(); export const useApp = () => useContext(Ctx);
 
 /** Екрани з нижнім меню: перехід між ними не росте в глибину */
@@ -29,7 +29,7 @@ export function AppProvider({ children }) {
   // Хвилинний «зараз» лише поки екран видимий
   useEffect(() => { let t; const run = () => { clearInterval(t); if (!document.hidden) { tick(x => x + 1); t = setInterval(() => tick(x => x + 1), 30000); } }; run(); document.addEventListener('visibilitychange', run); return () => { clearInterval(t); document.removeEventListener('visibilitychange', run); }; }, []);
   const uid = session?.user?.id, net = p => p.catch(e => { if (e.code === 'OFFLINE') setOff(true); throw e; });
-  const loadMe = useCallback(() => cached('me.' + uid, () => net(rpc('app_me')), v => { setMe(v); setMeErr(null); }).catch(setMeErr), [uid]);
+  const loadMe = useCallback(() => cached('me.' + uid, () => net(rpc('app_me')), (v, m) => { setMe(v); setMeErr(null); if (!m.stale) sameLang(v.user?.lang); }).catch(setMeErr), [uid]);
   useEffect(() => { if (uid) loadMe(); }, [uid, loadMe]);
   const biz = me?.businesses.find(b => b.id === bizId) || me?.businesses[0];
   const reload = useCallback(() => biz && cached('cfg.' + biz.id, () => net(rpc('app_config', { p_business_id: biz.id })), (v, m) => { setCfg(tidy(v)); setCfgErr(null); if (!m.stale) setOff(false); }).catch(e => { setCfgErr(e); }), [biz?.id]);

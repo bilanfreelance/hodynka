@@ -50,9 +50,11 @@ async function token() {
 /** Сторінка клієнта підписує свої запити: за цим база розуміє, що змінив саме клієнт, а не заклад */
 let client; export const setClient = v => { client = v; };
 /** Виклик функції бази. auth:false — навмисно як гість. */
+/** Англійській потрібно знати, що вписали люди: ці тексти не перекладаємо (див. app/lang.js) */
+let seen = v => v; export const onData = f => { seen = f; };
 export async function rpc(fn, args = {}, { auth = true, retry = true } = {}) {
   const t = auth ? await token() : null;
-  try { return await http('/rest/v1/rpc/' + fn, { body: args, token: t, headers: client && { 'X-Client-Info': client } }); }
+  try { return seen(await http('/rest/v1/rpc/' + fn, { body: args, token: t, headers: client && { 'X-Client-Info': client } })); }
   catch (e) {
     if (e.status === 401 && t && retry) { await refresh(); return rpc(fn, args, { auth, retry: false }); }
     if (e.code === 'RETRY' && retry) { await new Promise(r => setTimeout(r, 250)); return rpc(fn, args, { auth, retry: false }); }

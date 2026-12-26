@@ -4,7 +4,7 @@ import { render } from 'preact'; import { useEffect, useRef, useState } from 'pr
 import { rpc, store } from '../shared/api.js'; import { native } from '../shared/config.js'; import { Btn, Icon, Skeleton, Toasts, goBack, toast } from '../shared/ui.jsx';
 import { AppProvider, useApp } from './store.jsx'; import { BIZ } from './biz/index.jsx'; import { Invite, Login, authText, finishAuth, inviteToken } from './auth.jsx'; import { Onboarding } from './onboard.jsx';
 import { Today } from './day/today.jsx'; import { Calendar } from './day/calendar.jsx'; import { Visit } from './day/visit.jsx'; import { New } from './stay/new.jsx'; import { Clean, CleanerHome } from './stay/clean.jsx'; import { KITCHEN } from './stay/kitchen.jsx'; import { Find } from './stay/live.jsx'; import { Load } from './stay/load.jsx'; import { Close } from './day/close.jsx'; import { TerritoryEdit } from './stay/map.jsx'; import { Client, Clients } from './day/clients.jsx'; import { News, useWatch } from './day/news.jsx'; import { Retry, forget } from './day/util.jsx'; import { useWebPush } from './webpush.jsx';
-import { Desk, Side } from './desk.jsx';
+import { Desk, Side } from './desk.jsx'; import { loadLang } from './lang.js';
 import * as stats from './stats/index.jsx'; import * as money from './money/index.jsx'; import * as passes from './passes/index.jsx'; import * as reviews from './reviews/index.jsx'; import * as waitlist from './waitlist/index.jsx'; import * as lapsed from './lapsed/index.jsx'; import * as prepay from './prepay/index.jsx'; import * as extra from './extra/index.jsx'; import * as cash from './cash/index.jsx'; import * as places from './stay/places.jsx'; import * as classes from './classes/index.jsx';
 
 const SCREENS = { ...BIZ, ...Object.assign({}, ...[stats, money, passes, reviews, waitlist, lapsed, prepay, extra, cash, places, classes, qrs].map(m => m.SCREENS)), today: Today, calendar: Calendar, visit: Visit, new: New, clients: Clients, client: Client, news: News, clean: Clean, ...KITCHEN, find: Find, load: Load, close: Close, territory: TerritoryEdit, start: () => <Onboarding extra /> };
@@ -41,4 +41,4 @@ function Root() {
 }
 const Wait = () => <div class="scr"><div class="scr-b"><div class="row g12" style="margin-bottom:24px"><span class="sk" style="width:48px;height:48px;border-radius:99px" /><span class="sk" style="width:160px;height:20px" /></div><Skeleton h={140} n={4} /></div></div>;
 const Lost = ({ e, onRetry, logout }) => <div class="scr"><div class="scr-b" style="display:flex;flex-direction:column;justify-content:center;gap:12px"><Retry e={e} onClick={onRetry} /><Btn kind="card" size="s" style="background:none;align-self:center" onClick={logout}>Вийти з акаунта</Btn></div></div>;
-render(<AppProvider><Root /><Toasts /></AppProvider>, document.getElementById('app'));
+loadLang().then(() => render(<AppProvider><Root /><Toasts /></AppProvider>, document.getElementById('app')));
