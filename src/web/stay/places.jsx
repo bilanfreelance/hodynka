@@ -6,7 +6,7 @@ import { nb } from '../lib.js'; import { Fail } from '../parts.jsx'; import { Fe
 
 /** Те саме, що відповіла база, плюс діти: пошук за датами про них не знає */
 export const look = (u, r, g) => { const kid = kidsNo(u, g); return { ...r, free: r.free && !kid, why: kid ? 'KIDS_NOT_ALLOWED' : r.why, near: kid || g.a + g.k > u.guests ? [] : r.near }; };
-const short = r => r.free ? '' : { DATES_TAKEN: 'Зайнято', MIN_NIGHTS: 'Від ' + r.min_nights + ' ночей', TOO_MANY_GUESTS: 'Замале', KIDS_NOT_ALLOWED: 'Без дітей' }[r.why] || 'Недоступно';
+const short = r => r.free ? '' : { DATES_TAKEN: 'Зайнято', MIN_NIGHTS: 'Від ' + r.min_nights + ' ночей', TOO_MANY_GUESTS: 'Мало місця', KIDS_NOT_ALLOWED: 'Без дітей' }[r.why] || 'Недоступно';
 
 export const hasMap = (biz, list) => !!biz.territory && list.some(u => u.map);
 /** «Вільний з 28 грудня» для тих, де зараз живуть; дат ще не обрано, тож сірим не робимо */

@@ -5,7 +5,7 @@ import { Btn, Field, Icon, Round, Segmented, Sheet, Skeleton, cx, tint, toast } 
 import { Ava, Menu, MonthSheet, Pill, Retry, act, blocks, cash, columns, dayTitle, lowTitle, first, inWords, got, isOver, lanes, mem, minsLeft, openAny, openAt, paidSum, services, span, swipe, tintOf, useCal, who } from './util.jsx';
 
 const VIEWS = [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']];
-const KIND = { timeoff: ['sun', 'Не працює'], block: ['clock', 'Заблоковано'], break: ['clock', 'Перерва'] };
+const KIND = { timeoff: ['sun', 'Не працює'], block: ['clock', 'Закрито'], break: ['clock', 'Перерва'] };
 /** Записи для показу. Сауна чи чан разом із проживанням приходять у blocks (kind 'stay'): тут вони стають звичайними записами, що відкривають бронювання */
 export const live = (d, cfg) => [...(d?.visits || []).filter(v => v.status !== 'waitlisted'), ...stayHours(d), ...classVisits(d, cfg)];
 /** Групове заняття = один блок «Йога 7/12», навіть коли ще ніхто не записаний. Гроші в ньому це сума всіх людей */
@@ -74,7 +74,7 @@ function Day({ s, set }) {
     </div></div>
     {date !== today && !big && <button type="button" class="tonow" onClick={() => pick(today)}>Сьогодні</button>}<Nav />
     {ghost}
-    {sheet?.col && <Sheet title={sheet.col.name} sub={dayTitle(date, today)} onClose={() => open(null)}><Menu items={[mayUse(sheet.col) && { i: 'plus', t: 'Новий запис', on: () => { const c = sheet.col; open(null); go('new', { date, ...(c.kind === 'staff' ? { staffId: c.id } : { roomId: c.id }) }); } }, mayUse(sheet.col) && { i: 'clock', t: 'Заблокувати час', s: 'Обід, навчання, особисті справи', on: () => open({ block: sheet.col, a: isNow ? Math.ceil(m0 / 30) * 30 : (openAt(cfg, sheet.col.id, date)[0] || [540])[0] }) }, isAdmin && { i: 'calendar', t: 'Графік', on: () => { open(null); go('schedule', { resource_id: sheet.col.id }); } }]} /></Sheet>}
+    {sheet?.col && <Sheet title={sheet.col.name} sub={dayTitle(date, today)} onClose={() => open(null)}><Menu items={[mayUse(sheet.col) && { i: 'plus', t: 'Новий запис', on: () => { const c = sheet.col; open(null); go('new', { date, ...(c.kind === 'staff' ? { staffId: c.id } : { roomId: c.id }) }); } }, mayUse(sheet.col) && { i: 'clock', t: 'Закрити час для запису', s: 'Обід, навчання, особисті справи', on: () => open({ block: sheet.col, a: isNow ? Math.ceil(m0 / 30) * 30 : (openAt(cfg, sheet.col.id, date)[0] || [540])[0] }) }, isAdmin && { i: 'calendar', t: 'Графік', on: () => { open(null); go('schedule', { resource_id: sheet.col.id }); } }]} /></Sheet>}
     {sheet?.block && <BlockSheet c={sheet.block} a={sheet.a} date={date} onClose={() => open(null)} />}
     {sheet?.off && <OffSheet b={sheet.off} cols={cols} may={isDesk || sheet.off.resource_id === cfg.me.resource_id} onClose={() => open(null)} />}
   </div>;
@@ -92,7 +92,7 @@ function BlockSheet({ c, a, date, onClose }) {
   const { today, tz, touch, go } = useApp(), [f, set] = useState(hm(a)), [t, setT] = useState(hm(Math.min(1439, a + 60))), [r, setR] = useState(''), [hit, setHit] = useState(), bad = !(t > f);
   const save = async () => { const x = await act(() => rpc('add_timeoff', { p_resource_id: c.id, p_from: toUtc(`${date}T${f}`, tz), p_to: toUtc(`${date}T${t}`, tz), p_kind: 'block', p_reason: r.trim() || null })); if (!x) return; touch(); if (x.affected_visits?.length) setHit(x.affected_visits); else { toast('Час заблоковано'); onClose(); } };
   if (hit) return <Sheet title="Час заблоковано" sub={`Усередині вже є ${cnt(hit.length, 'запис', 'записи', 'записів')}. Ми їх не чіпали.`} onClose={onClose}><Menu items={hit.map(v => ({ i: 'user', t: v.client_name, s: 'Відкрити, щоб перенести або скасувати', on: () => { onClose(); go('visit', { id: v.visit_id }); } }))} /></Sheet>;
-  return <Sheet title="Заблокувати час" sub={`${c.name}, ${lowTitle(date, today)}`} onClose={onClose} footer={<Btn class="grow" disabled={bad} onClick={save}>Заблокувати</Btn>}><div class="col g8"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><Field label="Від" type="time" value={f} onInput={set} /><Field label="До" type="time" value={t} onInput={setT} error={bad && f && t ? 'Має бути пізніше' : ''} /></div>
+  return <Sheet title="Закрити час для запису" sub={`${c.name}, ${lowTitle(date, today)}`} onClose={onClose} footer={<Btn class="grow" disabled={bad} onClick={save}>Закрити цей час</Btn>}><div class="col g8"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><Field label="Від" type="time" value={f} onInput={set} /><Field label="До" type="time" value={t} onInput={setT} error={bad && f && t ? 'Має бути пізніше' : ''} /></div>
     <div class="scroll-x">{[30, 60, 120, 180].map(m => <button type="button" class="chip" key={m} aria-pressed={mins(t || '00:00') - mins(f || '00:00') === m} onClick={() => setT(hm(Math.min(1439, mins(f || '00:00') + m)))}>{dur(m)}</button>)}</div><Field label="Причина, необовʼязково" value={r} onInput={setR} maxLength={120} placeholder="Обід, навчання, особисте" /></div></Sheet>;
 }
 function OffSheet({ b, cols, may, onClose }) { const { touch, today } = useApp(), k = KIND[b.kind] || KIND.block, sd = b.local_start.slice(0, 10), ed = b.local_end.slice(0, 10);

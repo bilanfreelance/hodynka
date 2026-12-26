@@ -42,13 +42,13 @@ function Heat({ s }) {
     <p class="xs dim" style="margin-top:8px">За останні 8 тижнів. Що яскравіше, то більше записів</p></>;
 }
 
-const Stats = withCfg('Аналітика', ({ a }) => {
+const Stats = withCfg('Статистика', ({ a }) => {
   const { cfg, today, biz } = a, m = useMaps(), cur = cfg.business.currency, [unit, setUnit] = useState('week'), [date, setDate] = useState(today), [dig, setDig] = useState(null);
   const U = UNIT[unit], from = U.start(date), [d, e, reload] = useLoad(() => rpc('app_stats', { p_business_id: biz.id, p_unit: unit, p_date: date }), [biz.id, unit, date, a.rev]), [s, old] = useKeep(d), next = U.move(from, 1);
   const title = unit === 'day' ? `${relDay(date, today)}, ${dm(date)}` : unit === 'week' ? days(from, U.end(from)) : `${monthTitle(from)} ${from.slice(0, 4)}`, on = dig ?? cfg.business.digest_on;
   const digest = async v => { setDig(v); if (await attempt(async () => { await rpc('save_business', { p_business_id: biz.id, p: { digest_on: v } }); await a.reload(); }, v ? 'Підсумок тижня увімкнено' : 'Підсумок тижня вимкнено')) return; setDig(!v); };
   const list = s?.staff.filter(x => x.active || x.busy_min > 0) || [], most = Math.max(1, ...(s?.services || []).map(x => x.count));
-  return <Screen back title="Аналітика" class="ln">
+  return <Screen back title="Статистика" class="ln">
     <Segmented label="Період" value={unit} options={[['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']]} onChange={v => { setUnit(v); if (from <= today && U.end(from) >= today) setDate(today); }} />
     <Pager title={title} prev={U.prev} next={U.next} onPrev={() => setDate(U.move(from, -1))} onNext={next <= today ? () => setDate(next) : null} />
     {e && !d ? <Fail e={e} retry={reload} /> : !s ? <Skeleton h={160} n={3} /> : !s.any ? <Empty icon="chart" title="Візитів ще не було" text="Після першого візиту тут зʼявиться виручка, популярні послуги й улюблений час клієнтів" /> : <div class={old ? 'st-dim' : undefined} aria-busy={old || undefined}>

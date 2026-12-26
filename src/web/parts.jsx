@@ -50,7 +50,7 @@ export function BizInfo({ biz }) {
 /** Портфоліо: стрічка фото, натискання відкриває на весь екран */
 export function Works({ biz }) {
   const all = biz.works || [], [at, open] = useState(null); if (!all.length) return null;
-  return <section class="works" aria-label="Портфоліо"><div class="sech"><h2 class="h2">Наші роботи</h2><span class="sm dim">{all.length}</span></div>
+  return <section class="works" aria-label="Наші роботи"><div class="sech"><h2 class="h2">Наші роботи</h2><span class="sm dim">{all.length}</span></div>
     <div class="wks">{all.map((w, i) => <a key={w} href={photoUrl(w)} target="_blank" rel="noopener" aria-label={`Робота ${i + 1} з ${all.length}`} onClick={e => { if (EMBED === 'inline') return; e.preventDefault(); open(i); }}><img src={photoUrl(w)} alt="" loading="lazy" decoding="async" />{i === 9 && all.length > 10 && <span class="more">+{all.length - 9}</span>}</a>)}</div>
     {at != null && <Viewer all={all} at={at} close={() => open(null)} />}</section>;
 }

@@ -54,7 +54,7 @@ export default async t => {
 
   await section('2.1 без денної межі, поки власник не поставить', async () => {
     eq((await cf()).business.daily_limit, null, 'новий заклад без межі'); await rpc(U, 'save_business', { p_business_id: B, p: { daily_limit: 1 } }); await q('delete from online_usage where business_id=$1', [B]);
-    await hour(T, 22, '10:00', 60); await err(hour(T, 22, '12:00', 60), 'DAILY_LIMIT', 'власна межа діє'); eq((await q(`select title from internal.events where business_id=$1`, [B])).map(x => x.title), ['Денну межу записів вичерпано'], 'власник дізнався');
+    await hour(T, 22, '10:00', 60); await err(hour(T, 22, '12:00', 60), 'DAILY_LIMIT', 'власна межа діє'); eq((await q(`select title from internal.events where business_id=$1`, [B])).map(x => x.title), ['Сьогодні більше не приймаємо онлайн-записів'], 'власник дізнався');
     await rpc(U, 'save_business', { p_business_id: B, p: { daily_limit: null } }); await hour(T, 22, '14:00', 60); await err(rpc(U, 'save_business', { p_business_id: B, p: { daily_limit: 0 } }), 'BAD_INPUT', 'нуль не межа');
   });
 

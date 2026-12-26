@@ -19,7 +19,7 @@ const cleanUp = (a, u) => { const busy = unitsOf(a.cfg).filter(x => x.id !== u.i
 /** «300 ₴ за годину»: друга ціна обʼєкта, який здають і так, і так */
 const Row = ({ u, cur, open, more, drop }) => <Swipe acts={[{ icon: 'trash', label: 'Видалити', tone: 'sw-x', run: drop }]}><article class={cx('pl-row', u.hidden && 'off')} {...useHold(more)}><button type="button" class="pl-main" onClick={open}><UnitPic u={u} off={u.hidden} /><span class="grow"><span class="t2 pl-name">{u.name}</span><span class="sm dim" style="display:block;margin-top:2px">{u.hidden ? <span class="pl-hid"><Icon n="lock" s={14} />Приховано</span> : u.kind === 'spot' ? 'Лише показуємо гостям' : u.shared ? u.crowd ? `Спільний, до ${u.crowd} людей` : 'Спільний' : upTo(u.guests)}</span></span><span class="pl-pr">{u.access === 'free' ? <span class="xs dim">{u.kind === 'spot' ? '' : 'Без запису'}</span> : <><b>{money(u.price, cur)}</b><span class="xs dim">{u.shared && u.ticket === 'day' ? 'за день' : PER[u.by]}</span></>}{u.hour && <span class="xs dim">{money(u.hour.price, cur)} за годину</span>}</span></button><Round icon="more" s={20} label={`${u.name}: дії`} onClick={more} /></article></Swipe>;
 
-export const Places = withCfg('Обʼєкти оренди', ({ a }) => {
+export const Places = withCfg('Що здаю в оренду', ({ a }) => {
   const { cfg } = a, b = cfg.business, [gone, setGone] = useState(leaving), all = objectsOf(cfg).filter(u => !gone.includes(u.id)), [stuck, setStuck] = useState(null), [act, setAct] = useState(null), [find, setFind] = useState(''), [sort, setSort] = useState(false), [tab, setTab] = useState(null), q = find.trim().toLowerCase(), list = q ? all.filter(u => u.name.toLowerCase().includes(q)) : all;
   // Видалення пальцем: рядок зникає одразу, а з бази за кілька секунд, поки ще можна повернути. З майбутніми бронюваннями не видаляємо
   const drop = async u => {
@@ -30,12 +30,12 @@ export const Places = withCfg('Обʼєкти оренди', ({ a }) => {
   };
   if (sort) return <Order a={a} onDone={() => setSort(false)} />;
   const night = all.some(u => u.by === 'night'), hour = all.some(u => u.by === 'hour' || u.hour), groups = byKind(all), shown = groups.length > 1 && groups.some(g => g[0] === tab) ? tab : null, now = byKind(list).filter(g => !shown || g[0] === shown);
-  return <Screen title="Обʼєкти" back class="ln pl" right={all.length > 0 && <AddBtn aria-label="Додати обʼєкт" onClick={() => a.go('place')} />}>
+  return <Screen title="Що здаю в оренду" back class="ln pl" right={all.length > 0 && <AddBtn aria-label="Додати обʼєкт" onClick={() => a.go('place')} />}>
     {!all.length ? <Empty icon="cabin" title="Поки порожньо" text="Додай будиночок, кімнату чи сауну, і гості зможуть бронювати самі"><Btn icon="plus" onClick={() => a.go('place')}>Додати обʼєкт</Btn></Empty> : <>
       {all.length > FIND && <label class="pl-find"><Icon n="search" s={20} /><input type="search" value={find} placeholder={`Знайти серед ${all.length}`} aria-label="Знайти обʼєкт" onInput={e => setFind(e.currentTarget.value)} /></label>}
       {groups.length > 1 && <div class="pl-tabs scroll-x" role="group" aria-label="Показати"><button type="button" class="chip" aria-pressed={!shown} onClick={() => setTab(null)}>Усі {all.length}</button>{groups.map(([k, l]) => <button type="button" class="chip" key={k} aria-pressed={shown === k} onClick={() => setTab(k)}>{MANY[k]} {l.length}</button>)}</div>}
       {now.map(([k, l], i) => <section key={k}><Sec right={!i && all.length > 1 && !q && <button type="button" class="b-lnk" onClick={() => setSort(true)}>Змінити порядок</button>}>{groups.length > 1 ? MANY[k] : cnt(all.length, 'обʼєкт', 'обʼєкти', 'обʼєктів')}</Sec><div class="pl-list">{l.map(u => <Row key={u.id} u={u} cur={b.currency} open={() => a.go('place', { id: u.id })} more={() => setAct(u)} drop={() => drop(u)} />)}</div></section>)}{q && !list.length && <Empty icon="search" title="Нічого не знайшли" text="Спробуй іншу назву" />}
-      {!q && <><Sec>Спільне для всіх</Sec><div class="card b-list" style="padding:4px 16px"><Go icon="sun" tone="var(--lil2)" label="Сезонні ціни" sub="Свята, літо, тихі дні" onClick={() => a.go('seasons')} />{night && <><Go icon="flame" tone="var(--lil2)" label="Додаткові послуги" sub="Сніданок, дрова, трансфер" onClick={() => a.go('addons')} /><Go icon="gift" tone="var(--lil2)" label="Пакети" sub="Проживання разом із сауною чи сніданком" onClick={() => a.go('packages')} /></>}
+      {!q && <><Sec>Ціни, послуги й правила</Sec><div class="card b-list" style="padding:4px 16px"><Go icon="sun" tone="var(--lil2)" label="Ціни на свята й сезони" sub="У які дні дорожче чи дешевше" onClick={() => a.go('seasons')} />{night && <><Go icon="flame" tone="var(--lil2)" label="Додаткові послуги" sub="Сніданок, дрова, трансфер" onClick={() => a.go('addons')} /><Go icon="gift" tone="var(--lil2)" label="Пакети" sub="Проживання разом із сауною чи сніданком" onClick={() => a.go('packages')} /></>}
         <Go icon="clock" tone="var(--lil2)" label="Графік і правила" sub={[hour && 'Години роботи закладу', night && `бронювання на ${cnt(b.max_advance_days, 'день', 'дні', 'днів')} уперед`].filter(Boolean).join(', ').replace(/^./, x => x.toUpperCase())} onClick={() => a.go('schedule')} /></div></>}</>}
     {act && <Actions a={a} u={act} onClose={() => setAct(null)} />}{stuck && <Actions a={a} u={stuck.u} stuck={stuck.n} onClose={() => setStuck(null)} />}
   </Screen>;
@@ -48,7 +48,7 @@ export function Actions({ a, u, onClose, deep, stuck }) {
   if (cost != null) return <Sheet title="Ціна" sub={u.name} onClose={onClose} footer={<Btn class="grow" disabled={!cost} onClick={price}>Зберегти</Btn>}><BigPrice value={cost} onInput={setCost} /><p class="sm dim" style="margin:10px 4px 0">Наявні бронювання лишаються зі старою ціною.</p></Sheet>;
   if (ask) return <Remove a={a} u={u} stuck={stuck} onClose={onClose} onHide={hide} onDone={deep || onClose} />;
   return <Sheet title={u.name} onClose={onClose}><div class="card b-list" style="padding:4px 16px">
-    {!deep && <Go icon="edit" label="Змінити" sub="Ціна, фото, правила, памʼятка гостю" onClick={() => { onClose(); a.go('place', { id: u.id }); }} />}
+    {!deep && <Go icon="edit" label="Змінити" sub="Ціна, фото, правила, як доїхати й зайти" onClick={() => { onClose(); a.go('place', { id: u.id }); }} />}
     {!deep && u.access !== 'free' && <Go icon="coins" label="Змінити ціну" sub={`Зараз ${money(u.price, a.cfg.business.currency)} ${u.shared && u.ticket === 'day' ? 'за день' : PER[u.by]}`} onClick={() => setCost(u.price)} />}
     <Go icon="copy" label="Створити схоже" sub="Те саме, лише з іншою назвою" onClick={() => { onClose(); a.go('place', { from: u.id }, { replace: !!deep }); }} />
     {!deep && <Go icon={u.hidden ? 'check' : 'lock'} label={u.hidden ? 'Показати гостям' : 'Сховати від гостей'} sub={u.hidden ? 'Знову можна буде бронювати' : 'Нових бронювань не буде, наявні залишаться'} onClick={hide} />}
@@ -62,7 +62,7 @@ function Remove({ a, u, onClose, onHide, onDone, stuck }) {
     cleanUp(a, u); toast(`Видалено: ${u.name}`); onDone(); await a.reload();
   };
   if (n) return <Sheet title="Поки не можна видалити" onClose={onClose} footer={u.hidden ? <Btn class="grow" onClick={onClose}>Зрозуміло</Btn> : <><Btn kind="sec" class="grow" onClick={onClose}>Лишити</Btn><Btn class="grow" icon="lock" onClick={onHide}>Сховати</Btn></>}><p style="line-height:24px">Тут ще {cnt(n, 'майбутнє бронювання', 'майбутні бронювання', 'майбутніх бронювань')}. Гості на нього розраховують, тому обʼєкт має лишитися.</p><p class="dim" style="line-height:24px;margin-top:8px">{u.hidden ? 'Обʼєкт уже приховано, нових бронювань не буде. Видалити можна, коли останні гості виїдуть.' : 'Краще сховай його: нових бронювань не буде, а ці залишаться. Видалити можна, коли останні гості виїдуть.'}</p></Sheet>;
-  return <Confirm title={`Видалити «${u.name}»?`} text="Фото, ціни й памʼятка зникнуть назавжди. Минулі бронювання й гроші за них залишаться в історії." yes="Видалити" onYes={go} onClose={onClose} />;
+  return <Confirm title={`Видалити «${u.name}»?`} text="Фото, ціни й текст для гостя зникнуть назавжди. Минулі бронювання й гроші за них залишаться в історії." yes="Видалити" onYes={go} onClose={onClose} />;
 }
 
 // ---------- порядок ----------
@@ -80,7 +80,7 @@ function Order({ a, onDone }) {
   const [g, set] = useState(() => byKind(objectsOf(a.cfg)).map(([k, l]) => ({ id: k, kind: k, name: MANY[k], l }))), ids = g.flatMap(x => x.l.map(u => u.id));
   useBack(onDone); const send = async (p, t) => { if (await attempt(async () => { await rpc('order_units', { p_business_id: a.biz.id, p_ids: p }); await a.reload(); }, t)) onDone(); };
   return <Screen title="Порядок" back={onDone} class="ln" bar={<Btn style="width:100%" onClick={() => send(ids, 'Порядок збережено')}>Зберегти порядок</Btn>}><p class="sm dim scr-s">У такому порядку їх бачать гості, календар і всі списки. Тягни за крапки або натискай стрілки.</p>
-    {g.length > 1 && <section><Sec>Що спершу</Sec><Sorter list={g} onChange={set} /></section>}{g.map(x => x.l.length > 1 && <section key={x.id}><Sec>{x.name}</Sec><Sorter list={x.l} onChange={l => set(o => o.map(y => y.id === x.id ? { ...y, l } : y))} /></section>)}
+    {g.length > 1 && <section><Sec>Які види показувати першими</Sec><Sorter list={g} onChange={set} /></section>}{g.map(x => x.l.length > 1 && <section key={x.id}><Sec>{x.name}</Sec><Sorter list={x.l} onChange={l => set(o => o.map(y => y.id === x.id ? { ...y, l } : y))} /></section>)}
     {a.cfg.business.units_manual && <Btn kind="card" size="s" icon="repeat" style="width:100%;margin-top:16px" onClick={() => send([], 'Тепер порядок сам: за видом і назвою')}>Повернути звичний порядок</Btn>}</Screen>;
 }
 
@@ -161,7 +161,7 @@ function Form({ a, src, copy, k, onKinds }) {
         {!old && <Step label="Скільки таких" sub={f.count > 1 ? `Назвемо: ${stem || 'Обʼєкт'} ${from + 1}${f.count > 2 ? ' … ' : ', '}${stem || 'Обʼєкт'} ${from + f.count}` : 'Однакові можна додати разом'} value={f.count} max={100} onChange={v => up({ count: v })} />}</div>}</div>
     {canShare && <><Sec>Для кого</Sec><Segmented label="Для кого" value={shared} options={[[false, 'Окремий'], [true, 'Спільний']]} onChange={x => up({ shared: x, ...(!x && f.access === 'free' && { access: 'all' }) })} /><p class="sm dim pl-p">{shared ? 'Приходять різні люди одночасно, кожен платить за себе.' : 'Бронює одна компанія, і в цей час більше нікого немає.'}</p></>}
     {shared ? <><Sec>Оплата</Sec><Segmented label="Оплата" value={free} options={[[false, 'Платний'], [true, 'Без запису']]} onChange={x => up({ access: x ? 'free' : 'all' })} />{free ? <p class="sm dim pl-p">Безкоштовно для всіх: гості бачать його на карті й у своєму будиночку, а забронювати не можуть. Записи, які вже є, лишаються.</p> : <div style="margin-top:8px"><Segmented label="За що платять" value={f.ticket} options={[['hour', 'За годину'], ['day', 'За весь день']]} onChange={ticket => up({ ticket })} /></div>}</>
-      : <><Sec>Як здаєш</Sec><div class="b-fit"><Segmented label="Як здаєш" value={f.how} options={WAYS} onChange={how => up({ how })} /></div></>}
+      : <><Sec>На ніч чи на години</Sec><div class="b-fit"><Segmented label="На ніч чи на години" value={f.how} options={WAYS} onChange={how => up({ how })} /></div></>}
     <div class="col g8" style="margin-top:8px">{night && <div data-k="price"><BigPrice label="Ціна за ніч" unit={unit} value={n.price} error={bad('price')} onInput={v => un({ price: v })} /></div>}{hour && !free && <div data-k="hprice"><BigPrice label={day ? 'Ціна за день, з людини' : shared ? 'Ціна за годину, з людини' : 'Ціна за годину'} unit={unit} value={h.price} error={bad('hprice')} onInput={v => uh({ price: v })} /></div>}</div>
     {canShare && !free && hour && h.price !== '' && +h.price === 0 && <div class="b-note pl-zero"><p><b style="font-weight:600">Ціна 0 ₴, але його все одно бронюють.</b> Якщо він для всіх, зроби «Без запису»: гості бачитимуть його на карті, а забронювати не зможуть.</p><Btn kind="sec" size="xs" onClick={() => up({ shared: true, access: 'free' })}>Зробити без запису</Btn></div>}
     {both && <p class="sm dim pl-p">Календар один: поки хтось живе, на години це не забронюють, і навпаки. Найменше на {cnt(h.min_hours, 'годину', 'години', 'годин')}, змінити можна нижче.</p>}
@@ -205,7 +205,7 @@ function Form({ a, src, copy, k, onKinds }) {
   </Screen>;
 }
 
-/** Цікавинка: лише показати гостям. Позначка, назва, кілька слів і фото */
+/** Цікаве місце: лише показати гостям. Позначка, назва, кілька слів і фото */
 function Spot({ a, src, copy, onKinds }) {
   const old = src && !copy ? src : null, [init] = useState(() => ({ icon: src?.icon || 'star', name: old?.name || '', note: S(src?.note), photos: src?.photos || [], link: S(src?.link), hidden: !!old?.hidden })), [f, setF] = useState(init), [busy, setBusy] = useState(''), [ok, setOk] = useState(false), [act, setAct] = useState(false), id = useRef(uuid()), up = x => setF(o => ({ ...o, ...x }));
   const dirty = !ok && JSON.stringify(f) !== JSON.stringify(init), [leave, guard] = useGuard(dirty), pics = usePhotos(a, f.photos, photos => up({ photos }), setBusy), link = f.link.trim(), badLink = link && !LINK.test(link); useBack(() => onKinds(), !!onKinds && !dirty);
@@ -213,7 +213,7 @@ function Spot({ a, src, copy, onKinds }) {
     if (busy) return toast('Зачекай, фото ще завантажується'); const done = await attempt(async () => { await rpc('save_unit', { p_business_id: a.biz.id, p: { ...(old ? { id: old.id } : { new_id: id.current, by: 'hour' }), kind: 'spot', icon: f.icon, name: f.name.trim(), note: f.note.trim() || null, photos: f.photos, link: link || null, hidden: f.hidden, price: 0, guests: 20, shared: true, access: 'free' } }); pics.keep(f.photos); await a.reload(); });
     if (done) { toast(old ? 'Збережено' : `Додано: ${f.name.trim()}. Постав на карту`); setOk(true); toList(a); }
   };
-  return <Screen title={old ? 'Цікавинка' : 'Нова цікавинка'} back={dirty || !onKinds ? leave : onKinds} class="b-scr1 ln pl-fm" right={old && <Round icon="more" s={20} label="Дії" onClick={() => dirty ? toast('Спершу збережи зміни') : setAct(true)} />} bar={<Btn style="width:100%" disabled={!f.name.trim() || badLink} onClick={save}>{old ? 'Зберегти' : 'Додати'}</Btn>}>{pics.input}
+  return <Screen title={old ? 'Цікаве місце' : 'Нове цікаве місце'} back={dirty || !onKinds ? leave : onKinds} class="b-scr1 ln pl-fm" right={old && <Round icon="more" s={20} label="Дії" onClick={() => dirty ? toast('Спершу збережи зміни') : setAct(true)} />} bar={<Btn style="width:100%" disabled={!f.name.trim() || badLink} onClick={save}>{old ? 'Зберегти' : 'Додати'}</Btn>}>{pics.input}
     <p class="sm dim scr-s">Те, чим особлива твоя територія. Гості побачать це на карті й зможуть натиснути, бронювати нічого не треба.</p>
     <Sec>Що це</Sec><SpotIcons value={f.icon} onPick={(icon, t) => up({ icon, name: spotName(f.name, t) })} />
     <div class="col g8" style="margin-top:12px"><Field label="Назва" value={f.name} maxLength={70} placeholder="Наприклад, олені Боря й Зоря" onInput={name => up({ name })} /><Field as="textarea" rows={3} label="Кілька слів, необовʼязково" value={f.note} maxLength={1000} placeholder="Наприклад, годуємо щодня о 10:00, приходьте з дітьми" onInput={note => up({ note })} /></div>

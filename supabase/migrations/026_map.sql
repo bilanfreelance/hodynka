@@ -689,3 +689,10 @@ do $$ declare f record; begin
     execute format('revoke all on function %s from public, anon, authenticated', f.s);
   end loop;
 end $$;
+
+-- Сповіщення власнику простими словами
+select internal.patch('internal.use_quota(public.businesses, integer)', '''Денну межу записів вичерпано''', '''Сьогодні більше не приймаємо онлайн-записів''');
+select internal.patch('internal.use_quota(public.businesses, integer)', 'До завтра сторінка запису нових не прийме. Межу можна змінити.', 'Нові сторінка прийматиме з завтра. Скільки записів приймати за день, можна змінити в налаштуваннях.');
+select internal.patch('internal.tick_class()', '''Заняття не стало в розклад''', '''Заняття не додалося в розклад''');
+select internal.patch('internal.unit_kind(text)', '"name":"Цікавинка"', '"name":"Цікаве місце"');
+select internal.patch('internal.tg_body(bigint, uuid, text, text, text)', 'Цей час більше не за вами.', 'У цей час ми вас уже не чекаємо.');

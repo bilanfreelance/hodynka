@@ -56,8 +56,8 @@ const ClassPlan = withCfg('Нове в розкладі', ({ a, p }) => {
       <button type="button" class="card b-line" style="padding:12px 16px" aria-expanded={date} onClick={() => setDate(!date)}><span class="grow"><span class="xs dim" style="display:block">{once ? 'Дата' : 'Починаючи з'}</span><b class="t2">{dayTitle(f.from, today)}</b></span><Icon n="calendar" s={20} /></button>{date && <DatePick from={f.from} today={today} max={addDays(today, 360)} onPick={x => { up({ from: x }); setDate(false); }} />}</div>
     <Sec>Хто проводить</Sec>{who.length ? <Pick label="Хто проводить" value={f.staff_id} opts={who.map(x => [x.id, x.name])} onChange={v => up({ staff_id: v })} /> : <p class="b-note">Цю групу ще ніхто не проводить. Обери людину в послузі «{s.name}».</p>}
     {where.length > 0 && <><Sec>Де</Sec><Pick label="Де" value={f.room_id} opts={[[null, 'Не вказувати'], ...where]} onChange={v => up({ room_id: v })} /></>}
-    <div class="card" style="margin-top:16px;padding:4px 8px 4px 16px"><Step label="Місць" value={f.capacity} max={1000} onChange={v => up({ capacity: v })} /></div>
-    {see && <div class={cx('b-note', (see.e || bad.length) && 'cl-bad')} role="status" style="margin-top:12px">{see.e ? see.e.code === 'PAST_DATE' ? 'Цей час уже минув. Обери пізнішу дату.' : 'Не вдалося перевірити розклад. Спробуй ще раз.' : !bad.length ? once ? 'Час вільний.' : 'Усі дати вільні, накладок немає.' : <><b>Зайнято: {clash(bad, today)}.</b> {f.kind === 'weekly' ? see.made ? 'Ці дати пропустимо, решту додамо.' : 'Обери інший час або зал.' : 'Обери інший час, викладача або зал.'}</>}</div>}
+    <div class="card" style="margin-top:16px;padding:4px 8px 4px 16px"><Step label="Скільки місць" value={f.capacity} max={1000} onChange={v => up({ capacity: v })} /></div>
+    {see && <div class={cx('b-note', (see.e || bad.length) && 'cl-bad')} role="status" style="margin-top:12px">{see.e ? see.e.code === 'PAST_DATE' ? 'Цей час уже минув. Обери пізнішу дату.' : 'Не вдалося перевірити розклад. Спробуй ще раз.' : !bad.length ? once ? 'Час вільний.' : 'Усі дати вільні.' : <><b>Зайнято: {clash(bad, today)}.</b> {f.kind === 'weekly' ? see.made ? 'Ці дати пропустимо, решту додамо.' : 'Обери інший час або зал.' : 'Обери інший час, викладача або зал.'}</>}</div>}
     {guard}
   </Screen>;
 }, { can: a => a.isDesk });
@@ -94,7 +94,7 @@ function EditSheet({ a, c, onClose, onDone }) {
     {c.kind !== 'once' && c.plan_id && <Segmented label="Що змінити" value={scope} options={SCOPE} onChange={setS} />}
     <button type="button" class="card b-line" style="padding:12px 16px" aria-expanded={date} onClick={() => setDate(!date)}><span class="grow"><span class="xs dim" style="display:block">Дата</span><b class="t2">{dayTitle(f.date, today)}</b></span><Icon n="calendar" s={20} /></button>{date && <DatePick from={f.date} today={today} max={addDays(today, 360)} onPick={x => { up({ date: x }); setDate(false); }} />}
     <Times fields={[['m', 'Початок', f.m]]} open={open} setOpen={setOpen} onChange={(k, v) => up({ m: v })} />
-    <div class="card" style="padding:4px 8px 4px 16px"><Step label="Місць" sub={c.taken ? `Уже зайнято ${c.taken}` : null} value={f.capacity} min={Math.max(1, c.taken)} max={1000} onChange={v => up({ capacity: v })} /></div>
+    <div class="card" style="padding:4px 8px 4px 16px"><Step label="Скільки місць" sub={c.taken ? `Уже зайнято ${c.taken}` : null} value={f.capacity} min={Math.max(1, c.taken)} max={1000} onChange={v => up({ capacity: v })} /></div>
     {who.length > 1 && <><p class="sm dim" style="padding:8px 4px 0">Проводить</p><Pick label="Проводить" value={f.staff_id} opts={who.map(x => [x.id, x.name])} onChange={v => up({ staff_id: v })} /></>}
     {where.length > 0 && <><p class="sm dim" style="padding:8px 4px 0">Де</p><Pick label="Де" value={f.room_id} opts={[[null, 'Не вказувати'], ...where]} onChange={v => up({ room_id: v })} /></>}</div></Sheet>;
 }

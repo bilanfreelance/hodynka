@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { cnt } from '../shared/dates.js'; import { Btn, Icon, Sheet, cx, useBack } from '../shared/ui.jsx'; import { BizLogo } from '../shared/photo.jsx'; import { native } from '../shared/config.js';
 import { Ctx, mainAt, useApp, useMedia } from './store.jsx'; import { NAV } from './frame.jsx'; import { BizList } from './biz/switch.jsx'; import { useNews } from './day/news.jsx'; import { mem, openText } from './day/util.jsx';
 
-const MORE = [['news', 'bell', 'Події'], ['settings', 'settings', 'Налаштування']], KEYS = [...NAV, ...MORE].map(x => x[0]);
+const MORE = [['news', 'bell', 'Що нового'], ['settings', 'settings', 'Налаштування']], KEYS = [...NAV, ...MORE].map(x => x[0]);
 /** Бізнеси людини: перейти в інший, додати ще або в налаштування */
 export function BizPick({ onClose }) {
   const { me, go, wide, nav } = useApp(), n = me.businesses.length;

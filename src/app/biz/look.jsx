@@ -1,4 +1,4 @@
-// Вигляд сторінки запису (логотип, обкладинка) і портфоліо.
+// Фото й кольори сторінки запису (логотип, обкладинка) і портфоліо.
 import { useEffect, useState } from 'preact/hooks';
 import { Screen } from '../frame.jsx'; import { Btn, Icon, Sheet, Spin, cx, toast } from '../../shared/ui.jsx';
 import { BizLogo, COVERS, Flower, Photo, coverClass, isPhoto, photoUrl, shrink } from '../../shared/photo.jsx';
@@ -8,7 +8,7 @@ import { ApiError, files } from '../../shared/api.js'; import { Sec, attempt, fr
 const upload = async (biz, kind, file) => { const small = await shrink(file, kind), path = fresh(biz, kind); await files.put(path, small); return path; };
 const saver = a => async p => { await rpc('save_business', { p_business_id: a.cfg.business.id, p }); await a.reload(); };
 
-export const Look = withCfg('Вигляд сторінки', ({ a }) => {
+export const Look = withCfg('Фото й кольори сторінки', ({ a }) => {
   const b = a.cfg.business, team = a.cfg.staff.filter(s => s.active), live = useLive(), save = saver(a), [now, setNow] = useState(b.cover || null), [mine, setMine] = useState(isPhoto(b.cover) ? b.cover : null), [busy, setBusy] = useState('');
   // Фото обкладинки лишається під рукою, навіть коли зараз обрано квітку
   useEffect(() => { files.list(b.id, 'cover').then(x => live.current && setMine(m => m || x[0] || null), () => {}); }, []);
@@ -23,7 +23,7 @@ export const Look = withCfg('Вигляд сторінки', ({ a }) => {
   const [logoIn, pickLogo] = usePick(([f]) => swap('logo', f, p => attempt(() => save({ logo: p }), 'Логотип оновлено')));
   const dropCover = async () => { if (now === mine && !await choose(null, null)) return; if (await attempt(() => files.drop([mine]), 'Фото прибрано')) live.current && setMine(null); };
   const dropLogo = async () => { const old = b.logo; if (await attempt(() => save({ logo: null }), 'Логотип прибрано')) files.drop([old]).catch(() => {}); };
-  return <Screen title="Вигляд сторінки" back class="ln">{coverIn}{logoIn}
+  return <Screen title="Фото й кольори сторінки" back class="ln">{coverIn}{logoIn}
     <p class="sm dim" style="margin:-4px 4px 16px;line-height:20px">Обери обкладинку, і вона одразу зʼявиться на сторінці запису та на головному екрані.</p>
     <section class={cx('cvp', coverClass(now))} aria-label="Як виглядає зараз">{isPhoto(now) ? <Photo key={now} src={photoUrl(now)} /> : <Flower key={now} size={330} turn={18} bloom />}{b.logo && <BizLogo biz={b} s={56} class="hl" />}<div><p class="cvp-t">{b.name}</p>{b.address && <p class="sm" style="margin-top:8px;color:var(--ti2)">{b.address}</p>}</div></section>
     <Sec>Логотип</Sec>
@@ -45,7 +45,7 @@ export const Look = withCfg('Вигляд сторінки', ({ a }) => {
 }, { can: a => a.isAdmin });
 
 const MAX = 20;
-export const Works = withCfg('Портфоліо', ({ a }) => {
+export const Works = withCfg('Фото робіт', ({ a }) => {
   const b = a.cfg.business, live = useLive(), save = saver(a), works = b.works || [], [step, setStep] = useState(null), [big, setBig] = useState(null), left = MAX - works.length;
   const add = async all => {
     if (step) return; const list = all.slice(0, left); if (all.length > left) toast(`Влізе ще ${left}, решту фото пропустимо`);
@@ -64,7 +64,7 @@ export const Works = withCfg('Портфоліо', ({ a }) => {
   const [input, pick] = usePick(add, true);
   const drop = async () => { if (await attempt(() => save({ works: works.filter(x => x !== big) }), 'Фото прибрано')) { files.drop([big]).catch(() => {}); live.current && setBig(null); } };
   const first = async () => { if (await attempt(() => save({ works: [big, ...works.filter(x => x !== big)] }), 'Тепер це фото перше')) live.current && setBig(null); };
-  return <Screen title="Портфоліо" back>{input}
+  return <Screen title="Фото робіт" back>{input}
     <p class="sm dim" style="margin:-4px 4px 16px;line-height:20px">Клієнти гортають ці фото на сторінці запису. Можна додати до {MAX}, ми самі їх стиснемо.</p>
     <div class="wg">{works.map((w, i) => <button type="button" key={w} aria-label={`Фото ${i + 1}`} onClick={() => setBig(w)}><img src={photoUrl(w)} alt="" loading="lazy" decoding="async" /></button>)}
       {left > 0 && <button type="button" class="add" disabled={!!step} onClick={pick}>{step ? <Spin /> : <Icon n="plus" />}<span class="sm">{step ? `${step[0]} з ${step[1]}` : 'Додати'}</span></button>}</div>
