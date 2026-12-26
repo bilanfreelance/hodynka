@@ -443,4 +443,8 @@ do $$ declare f record; begin
   for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'internal'::regnamespace and p.prosecdef and p.proname in ('crowd_alloc', 'no_oversell', 'tick_stay_wait', 'get_wait_core', 'leave_wait_core') loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.s);
   end loop;
+  -- усе нове внутрішнє закрито від гостей і працівників так само, як старе
+  for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'internal'::regnamespace and has_function_privilege('anon', p.oid, 'execute') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.s);
+  end loop;
 end $$;
