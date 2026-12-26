@@ -1,7 +1,7 @@
 // Календар: день, тиждень, місяць. Стан живе в mem, щоб «Назад» із запису повертало туди ж.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { rpc } from '../../shared/api.js'; import { MONG, MONS, WD, addDays, addMonths, cnt, dayNum, daysInMonth, diffDays, dm, dur, full, hm, initials, mins, monday, money, monthTitle, time, toUtc, wd } from '../../shared/dates.js';
-import { Btn, Field, Icon, Round, Segmented, Sheet, Skeleton, cx, tint, toast } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Nav } from '../frame.jsx'; import { WideMonth, WideWeek } from './wide.jsx'; import { Places } from '../stay/grid.jsx'; import { useDrag } from './drag.jsx'; import { hasVisits, nights, unitsOf } from '../stay/dates.jsx';
+import { Btn, Field, Icon, Round, Segmented, Sheet, Skeleton, cx, tint, toast } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Nav } from '../frame.jsx'; import { WideMonth, WideWeek } from './wide.jsx'; import { Places } from '../stay/grid.jsx'; import { MapView, mapped } from '../stay/live.jsx'; import { useDrag } from './drag.jsx'; import { hasVisits, nights, unitsOf, useStays } from '../stay/dates.jsx';
 import { Ava, Menu, MonthSheet, Pill, Retry, act, blocks, cash, columns, dayTitle, lowTitle, first, inWords, got, isOver, lanes, mem, minsLeft, openAny, openAt, paidSum, services, span, swipe, tintOf, useCal, who } from './util.jsx';
 
 const VIEWS = [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']];
@@ -16,17 +16,17 @@ export function Calendar() {
   const { cur, cfg, today, wide } = useApp(), def = nights(cfg).length ? 'places' : 'day', [s, setS] = useState(() => cur.p.date && mem.cal?.from !== cur.k ? { view: cur.p.view || def, date: cur.p.date } : mem.cal || { view: def, date: today });
   const set = p => setS(x => { const y = { move: 0, ...x, ...p, from: cur.k }; if (!('move' in p)) y.move = 0; mem.cal = y; return y; });
   useEffect(() => { mem.cal = { ...mem.cal, ...s, from: cur.k }; mem.onCal?.(); }, [s.view, s.date]);
-  const V = { places: unitsOf(cfg).length ? Places : Day, day: Day, week: wide ? WideWeek : Week, month: wide ? WideMonth : Month }[s.view] || Day; return <V s={s} set={set} />;
+  const V = { places: unitsOf(cfg).length ? Places : Day, map: mapped(cfg).length ? MapView : Places, day: Day, week: wide ? WideWeek : Week, month: wide ? WideMonth : Month }[s.view] || Day; return <V s={s} set={set} />;
 }
 /** Види календаря для цього закладу: з орендою першою «Оренда», а коли є лише ночі, інших видів немає */
-const viewsOf = cfg => !unitsOf(cfg).length ? VIEWS : hasVisits(cfg) ? [['places', 'Оренда'], ...VIEWS] : [];
+const viewsOf = cfg => { const u = unitsOf(cfg).length, m = u && mapped(cfg).length ? [['map', 'Карта']] : []; return !u ? VIEWS : hasVisits(cfg) ? [['places', 'Оренда'], ...m, ...VIEWS] : m.length ? [['places', 'Календар'], ...m] : []; };
 /** Шапка календаря: назва періоду зі стрілками, під нею День / Тиждень / Місяць. Однакова в усіх видах, тому перемикач не рухається.
  *  На компʼютері все в один рядок; short: назва, коли поруч відкрита панель і місця мало. pick(дата): назва відкриває вибір дня */
 export function Head({ title, short, what, on, s, set, pick, home, class: c }) {
   const { cfg, wide } = useApp(), [sheet, open] = useState(false), el = useRef(), [w, setW] = useState(0);
   useLayoutEffect(() => { if (!wide) return; const f = () => setW(el.current?.clientWidth || 0); f(); const o = new ResizeObserver(f); o.observe(el.current); return () => o.disconnect(); }, [wide]);
   const tight = wide && w < (home ? 900 : 780), t = tight && short || title, name = pick ? <button type="button" class="cut ch-t" aria-label={`${s.view === 'day' ? full(s.date) : monthTitle(s.date)}, обрати дату`} onClick={() => open(true)}>{t}</button> : t, views = viewsOf(cfg);
-  return <div class={cx('ch', tight && 'tight', tight && w < 560 && 'tiny', c)} ref={el}><header class="row g8" style="height:48px"><h1 class="h1 grow cut">{name}</h1><Arrows what={what} on={on} />{wide && home && !(tight && w < 640) && <button type="button" class="chip ch-now" onClick={home}>Сьогодні</button>}</header>{views.length > 1 && <div class={cx('ch-v', views.length > 3 && 'four')}><Views s={s} set={set} views={views} /></div>}
+  return <div class={cx('ch', tight && 'tight', tight && w < 560 && 'tiny', c)} ref={el}><header class="row g8" style="height:48px"><h1 class="h1 grow cut">{name}</h1><Arrows what={what} on={on} />{wide && home && !(tight && w < 640) && <button type="button" class="chip ch-now" onClick={home}>Сьогодні</button>}</header>{views.length > 1 && <div class={cx('ch-v', views.length > 4 ? 'five' : views.length > 3 && 'four')}><Views s={s} set={set} views={views} /></div>}
     {sheet && <MonthSheet value={s.date} onPick={pick} closed={x => !openAt(cfg, null, x).length} onClose={() => open(false)} />}</div>;
 }
 export const Views = ({ s, set, views = VIEWS }) => <Segmented label="Вигляд календаря" value={s.view} options={views} onChange={view => set({ view, scroll: undefined })} />;
@@ -38,6 +38,7 @@ export const cutBlocks = (list, date) => (list || []).filter(b => b.kind !== 'st
 // ---------- день ----------
 function Day({ s, set }) {
   const { cfg, seesAll, today, now, go, isDesk, isAdmin, wide: big, shown } = useApp(), date = s.date, mon = monday(date), [d, e, reload] = useCal(mon, addDays(mon, 6));
+  const [sd] = useStays(date, date), byRoom = Object.fromEntries(unitsOf(cfg).map(u => [u.id, u.resource_id])), tidyUp = (sd?.gaps || []).filter(g => g.local_start.slice(0, 10) === date).map(g => ({ col: byRoom[g.unit_id], a: mins(g.local_start), b: g.local_end.slice(0, 10) > date ? 1440 : mins(g.local_end) }));
   const [sheet, open] = useState(), box = useRef(), [[W, H], setW] = useState([0, 0]), press = useRef();
   useLayoutEffect(() => { const f = () => { const b = box.current; if (!b) return; const c = getComputedStyle(b); setW([b.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), b.clientHeight]); }; f(); const o = new ResizeObserver(f); o.observe(box.current); return () => o.disconnect(); }, []);
   const vis = useMemo(() => live(d, cfg).filter(v => v.local_start.slice(0, 10) === date), [d, date, cfg]), cols = useMemo(() => { const c = columns(cfg, seesAll, vis); return c.length ? c : [{ id: 'none', kind: 'none', name: 'Записи', sub: '', ti: 0 }]; }, [cfg, seesAll, vis]), bl = useMemo(() => blocks(vis, cfg), [vis, cfg]);
@@ -66,6 +67,7 @@ function Day({ s, set }) {
             return <div key={c.id} class="ccol" data-col={c.id} data-date={date} style={{ width: cw - 6, marginRight: 6 }} onPointerDown={mayUse(c) ? ev => down(c, ev) : undefined} onPointerMove={moved} onPointerUp={up} onPointerCancel={up} onPointerLeave={up} onContextMenu={ev => ev.preventDefault()} onClick={mayUse(c) ? ev => tap(c, ev) : undefined}>
               {gaps.filter(g => g[1] > g[0]).map(g => <div key={'g' + g[0]} data-free class="cbl off" style={{ left: 0, right: 0, top: top(g[0]) + 2, height: (g[1] - g[0]) / 60 * HH - 4, pointerEvents: 'none' }}>{(shut || !o.length ? g[0] === A : g[0] > A && g[1] < B) && g[1] - g[0] >= 25 && <em>{!o.length ? 'Вихідний' : 'Перерва'}</em>}</div>)}
               {off.filter(b => b.resource_id === c.id && b.b > A && b.a < B).map(b => { const k = KIND[b.kind] || KIND.block, a = Math.max(A, b.a), z = Math.min(B, b.b); return <button type="button" key={b.id} class="cbl off tap" aria-label={`${b.reason || k[1]}, ${hm(a)}–${hm(z % 1440)}`} style={{ left: 0, right: 0, top: top(a) + 2, height: Math.max(22, (z - a) / 60 * HH - 4) }} onClick={ev => { ev.stopPropagation(); open({ off: b }); }}><em style={{ position: 'absolute', left: 10, top: Math.min(6, Math.max(0, ((z - a) / 60 * HH - 26) / 2)) }}><Icon n={k[0]} s={14} /><span class="cut">{b.reason || k[1]}</span></em></button>; })}
+              {tidyUp.filter(g => g.col === c.id && g.a < B && g.b > A).map(g => <i key={'t' + g.a} class="cgap" title={`Прибирання до ${hm(g.b % 1440)}`} style={{ top: top(g.a) + 1, height: Math.max(6, (Math.min(B, g.b) - g.a) / 60 * HH - 3) }}>{g.b - g.a >= 25 && <><Icon n="broom" s={13} />Прибирання</>}</i>)}
               {lanes(bl.filter(x => x.col === c.id)).map(x => <Block key={x.v.visit_id + x.a} grab={grab(x)} x={x} c={c} top={top} w={cw - 6} now={now} HH={HH} on={shown.visit === x.v.visit_id} onOpen={() => go('visit', { id: x.v.visit_id, visit: x.v })} />)}</div>; })}
           {isNow && d && <div class="cnow" style={{ top: top(m0) }} role="img" aria-label={`Зараз ${hm(m0)}`}><b>{hm(m0)}</b><i /></div>}
         </div></div>}

@@ -2,7 +2,7 @@ import { BizLogo, Flower, Photo, coverClass, isPhoto, photoUrl } from '../../sha
 import { useState } from 'preact/hooks';
 import { addDays, cnt, dm, full, money, plural, relDay, time } from '../../shared/dates.js';
 import { Btn, Icon, Round, Skeleton } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx';
-import { Ava, Pill, Retry, cash, first, inWords, isOver, mem, minsLeft, openText, paidSum, place, services, span, tel, tintOf, useCal, vocative, who } from './util.jsx'; import { useNews } from './news.jsx'; import { IphoneHint } from '../webpush.jsx'; import { BizPick } from '../desk.jsx'; import { AskHint } from '../qr/asks.jsx'; import { WaitHint } from '../waitlist/index.jsx'; import { StayToday, useStayDay } from '../stay/today.jsx'; import { hasVisits, range } from '../stay/dates.jsx'; import { classVisits } from './calendar.jsx'; import { FirstSteps, LinkCard } from '../biz/start.jsx'; import { CloseHint } from './close.jsx';
+import { Ava, Pill, Retry, cash, first, inWords, isOver, mem, minsLeft, openText, paidSum, place, services, span, tel, tintOf, useCal, vocative, who } from './util.jsx'; import { useNews } from './news.jsx'; import { IphoneHint } from '../webpush.jsx'; import { BizPick } from '../desk.jsx'; import { AskHint } from '../qr/asks.jsx'; import { WaitHint } from '../waitlist/index.jsx'; import { StayToday, useStayDay } from '../stay/today.jsx'; import { TodayMap, mapped } from '../stay/live.jsx'; import { hasVisits, range, unitsOf } from '../stay/dates.jsx'; import { classVisits } from './calendar.jsx'; import { FirstSteps } from '../biz/start.jsx'; import { CloseHint } from './close.jsx';
 
 export function Requests({ list }) {
   const { go, today, cfg } = useApp(); if (!list.length) return null;
@@ -39,10 +39,12 @@ export function Today() {
   // На компʼютері список поруч: решта сьогоднішніх, а як їх уже немає, найближчий день із записами
   const near = soon && all.filter(v => v.local_start.slice(0, 10) === soon.local_start.slice(0, 10)), openDay = !next && soon && <Btn kind="card" size="s" style="width:100%;margin-top:8px" icon="calendar" onClick={() => { mem.cal = { view: 'day', date: soon.local_start.slice(0, 10) }; go('calendar'); }}>Відкрити {relDay(soon.local_start, today).toLowerCase()}, {dm(soon.local_start)}</Btn>;
   const side = wide && !only && (rest.length > 0 ? plan('Далі сьогодні', rest) : near ? <>{plan(`Записи: ${relDay(soon.local_start, today).toLowerCase()}`, near)}{openDay}</> : <section class="td-l"><h2 class="t1">{next ? 'Далі сьогодні' : 'Найближчі записи'}</h2><p class="sm dim" style="margin-top:8px">{next ? 'Після цього запису на сьогодні більше нікого.' : 'На найближчі дні записів ще немає.'}</p></section>);
+  // На компʼютері карта ліворуч, а заїзди, виїзди й прибирання поруч із нею
+  const split = wide && mapped(cfg).length > 0;
   const main = d && <>
       <Requests list={[...all, ...(st.d?.stays || []).filter(v => v.client_name)].filter(v => v.status === 'cancel_requested' && !(v.local_end <= now))} />
       <AskHint /><WaitHint /><IphoneHint />
-      {st.on && <StayToday st={st} />}
+      {!split && unitsOf(cfg).length > 0 && <TodayMap />}{!split && st.on && <StayToday st={st} />}
       {(list.length > 0 || (st.x.in.length > 0 && seesAll)) && <Tiles list={list} stays={st.x.in} seesAll={seesAll} now={now} />}
       {next && <Next v={next} now={now} />}
       {app.isDesk && <CloseHint d={d} />}
@@ -52,9 +54,9 @@ export function Today() {
   return <Screen nav top={!wide && <header class="row g8" style="height:48px"><button type="button" class="row grow g12" style="height:48px" aria-label={many ? `${biz.name}, обрати бізнес` : `${biz.name}, налаштування`} onClick={() => many ? setPick(true) : go('settings')}><BizLogo biz={cfg.business} /><span class="grow"><span class="row g4"><span class="t2 cut" style="line-height:20px">{cfg.business.name}</span>{many && <Icon n="down" s={16} />}</span><span class="xs dim cut" style="display:block">{openText(cfg, today, now)}</span></span></button>
       <Round icon={theme === 'dark' ? 'sun' : 'moon'} label={theme === 'dark' ? 'Увімкнути світлу тему' : 'Увімкнути темну тему'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} /><Round icon="bell" label={news.unread ? `Події, нових: ${news.unread}` : 'Події'} dot={news.unread > 0} onClick={() => go('news')} /></header>}>
     <div style="margin-top:20px"><h1 class="h1" style="overflow-wrap:anywhere">Вітаю{me.user.name && `, ${vocative(me.user.name)}`}!</h1><div class="dim" style="margin-top:4px;font-weight:500">{full(today)}</div></div>
-    <FirstSteps />{app.isDesk && cfg.business.flood && <button type="button" class="card row g12" style="width:100%;margin-top:16px;padding:14px 16px;text-align:left;box-shadow:inset 0 0 0 1.5px var(--red)" onClick={() => go('flood')}><Icon n="bell" /><span class="grow"><b class="t2" style="display:block">Незвично багато записів</b><span class="sm dim">Переглянь: підозрілі можна скасувати разом</span></span><Icon n="next" s={18} /></button>}{app.isDesk && <LinkCard />}
+    <FirstSteps />{app.isDesk && cfg.business.flood && <button type="button" class="card row g12" style="width:100%;margin-top:16px;padding:14px 16px;text-align:left;box-shadow:inset 0 0 0 1.5px var(--red)" onClick={() => go('flood')}><Icon n="bell" /><span class="grow"><b class="t2" style="display:block">Незвично багато записів</b><span class="sm dim">Переглянь: підозрілі можна скасувати разом</span></span><Icon n="next" s={18} /></button>}
     {!d ? <div style="margin-top:16px">{e ? <Retry e={e} onClick={reload} /> : <div class="col g8"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="sk" style="height:140px" /><div class="sk" style="height:140px" /></div><div class="sk" style="height:236px;border-radius:28px" /><Skeleton h={56} n={3} /></div>}</div> : <>
-      {wide && side ? <div class="td2"><div>{main}</div><div>{side}</div></div> : main}</>}
+      {split ? <div class="td2"><div><TodayMap /></div><div>{st.on && <StayToday st={st} />}{main}{side}</div></div> : wide && side ? <div class="td2"><div>{main}</div><div>{side}</div></div> : main}</>}
     {pick && <BizPick onClose={() => setPick(false)} />}
   </Screen>;
 }

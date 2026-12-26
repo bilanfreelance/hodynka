@@ -44,3 +44,4 @@
 /* перетягування мишкою на компʼютері */
 .cbl.grab{cursor:grab}.dragging,.dragging *{cursor:grabbing!important;user-select:none}.dg{position:fixed;z-index:50;pointer-events:none;border-radius:12px;padding:6px 10px;background:var(--ink);color:var(--inv);font-size:13px;line-height:17px;font-weight:600;box-shadow:0 10px 24px rgba(31,29,38,.28);overflow:hidden}.dg.bad{background:var(--red);color:var(--card)}.dg span{display:block;font-weight:500;opacity:.86}
 .yes{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 9px 0 7px;border-radius:99px;background:var(--lem);color:var(--ti);font-weight:600;flex:none}
+.cgap{position:absolute;left:2px;right:2px;border-radius:10px;background:var(--blu2,var(--mut));color:var(--ink2);font-style:normal;font-size:12px;line-height:16px;font-weight:600;display:flex;align-items:center;gap:5px;padding:0 8px;overflow:hidden;pointer-events:none;white-space:nowrap}
