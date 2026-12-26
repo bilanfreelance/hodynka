@@ -4,7 +4,7 @@ import { Btn, Face, Icon, Lily, Round, Segmented, Sheet, Skeleton, cx, Empty } f
 import { addDays, cnt, dm, full, money, dur as len, nowIn, WDF, wd } from '../shared/dates.js';
 import { able, bookUrl, call, copy, doers, durOf, EMBED, errVy, fromPrice, gcal, go, href, levelName, mailErr, nb, outside, phoneErr, phoneFull, phoneParse, range, remember, route, saveIcs, savedNext, tell, useBiz, useSlots, varies, visitUrl, BASE } from './lib.js';
 import { Flower, Photo, coverClass, isPhoto, photoUrl } from '../shared/photo.jsx';
-import { BizHero, BizInfo, Clock, CodeBox, Fail, Field2, Mark, Head, Phone, StaffPick, TimePick, Title, useNow, useWide, Who, Works } from './parts.jsx';
+import { Tel } from './contacts.jsx'; import { BizHero, BizInfo, Clock, CodeBox, Fail, Field2, Mark, Head, Phone, StaffPick, TimePick, Title, useNow, useWide, Who, Works } from './parts.jsx';
 import { bizSeo, seo } from './seo.js';
 import { Done, setFresh } from './visit.jsx';
 import { WaitJoin } from './extra/wait.jsx'; import { PromoAgree } from './extra/promo.jsx'; import { PayNote, prepaySum } from './extra/pay.jsx'; import { ReviewsShow } from './extra/review.jsx';
@@ -23,7 +23,7 @@ export function Book({ slug }) {
   if (!biz) return <div class="lay s1" aria-busy="true"><div class="side"><div class="sk hero" style="background:var(--mut)" /></div><div class="main"><div class="body" style="padding-top:72px"><Skeleton h={82} n={4} /></div></div></div>;
   if (biz.missing) return <div class="lay" style="justify-content:center"><Empty icon="search" title="Такої сторінки запису немає" text="Можливо, у посиланні помилка або заклад змінив адресу."><a class="btn sec" {...href(BASE)}>На головну Hodynka</a></Empty></div>;
   // Є місця для оренди: далі керує окрема частина src/web/stay. Онлайн вимкнено: звичайна сторінка сама про це скаже
-  return biz.units?.length && biz.accepts_online ? <StayPart key={biz.id} biz={biz} slug={slug} off={off} reload={reload} /> : <Flow key={biz.id} biz={biz} slug={slug} off={off} reload={reload} />;
+  return <Tel.Provider value={biz.phone}>{biz.units?.length && biz.accepts_online ? <StayPart key={biz.id} biz={biz} slug={slug} off={off} reload={reload} /> : <Flow key={biz.id} biz={biz} slug={slug} off={off} reload={reload} />}</Tel.Provider>;
 }
 
 /** Записи з цього браузера, що ще попереду */
@@ -84,11 +84,12 @@ export function Flow({ biz, slug, off, reload, kit }) {
   const finish = v => { const here = settle(v, slug); setF(x => ({ ...x, comment: '', cert: '', agree: false })); sl.dropAll(); if (here) setDone({ visit: v, token: v.manage_token }); };
 
   const closed = !biz.accepts_online;
-  return <div class={cx('lay', 's' + real, coverClass(biz.cover))} key={real}>
-    <div class="side">{real === 3 ? <Summary biz={biz} slot={slot} pick={pick} list={list} sel={sel} dir={dir} fee={kit?.fee} cost={cost} whole={whole} who={s => kit?.crowd?.(s) ? kit.who(mobOf(s)) : ''} /> : <BizHero biz={biz} off={off} foot={real === 2 && <Chosen biz={biz} list={list} cost={cost} dur={dur} fee={kit?.fee} />} />}</div>
+  const map = real === 1 && !closed && kit?.panel;
+  return <div class={cx('lay', map ? 'tm stay' : 's' + real, coverClass(biz.cover))} key={real}>
+    {map ? map({ sel, toggle }) : <div class="side">{real === 3 ? <Summary biz={biz} slot={slot} pick={pick} list={list} sel={sel} dir={dir} fee={kit?.fee} cost={cost} whole={whole} who={s => kit?.crowd?.(s) ? kit.who(mobOf(s)) : ''} /> : <BizHero biz={biz} off={off} foot={real === 2 && <Chosen biz={biz} list={list} cost={cost} dur={dur} fee={kit?.fee} />} />}</div>}
     <div class="main">
       {real === 1 && <><div class={cx('body', dir)}>
-        <Mine slug={slug} />
+        <Mine slug={slug} />{!closed && kit?.sw}
         {closed ? <div class="none" style="margin-top:16px"><Icon n="phone" s={28} /><h2 class="t1" style="margin-top:14px">Онлайн-запис зараз вимкнено</h2><p class="p dim" style="margin:6px 0 20px">{biz.phone ? 'Зателефонуйте, і вас запишуть.' : 'Звʼяжіться із закладом напряму.'}</p>{biz.phone && <a class="btn dark m" href={'tel:' + biz.phone}>Подзвонити</a>}</div> : <>
           <div class="sech" style={kit?.back && 'align-items:center'}>{kit?.back && <Round icon="back" label="Назад" onClick={kit.back} />}<Title class="h2 grow">{kit?.title || (tab === 'group' ? 'Групові заняття' : group ? 'Оберіть послугу' : 'Оберіть послуги')}</Title>{tab === 'one' && <span class="sm dim">1 з 3</span>}</div>
           {group && all.length > 0 && <div style="margin-bottom:12px"><Segmented label="Що обираємо" value={tab} options={[['one', 'Особисто'], ['group', 'Групові заняття']]} onChange={setTab} /></div>}
@@ -97,7 +98,7 @@ export function Flow({ biz, slug, off, reload, kit }) {
           {tab === 'group' ? <ClassList biz={biz} open={setCls} now={now} /> : <>
           {!hourly && all.length > 0 && <div class="pp"><span class="grow t2">Скільки вас?</span><div class="pp-s" role="group" aria-label="Скільки вас?">{[1, 2, 3].map(n => <button type="button" key={n} aria-pressed={ppl === n} onClick={() => crewOf(n)}>{n}</button>)}</div></div>}
           {crew && <div class="pp-w" role="group" aria-label="Для кого обираєте">{[...Array(ppl)].map((_, i) => <button type="button" key={i} aria-pressed={turn === i} onClick={() => setTurn(i)}><span class="xs dim">{i ? `${i + 1}-а людина` : 'Ви'}</span><span class="t2 cut">{all.find(s => s.id === picks[i])?.name || 'Оберіть послугу'}</span></button>)}</div>}
-          {kit?.top?.({ sel, toggle })}
+          {!map && kit?.top?.({ sel, toggle })}
           {all.length > 10 && <div style="margin-bottom:8px"><Field2 id="find" label="Знайти послугу" type="search" value={find} onInput={setFind} placeholder="Назва послуги" /></div>}
           {all.length ? <div class="svcs">{all.filter(s => on(s) || s.name.toLowerCase().includes(find.trim().toLowerCase())).map(s => <Fragment key={s.id}><Service biz={biz} s={s} on={on(s)} min={sel[s.id]} kit={kit} toggle={() => toggle(s)} setMin={m => { setSlot(null); setSel(o => ({ ...o, [s.id]: m })); }} mob={mobOf(s)} setMob={x => { setSlot(null); setMob(o => ({ ...o, [s.id]: x })); }} />{!crew && s.id in sel && <WithHint hints={hints} all={all} sel={sel} id={s.id} toggle={toggle} />}</Fragment>)}</div> : <Empty title="Послуг для онлайн-запису ще немає" text="Зателефонуйте в заклад, щоб записатися." />}</>}</>}
         <About biz={biz} />

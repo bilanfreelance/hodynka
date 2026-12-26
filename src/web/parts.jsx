@@ -5,14 +5,14 @@ import { useBack, Face, Icon, Lily, Round, Btn, Avatar, Sheet, MonthGrid, Skelet
 import { BizLogo, Flower, Photo, photoUrl, isPhoto } from '../shared/photo.jsx';
 import { addDays, addMonths, cnt, diffDays, dm, dayNum, full, hm, mins, monday, money, monthTitle, nowIn, wd, WDF, WD, initials } from '../shared/dates.js';
 import { able, city, EMBED, errVy, levelName, mapUrl, nb, openNow, otherClock, place, priceBy, showPhone, weekRows } from './lib.js';
-import { PlaceMap } from './extra/plus.jsx';
+import { Call } from './contacts.jsx';
 
 export const useWide = q => { const [w, set] = useState(() => matchMedia(q).matches); useEffect(() => { const m = matchMedia(q), f = () => set(m.matches); m.addEventListener ? m.addEventListener('change', f) : m.addListener(f); return () => m.removeEventListener ? m.removeEventListener('change', f) : m.removeListener(f); }, [q]); return w; };
 /** Час на годиннику закладу; оновлюється при поверненні на вкладку */
 export const useNow = tz => { const [n, set] = useState(() => nowIn(tz)); useEffect(() => { const f = () => set(nowIn(tz)); f(); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [tz]); return n; };
 
 export const Title = ({ children, class: c, focus }) => { const r = useRef(); useEffect(() => { if (focus) r.current?.focus({ preventScroll: true }); }, []); return <h1 ref={r} tabIndex={-1} class={c || 'h2'}>{children}</h1>; };
-export const Head = ({ back, label = 'Назад', title, count, focus }) => <header class={cx('hd', !back && 'solo')}>{back && <Round icon="back" label={label} onClick={back} />}<Title focus={focus}>{title}</Title>{count && <span class="sm dim">{count}</span>}</header>;
+export const Head = ({ back, label = 'Назад', title, count, focus }) => <header class={cx('hd', !back && 'solo')}>{back && <Round icon="back" label={label} onClick={back} />}<Title focus={focus}>{title}</Title>{count && <span class="sm dim">{count}</span>}<Call /></header>;
 
 const isLong = t => t.length > 18 || t.split(/\s+/).some(w => w.length > 8);
 /** Кегль назви під найдовше слово: слово має вміститися цілим, рвемо лише нижче 24px */
@@ -33,19 +33,12 @@ function useFit(text) {
 }
 export const Hero = ({ pill, title, sub, foot, class: c, back, lily = {}, live, photo, extra }) => { const long = typeof title === 'string' && isLong(title), h = useFit(title); return <section class={cx('hero', c, long && 'long')}>
   {photo ? <><Photo src={photo} />{lily.check && <Flower {...lily} style={{ width: 132, height: 132, right: 16, top: 16 }} />}</> : <Flower size={372} turn={18} {...lily} />}
-  <div class="row g12" style={{ minHeight: 32, alignItems: extra ? 'center' : 'flex-start' }}>{back && <Round class="only-m" icon="back" label={back[0]} onClick={back[1]} />}{extra}{pill && <p class="pill">{pill}</p>}<button type="button" class="lang" lang={EN ? 'uk' : 'en'} aria-label={EN ? 'Українською' : 'In English'} onClick={() => setLang(EN ? 'uk' : 'en')}>{EN ? 'УКР' : 'EN'}</button></div>
+  <div class="row g12" style={{ minHeight: 32, alignItems: extra ? 'center' : 'flex-start' }}>{back && <Round class="only-m" icon="back" label={back[0]} onClick={back[1]} />}{extra}{pill && <p class="pill">{pill}</p>}<Call /><button type="button" class="lang" lang={EN ? 'uk' : 'en'} aria-label={EN ? 'Українською' : 'In English'} onClick={() => setLang(EN ? 'uk' : 'en')}>{EN ? 'УКР' : 'EN'}</button></div>
   <div class="txt" role={live ? 'status' : undefined}><h1 ref={h} class={cx('big', long && 'm')}>{title}</h1>{sub && <p class="sm" style="margin-top:12px;color:var(--ti2)">{sub}</p>}{foot && <div class="foot">{foot}</div>}</div>
 </section>; };
 
 export const BizHero = ({ biz, foot, off }) => <Hero title={biz.name} sub={place(biz)} pill={off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz) || null} foot={foot} photo={isPhoto(biz.cover) && photoUrl(biz.cover)} extra={biz.logo && <BizLogo biz={biz} s={64} class="hl" />} />;
-export function BizInfo({ biz }) {
-  const rows = weekRows(biz.hours), a = place(biz), today = wd(nowIn(biz.tz).slice(0, 10)); if (!a && !biz.phone && !rows && !biz.extra?.point) return null;
-  return <section class="info" aria-label="Адреса, телефон і графік">
-    {biz.extra?.point ? <PlaceMap biz={biz} /> : a && <a class="it map" href={mapUrl(biz.name, a)} target="_blank" rel="noopener"><svg class="streets" aria-hidden="true" viewBox="0 0 200 132" preserveAspectRatio="xMaxYMin slice"><path d="M-10 58 90 24 210 44M60-10l26 150M132-10l-14 150M-10 104l220-22M170-10l24 150" /></svg><span class="ii" style="--a:var(--cbg,var(--lil))"><Icon n="pin" /></span><Icon n="arrow" s={18} class="go" /><span class="iw"><span class="xs">Прокласти маршрут</span><span class="b15 clamp3">{a}</span></span></a>}
-    {biz.phone && <a class="it" href={'tel:' + biz.phone}><span class="ii" style="--a:var(--blu)"><Icon n="phone" /></span><Icon n="arrow" s={18} class="go" /><span class="iw"><span class="xs">Подзвонити</span><span class="b15">{showPhone(biz.phone)}</span></span></a>}
-    {rows && <div class="it wh"><h3><Icon n="clock" s={20} />Графік роботи</h3><dl>{rows.map(r => { const on = r.a <= today && today <= r.b; return <><dt class={on ? 'now' : undefined}>{r.d}</dt><dd class={on ? 'now' : undefined}>{r.t}{on && <small>{openNow(biz.hours, biz.tz).replace(/^Відчинено/, 'Зараз відчинено')}</small>}</dd></>; })}</dl></div>}
-  </section>;
-}
+export { BizInfo } from './contacts.jsx';
 
 /** Портфоліо: стрічка фото, натискання відкриває на весь екран */
 export function Works({ biz }) {

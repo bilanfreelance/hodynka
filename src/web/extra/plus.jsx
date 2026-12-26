@@ -16,9 +16,9 @@ export function PlaceMap({ biz }) {
 }
 
 export function ReviewLinks({ biz }) {
-  const { google, insta } = biz.extra || {}, own = biz.reviews && (biz.reviews.avg != null || biz.reviews.items.length > 0); if (!google && !insta) return null;
+  const { google } = biz.extra || {}, own = biz.reviews && (biz.reviews.avg != null || biz.reviews.items.length > 0); if (!google) return null;
   const Ln = ({ url, icon, tone, children }) => <a href={url} {...outside}><span class="av" style={{ width: 44, height: 44, background: tone }}><Icon n={icon} s={20} /></span><span class="grow">{children}</span><Icon n="arrow" s={18} /></a>;
-  return <section aria-label="Ми в інтернеті">{own ? <div style="height:8px" /> : <div class="sech" style="margin-top:32px"><h2 class="h2">{google ? 'Відгуки' : 'Наші роботи'}</h2></div>}<div class="rl">{google && <Ln url={google} icon="star" tone="var(--lem)">Відгуки в Google</Ln>}{insta && <Ln url={insta} icon="image" tone="var(--lil)">Ми в Instagram</Ln>}</div></section>;
+  return <section aria-label="Ми в інтернеті">{own ? <div style="height:8px" /> : <div class="sech" style="margin-top:32px"><h2 class="h2">Відгуки</h2></div>}<div class="rl"><Ln url={google} icon="star" tone="var(--lem)">Відгуки в Google</Ln></div></section>;
 }
 
 // ---------- підказки: рахує база ----------

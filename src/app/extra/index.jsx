@@ -1,7 +1,8 @@
 // 2.0, екрани власника: точка на карті, «Знижка за друга», посилання на відгуки. Усе зберігає save_business: p.extra
 import './extra.css'; import { useState } from 'preact/hooks';
 import { Screen } from '../frame.jsx'; import { Btn, Field, Icon, toast } from '../../shared/ui.jsx'; import { Map } from '../../shared/map.jsx'; import { GEOCODE, native } from '../../shared/config.js'; import { money } from '../../shared/dates.js';
-import { Confirm, Sec, Switch, attempt, rpc, useGuard, withCfg } from '../biz/lib.jsx';
+import { PhoneField, phoneHint, phoneNorm } from '../../shared/phone.jsx';
+import { Confirm, Go, Sec, Switch, attempt, rpc, useGuard, withCfg } from '../biz/lib.jsx';
 const put = (a, extra, ok, more) => attempt(async () => { await rpc('save_business', { p_business_id: a.biz.id, p: { ...more, ...(extra && { extra }) } }); await a.reload(); }, ok);
 const visit = url => native?.openUrl ? native.openUrl(url) : window.open(url, '_blank', 'noopener');
 
@@ -47,17 +48,33 @@ const url = s => { const x = s.trim().replace(/^http:\/\//i, 'https://'); return
 const insta = s => { const x = s.trim(), nick = x.replace(/^@/, ''); return x && /^[A-Za-z0-9_.]{1,30}$/.test(nick) && !/instagram\.com/i.test(nick) ? 'https://www.instagram.com/' + nick : url(x); };
 const isGoogle = u => /^https:\/\/((g\.page|maps\.app\.goo\.gl|share\.google|goo\.gl\/maps)\/|((www|maps|search)\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})\/(maps[/?]|search[/?]|local\/|\?))\S+$/.test(u), isInsta = u => /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9_.]{1,30}\/?(\?[\w.=&%-]{0,200})?$/.test(u);
 function Links({ a }) {
-  const b = a.cfg.business, e = b.extra, [g, setG] = useState(e.google || ''), [i, setI] = useState(e.insta || ''), [err, setErr] = useState({}), [flip, setFlip] = useState(null), dirty = url(g) !== e.google || insta(i) !== e.insta, [leave, guard] = useGuard(dirty);
-  const save = async () => { const x = url(g), y = insta(i), bad = { g: x && !isGoogle(x) && 'Це не схоже на посилання Google', i: y && !isInsta(y) && 'Напиши назву сторінки, наприклад @lileia' }; setErr(bad); if (bad.g || bad.i) return; if (await put(a, { google: x, insta: y }, 'Збережено')) { setG(x || ''); setI(y || ''); } };
+  const b = a.cfg.business, e = b.extra, [g, setG] = useState(e.google || ''), [err, setErr] = useState(''), [flip, setFlip] = useState(null), dirty = url(g) !== e.google, [leave, guard] = useGuard(dirty);
+  const save = async () => { const x = url(g), bad = x && !isGoogle(x) && 'Це не схоже на посилання Google'; setErr(bad); if (bad) return; if (await put(a, { google: x }, 'Збережено')) setG(x || ''); };
   const own = async v => { setFlip(v); await put(a, null, v ? 'Відгуки увімкнено' : 'Відгуки вимкнено', { reviews_on: v }); setFlip(null); };
-  return <Screen back={leave} class="ln" title="Google та Instagram" bar={<Btn style="width:100%" disabled={!dirty} onClick={save}>Зберегти</Btn>}>
+  return <Screen back={leave} class="ln" title="Відгуки в Google" bar={<Btn style="width:100%" disabled={!dirty} onClick={save}>Зберегти</Btn>}>
     <section class="card" style="padding:4px 16px"><Switch label="Збирати відгуки клієнтів" sub="Після візиту просимо клієнта про оцінку. Що показати на сторінці, обираєш ти" checked={flip ?? b.reviews_on} disabled={flip !== null} onChange={own} /></section>
-    <Sec>Посилання</Sec><div class="col g8">
-      <Field label="Відгуки в Google" value={g} onInput={v => { setG(v); setErr({ ...err, g: '' }); }} type="url" inputMode="url" autoCapitalize="off" autoCorrect="off" spellcheck={false} maxLength={500} placeholder="https://g.page/…" error={err.g} />
-      <Field label="Instagram" value={i} onInput={v => { setI(v); setErr({ ...err, i: '' }); }} autoCapitalize="off" autoCorrect="off" spellcheck={false} maxLength={300} placeholder="@назва_сторінки" error={err.i} /></div>
-    <p class="sm dim" style="margin:12px 4px 0;line-height:20px">На сторінці запису зʼявляться кнопки «Відгуки в Google» і «Ми в Instagram». Порожнє поле нічого не показує.</p>
+    <Sec>Посилання</Sec><Field label="Відгуки в Google" value={g} onInput={v => { setG(v); setErr(''); }} type="url" inputMode="url" autoCapitalize="off" autoCorrect="off" spellcheck={false} maxLength={500} placeholder="https://g.page/…" error={err} />
+    <p class="sm dim" style="margin:12px 4px 0;line-height:20px">На сторінці запису зʼявиться кнопка «Відгуки в Google». Порожнє поле нічого не показує.</p>
     <Sec>Де взяти посилання Google</Sec><section class="card"><p style="line-height:23px">Знайди свій заклад у Google Картах, натисни «Поділитися» і скопіюй посилання.</p><Btn kind="sec" size="s" style="margin-top:12px" onClick={() => visit('https://www.google.com/maps')}>Відкрити Google Карти<Icon n="arrow" s={16} /></Btn></section>{guard}
   </Screen>;
 }
+
+// ---------- контакти внизу сторінки запису ----------
+const nick = u => { const m = /instagram\.com\/([A-Za-z0-9_.]+)/.exec(u || ''); return m ? '@' + m[1] : u || ''; };
+const tgOf = s => s.trim().replace(/^(https?:\/\/)?(www\.)?(t\.me|telegram\.me)\//i, '').replace(/^@/, '').replace(/[/?].*$/, '') || null;
+function Contacts({ a }) {
+  const b = a.cfg.business, e = b.extra, init = { phone: b.phone || '', address: b.address || '', tg: e.tg ? '@' + e.tg : '', viber: e.viber || '', insta: nick(e.insta), mail: e.mail || '' }, [f, set] = useState(init), [err, setErr] = useState({}), dirty = Object.keys(init).some(k => f[k].trim() !== init[k]), [leave, guard] = useGuard(dirty), up = k => v => { set({ ...f, [k]: v }); setErr({ ...err, [k]: '' }); };
+  const save = async () => {
+    const tg = tgOf(f.tg), ig = insta(f.insta), mail = f.mail.trim() || null, tel = k => f[k].trim() ? phoneNorm(f[k]) : null, bad = { phone: f.phone.trim() && !tel('phone') && phoneHint(f.phone), tg: tg && !/^[A-Za-z0-9_]{4,32}$/.test(tg) && 'Напиши імʼя з Telegram, наприклад @berezniak', viber: f.viber.trim() && !tel('viber') && phoneHint(f.viber), insta: ig && !isInsta(ig) && 'Напиши назву сторінки, наприклад @berezniak', mail: mail && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(mail) && 'Перевір адресу пошти' };
+    setErr(bad); const first = Object.values(bad).find(Boolean); if (first) return toast(first);
+    if (await put(a, { tg, viber: tel('viber'), insta: ig, mail }, 'Збережено', { phone: tel('phone'), address: f.address.trim() || null })) a.back();
+  }, T = { autoCapitalize: 'off', autoCorrect: 'off', spellcheck: false };
+  return <Screen back={leave} class="ln" title="Контакти" bar={<Btn style="width:100%" disabled={!dirty} onClick={save}>Зберегти</Btn>}>
+    <p class="sm dim" style="margin:0 4px 12px;line-height:20px">Клієнти бачать їх унизу сторінки запису, а телефон ще й круглою кнопкою вгорі. Порожнє не показуємо.</p>
+    <div class="col g8"><PhoneField label="Телефон" value={f.phone} error={err.phone} onInput={up('phone')} /><Field label="Адреса" value={f.address} maxLength={300} placeholder="Місто, вулиця, будинок" onInput={up('address')} />
+      <Field label="Telegram" value={f.tg} maxLength={60} placeholder="@імʼя" error={err.tg} onInput={up('tg')} {...T} /><PhoneField label="Viber" value={f.viber} error={err.viber} onInput={up('viber')} /><Field label="Instagram" value={f.insta} maxLength={300} placeholder="@назва_сторінки" error={err.insta} onInput={up('insta')} {...T} /><Field label="Пошта" type="email" inputMode="email" value={f.mail} maxLength={120} placeholder="hello@berezniak.ua" error={err.mail} onInput={up('mail')} {...T} /></div>
+    <section class="card b-list" style="padding:4px 16px;margin-top:16px"><Go label="Точка на карті" sub={e.point ? 'Стоїть, маршрут веде до неї' : 'Щоб маршрут вів точно до тебе'} onClick={() => a.go('point')} /><Go label="Графік роботи" sub="Його теж видно біля контактів" onClick={() => a.go('schedule')} /></section>{guard}
+  </Screen>;
+}
 const can = a => a.isAdmin;
-export const SCREENS = { point: withCfg('Адреса на карті', Point, { can }), friend: withCfg('Знижка за друга', Friend, { can: a => a.isOwner }), extlinks: withCfg('Google та Instagram', Links, { can }) };
+export const SCREENS = { point: withCfg('Адреса на карті', Point, { can }), friend: withCfg('Знижка за друга', Friend, { can: a => a.isOwner }), extlinks: withCfg('Відгуки в Google', Links, { can }), contacts: withCfg('Контакти', Contacts, { can }) };

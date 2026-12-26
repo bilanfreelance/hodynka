@@ -1,7 +1,15 @@
 // Мої бізнеси: перейти в інший або додати новий. Картка вгорі розділу «Бізнес», той самий список у налаштуваннях.
 import { useState } from 'preact/hooks';
-import { useApp } from '../store.jsx'; import { Icon, Sheet } from '../../shared/ui.jsx'; import { BizLogo } from '../../shared/photo.jsx'; import { cnt } from '../../shared/dates.js';
+import { useApp } from '../store.jsx'; import { Btn, Icon, Sheet } from '../../shared/ui.jsx'; import { BizLogo } from '../../shared/photo.jsx'; import { cnt, dm } from '../../shared/dates.js'; import { Sec, attempt, rpc } from './lib.jsx';
 const ROLE = { owner: 'Власник', admin: 'Керівник', receptionist: 'Адміністратор', staff: 'Майстер' };
+/** Назва в лапках; свої лапки з назви не подвоюємо */
+export const quo = s => '«' + s.replace(/^["'«“„]+|["'»”“]+$/g, '') + '»';
+/** Видалені бізнеси: 30 днів їх можна повернути разом із записами, клієнтами й командою */
+export function Deleted({ title = 'Видалені бізнеси' }) {
+  const { me, loadMe, switchBiz } = useApp(), [busy, setBusy] = useState(null), l = me?.deleted || []; if (!l.length) return null;
+  const undo = async b => { setBusy(b.id); if (await attempt(() => rpc('restore_business', { p_business_id: b.id }), `${quo(b.name)} повернуто`)) { await loadMe(); switchBiz(b.id); } setBusy(null); };
+  return <section aria-label={title}><Sec>{title}</Sec><div class="col g8">{l.map(b => <div key={b.id} class="bz-r bz-d"><BizLogo biz={b} s={44} /><span class="grow"><span class="t2" style="display:block;overflow-wrap:anywhere">{b.name}</span><span class="sm dim" style="display:block;margin-top:1px">{b.ahead > 0 && `${cnt(b.ahead, 'майбутній запис', 'майбутні записи', 'майбутніх записів')}. `}Повернути можна до {dm(b.until)}</span></span><Btn kind="sec" size="s" busy={busy === b.id} disabled={!!busy} onClick={() => undo(b)}>Повернути</Btn></div>)}</div></section>;
+}
 /** onGo: закрити шторку перед переходом */
 export function BizList({ onGo }) {
   const { me, biz, switchBiz, go } = useApp(), full = me.businesses.filter(b => b.role === 'owner' && b.status === 'trial').length >= 3;      // межа та сама, що в базі

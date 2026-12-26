@@ -44,18 +44,18 @@ export function RangeCal({ days, from, to, set, today, last, cur, any, one }) {
   const vis = d => d && shown.includes(month0(d)), tab = vis(at) && at >= today ? at : vis(from) ? from : m <= today ? today : m, tail = to || open && over > from && out(over) && over;
   const cell = d => {
     const n = days.day(d), p = past(d), s = d === from, e = d === to, o = out(d), taken = !p && n?.free === false, mid = from && tail && d > from && d < tail;
-    return <div role="gridcell" key={d} class={cx('sc', s && tail && 's', (e || !to && d === tail) && 'e', mid && 'm')} aria-selected={s || e || !!mid}><button type="button" data-d={d} tabIndex={d === tab ? 0 : -1} aria-disabled={p || taken && !o || undefined}
-      class={cx((s || e) && 'on', p && 'past', taken && (o ? 'out' : 'no'))} aria-label={[full(d), s && 'приїзд', e && 'виїзд', p ? 'недоступно' : taken ? o ? 'можна виїхати' : 'зайнято' : n?.price > 0 && `${any ? 'від ' : ''}${money(n.price, cur)} за ніч`, !p && !taken && n?.min > 1 && 'від ' + (n.min + ' ночей')].filter(Boolean).join(', ')}
-      onClick={() => pick(d)} onKeyDown={x => keys(x, d)} onMouseEnter={() => open && setOver(d)}><b>{dayNum(d)}</b><small>{!p && !taken && n?.price > 0 ? n.price.toLocaleString('uk-UA') : ''}</small></button></div>;
+    return <div role="gridcell" key={d} class={cx('sc', s && tail && 's', (e || !to && d === tail) && 'e', mid && 'm', open && d === tail && 'try')} aria-selected={s || e || !!mid}><button type="button" data-d={d} tabIndex={d === tab ? 0 : -1} aria-disabled={p || taken && !o || undefined}
+      class={cx((s || e) && 'on', p && 'past', taken && (o ? 'out' : 'no'), !p && !taken && 'free', wd(d) > 5 && 'we', d === today && 'now')} aria-label={[full(d), s && 'приїзд', e && 'виїзд', p ? 'недоступно' : taken ? o ? 'можна виїхати' : 'зайнято' : n?.price > 0 && `${any ? 'від ' : ''}${money(n.price, cur)} за ніч`, !p && !taken && n?.min > 1 && 'від ' + (n.min + ' ночей')].filter(Boolean).join(', ')}
+      onClick={() => pick(d)} onKeyDown={x => keys(x, d)} onMouseEnter={() => open && setOver(d)}><b>{dayNum(d)}</b><small>{!p && !taken && n?.price > 0 ? n.price.toLocaleString('uk-UA') : ''}</small></button>{open && d === tail && <i class="sc-n" aria-hidden="true">{nights(diffDays(from, d))}</i>}</div>;
   };
   const busy = shown.some(x => { const c = days.month(x); return !c.by && !c.e; }), bad = shown.map(x => days.month(x)).find(c => c.e && !c.by);
-  const need = open && days.day(from)?.min;
+  const need = open && days.day(from)?.min, priced = shown.some(x => Object.values(days.month(x).by || {}).some(q => q.free && q.price > 0)), under = priced ? any ? 'Під датою найнижча ціна за ніч' : 'Під датою ціна за ніч' : '';
   return <div class="scal" ref={el} onMouseLeave={() => setOver(null)}>
     <div class="mhd"><Round icon="back" label="Попередній місяць" disabled={m <= first} onClick={() => setM(addMonths(m, -1))} />{shown.map(x => <div class="t1 grow" key={x} aria-live="polite">{monthTitle(x)} {x.slice(0, 4)}</div>)}<Round icon="next" label="Наступний місяць" disabled={shown[shown.length - 1] >= end} onClick={() => setM(addMonths(m, 1))} /></div>
     <div class={two ? 'sc2' : ''} aria-busy={busy} style={{ opacity: busy ? .55 : 1 }}>{shown.map(x => { const lead = wd(x) - 1, n = daysInMonth(x); return <div role="grid" key={x} aria-label={`${monthTitle(x)} ${x.slice(0, 4)}`}><div role="row" class="scr">{WD.map((w, i) => <div role="columnheader" aria-label={WDF[i]} key={w} class="xs dim">{w}</div>)}</div>
       {Array.from({ length: Math.ceil((lead + n) / 7) }, (_, r) => addDays(x, r * 7 - lead + 6) >= today && <div role="row" class="scr" key={r}>{Array.from({ length: 7 }, (_, i) => { const k = r * 7 + i - lead; return k < 0 || k >= n ? <div role="gridcell" key={i} /> : cell(addDays(x, k)); })}</div>)}</div>; })}</div>
     {bad && <p class="err" role="alert" style="padding:8px 4px 0">{errStay(bad.e)}. <button type="button" class="lnk" onClick={days.retry}>Спробувати ще</button></p>}
-    <p ref={say} class={cx('sm', note ? 'su-w' : 'dim')} role="status">{note || (open ? `Тепер оберіть день виїзду${need > 1 ? `. Тут від ${need} ночей` : ''}` : from ? `${any ? 'Під датою найнижча ціна за ніч. ' : 'Під датою ціна за ніч. '}Щоб змінити дати, натисніть новий день приїзду` : 'Натисніть день приїзду, а потім день виїзду. ' + (any ? 'Під датою найнижча ціна за ніч' : 'Під датою ціна за ніч'))}</p>
+    <p ref={say} class={cx('sm', note ? 'su-w' : 'dim')} role="status">{note || (open ? `Тепер оберіть день виїзду${need > 1 ? `. Тут від ${need} ночей` : ''}` : from ? [under, 'Щоб змінити дати, натисніть новий день приїзду'].filter(Boolean).join('. ') : ['Натисніть день приїзду, а потім день виїзду', under].filter(Boolean).join('. '))}</p>
   </div>;
 }
 /** Дві підказки одним дотиком: найближчі вільні вихідні */
@@ -66,7 +66,7 @@ export function Dates({ biz, unit, guests, today, last, from, to, set, visit, on
   const days = useDays(biz, unit?.id || null, guests, today, visit), ws = !from && !visit ? weekends(days, today) : [], tonight = !from && !visit && days.day(today)?.free && (days.day(today).min || 1) < 2, B = ({ t, d, on, h }) => <div class={cx('su-io', on && 'on')}><span class="xs dim">{t}</span><span class="t2">{d ? dm(d) : 'Оберіть'}</span><span class="xs dim">{d ? full(d).split(',')[0].toLowerCase() + (h ? ', ' + h : '') : h || '\u00a0'}</span></div>;
   return <div class="card su-box"><div class="su-q2"><B t="Приїзд" d={from} on={!from} h={unit && 'з ' + unit.check_in} /><Icon n="next" s={20} /><B t="Виїзд" d={to} on={from && !to} h={from && !to && days.day(from)?.min > 1 ? `від ${days.day(from).min} ночей` : unit && 'до ' + unit.check_out} /></div>
     <RangeCal {...{ days, from, to, set, today, last, one }} cur={biz.currency} any={!unit} />
-    <p class="su-lg xs"><span><i class="f" />Вільно</span><span><i class="b" />Зайнято</span><span><i class="c" />Ваші дати</span></p>
+    <p class="su-lg xs"><span><i class="f" />Вільно</span><span><i class="b" />Зайнято</span><span><i class="c" />Ваші дати</span><span><i class="t" />Сьогодні</span></p>
     {(ws.length > 0 || tonight) && <div class="su-w2">{tonight && <button type="button" class="chip" onClick={() => set(today, addDays(today, 1))}>Сьогодні на ніч</button>}{ws.map(([a, b], i) => <button type="button" class="chip" key={a} onClick={() => set(a, b)}>{i || diffDays(today, a) > 6 ? 'Наступні' : 'Найближчі'} вихідні, {span(a, b)}</button>)}</div>}</div>;
 }
 export function DatesSheet({ onPick, onClose, from, to, ...p }) {
