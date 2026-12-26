@@ -36,3 +36,5 @@ export const phoneFmt = s => { const d = (s || '').replace(/\D/g, ''); return d.
 /** Приймає 067…, 380…, +48…; повертає E.164 або null */
 const TR = { а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia' };
 export const slugify = s => s.toLowerCase().replace(/[а-яґєії]/g, c => TR[c] ?? '').replace(/[ʼ'’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+/** Змінний графік «2 через 2»: який з днів кола припадає на дату */
+export const cycleDay = (c, date) => { const n = c.days.length; return c.days[((diffDays(c.from, date) % n) + n) % n]; };

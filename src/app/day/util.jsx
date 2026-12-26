@@ -1,7 +1,7 @@
 // Спільне для екранів дня: календарні дані, розкладка, тексти, дрібні елементи.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { rpc, cached, store, errText } from '../../shared/api.js'; import { native, bookingUrl } from '../../shared/config.js';
-import { addDays, addMonths, cnt, wd, mins, dm, WDF, WD, dayNum, monthTitle, diffDays, relDay, full, hm, time, money, phoneFmt, nowIn } from '../../shared/dates.js';
+import { rpc, cached, store, errText } from '../../shared/api.js'; import { native, bookingUrl, visitUrl } from '../../shared/config.js';
+import { addDays, addMonths, cnt, wd, mins, cycleDay, dm, WDF, WD, initials, dayNum, monthTitle, diffDays, relDay, full, hm, time, money, phoneFmt, nowIn } from '../../shared/dates.js';
 import { Face, Btn, Field, Icon, MonthGrid, Round, Sheet, cx, goBack, tint, toast, useLoad } from '../../shared/ui.jsx';
 import { useApp } from '../store.jsx';
 
@@ -39,12 +39,14 @@ const toM = l => (l || []).map(([a, b]) => [mins(a), mins(b) || 1440]);
 const cross = (a, b) => a.flatMap(x => b.map(y => [Math.max(x[0], y[0]), Math.min(x[1], y[1])])).filter(r => r[1] > r[0]);
 /** Відкриті проміжки ресурсу (або бізнесу, коли id порожній) на дату, у хвилинах: та сама логіка, що в базі */
 export function openAt(cfg, id, date) {
-  const own = id && cfg.hours.resources?.[id], base = toM((own || cfg.hours.business || {})[wd(date)]), ex = (cfg.exceptions || []).filter(x => x.date === date), get = l => l.flatMap(x => x.closed ? [] : toM(x.intervals));
+  const c = id && cfg.business.cycles?.[id], own = c || (id && cfg.hours.resources?.[id]), base = toM(c ? cycleDay(c, date) : (own || cfg.hours.business || {})[wd(date)]), ex = (cfg.exceptions || []).filter(x => x.date === date), get = l => l.flatMap(x => x.closed ? [] : toM(x.intervals));
   const re = id ? ex.filter(x => x.resource_id === id) : [], le = ex.filter(x => !x.resource_id);
   return (re.length ? get(re) : le.length ? own ? cross(base, get(le)) : get(le) : base).sort((a, b) => a[0] - b[0]);
 }
 
 /** «Відчинено до 19:00» або коли відчиниться */
+/** Коли відкрито хоч для когось із показаних: майстер зі змінним графіком може працювати й у вихідний закладу */
+export const openAny = (cfg, ids, date) => { const l = (ids.length ? ids : [null]).flatMap(id => openAt(cfg, id === 'none' ? null : id, date)).sort((a, b) => a[0] - b[0]), out = []; for (const [a, b] of l) { const p = out[out.length - 1]; if (p && a <= p[1]) p[1] = Math.max(p[1], b); else out.push([a, b]); } return out; };
 export const openText = (cfg, today, now) => { const o = openAt(cfg, null, today), m = mins(now), cur = o.find(r => m >= r[0] && m < r[1]), next = o.find(r => r[0] > m); if (cur) return `Відчинено до ${hm(cur[1])}`; if (next) return `Відчиняється о ${hm(next[0])}`; for (let i = 1; i < 8; i++) { const d = addDays(today, i), x = openAt(cfg, null, d)[0]; if (x) return `${o.length ? 'Зачинено' : 'Вихідний'}, відчиняється ${i === 1 ? 'завтра' : dm(d)} о ${hm(x[0])}`; } return 'Графік ще не задано'; };
 
 // ---------- розкладка ----------
@@ -101,10 +103,12 @@ export const openLink = url => { if (native?.openUrl) native.openUrl(url); else 
 export const tel = p => 'tel:' + p;
 export const smsHref = (p, text) => `sms:${p}?&body=${encodeURIComponent(text)}`;
 const when = s => `${lowDay(s)}, ${dm(s)}, о ${time(s)}`;
+/** Кінець готового SMS: посилання, де клієнт сам перенесе чи скасує */
+export const linkOf = v => { const t = v.manage || v.manage_token; return t ? ` Змінити чи скасувати: ${visitUrl(v.visit_id, t)}` : ''; };
 export const TEXTS = {
-  remind: (v, b) => `Вітаємо! Це ${b.name}. Нагадуємо про ваш запис: ${when(v.local_start)}, ${services(v)}.${b.address ? ` Адреса: ${b.address}.` : ''} До зустрічі!`,
-  created: (v, b) => `Вітаємо! Це ${b.name}. Ви записані: ${when(v.local_start)}, ${services(v)}.${b.address ? ` Адреса: ${b.address}.` : ''} До зустрічі!`,
-  moved: (v, b) => `Вітаємо! Це ${b.name}. Ваш запис перенесено, новий час: ${when(v.local_start)}, ${services(v)}. Якщо він не підходить, напишіть нам.`,
+  remind: (v, b) => `Вітаємо! Це ${b.name}. Нагадуємо про ваш запис: ${when(v.local_start)}, ${services(v)}.${b.address ? ` Адреса: ${b.address}.` : ''}${linkOf(v)} До зустрічі!`,
+  created: (v, b) => `Вітаємо! Це ${b.name}. Ви записані: ${when(v.local_start)}, ${services(v)}.${b.address ? ` Адреса: ${b.address}.` : ''}${linkOf(v)} До зустрічі!`,
+  moved: (v, b) => `Вітаємо! Це ${b.name}. Ваш запис перенесено, новий час: ${when(v.local_start)}, ${services(v)}. Якщо він не підходить, напишіть нам.${linkOf(v)}`,
   cancelled: (v, b) => `Вітаємо! Це ${b.name}. На жаль, ваш запис (${when(v.local_start)}) скасовано.${b.online_enabled ? ` Обрати інший час: ${bookingUrl(b.slug)}` : ' Напишіть нам, підберемо інший час.'}`,
 };
 export function SmsSheet({ phone, name, text, onClose, title = 'Повідомлення' }) {
@@ -136,7 +140,7 @@ const often = (n, one, few, many, a) => n >= 3 ? `${a}: ${n}` : cnt(n, one, few,
 export const marks = c => [c.moves > 0 && [often(c.moves, 'перенесення', 'перенесення', 'перенесень', 'Часто переносить'), c.moves >= 3], c.cancels > 0 && [often(c.cancels, 'скасування', 'скасування', 'скасувань', 'Часто скасовує'), c.cancels >= 3], c.no_shows > 0 && [often(c.no_shows, 'пропуск', 'пропуски', 'пропусків', 'Часто не приходить'), true]].filter(Boolean);
 export const Marks = ({ c, blocked, style }) => { const m = [...(blocked && c.blocked ? [['Заблоковано', true]] : []), ...marks(c)]; return m.length > 0 && <span class="marks" style={style}>{m.map(([t, bad]) => <span key={t} class={bad ? 'bad' : ''}><i />{t}</span>)}</span>; };
 export const Pill = ({ children, bg = 'var(--ink)', fg = 'var(--inv)', style }) => <span style={{ height: 28, padding: '0 12px', borderRadius: 999, background: bg, color: fg, display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, lineHeight: '18px', fontWeight: 600, whiteSpace: 'nowrap', flex: 'none', ...style }}>{children}</span>;
-export const Ava = ({ name, t, s = 44, photo }) => <span aria-hidden="true" class="av" style={{ width: s, height: s, background: t[0], color: t[1], fontSize: s > 40 ? 15 : 13, boxShadow: t[3] === 'transparent' ? 'none' : `inset 0 0 0 1.5px ${t[3]}` }}>{(name || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase()}{photo && <Face photo={photo} />}</span>;
+export const Ava = ({ name, t, s = 44, photo }) => <span aria-hidden="true" class="av" style={{ width: s, height: s, background: t[0], color: t[1], fontSize: s > 40 ? 15 : 13, boxShadow: t[3] === 'transparent' ? 'none' : `inset 0 0 0 1.5px ${t[3]}` }}>{initials(name)}{photo && <Face photo={photo} />}</span>;
 export const Retry = ({ e, onClick }) => <div class="card col g12" role="alert" style="align-items:flex-start;padding:20px"><div><div class="t1">{e?.code === 'OFFLINE' ? 'Немає звʼязку' : 'Не вдалося завантажити'}</div><p class="sm dim" style="margin-top:4px">{e?.code === 'OFFLINE' ? 'Цих даних ще немає в памʼяті телефону.' : errText(e)}</p></div><Btn kind="sec" size="s" icon="repeat" onClick={onClick}>Спробувати ще</Btn></div>;
 export const Hatch = ({ children, style }) => <div role="status" style={{ minHeight: 72, borderRadius: 20, background: 'var(--hatch)', padding: 12, display: 'flex', alignItems: 'center', ...style }}><span class="sm" style="border-radius:12px;background:var(--bg);padding:6px 10px">{children}</span></div>;
 export const Menu = ({ items }) => <div class="card" style="padding:4px 16px">{items.filter(Boolean).map((m, i) => { const T = m.href ? 'a' : 'button'; return <T key={m.t} {...(m.href ? { href: m.href } : { type: 'button' })} class="mrow" style={{ borderTop: i ? '1px solid var(--line)' : 0, color: m.red ? 'var(--red)' : undefined }} onClick={m.on}><Icon n={m.i} s={20} /><span class="grow">{m.t}{m.s && <span class="sm dim" style="display:block">{m.s}</span>}</span>{!m.red && <Icon n="next" s={16} style="flex:none;opacity:.5" />}</T>; })}</div>;

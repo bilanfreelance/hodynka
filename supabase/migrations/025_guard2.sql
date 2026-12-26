@@ -108,6 +108,28 @@ select internal.patch('internal.cfg_more(uuid,boolean)', $p$'cycles', ($p$, $p$'
 create or replace function internal.pub_more(p_business uuid) returns jsonb language sql stable as $$
   select internal.pub_class(p_business) || case when internal.flood_on(p_business) then '{"verify": true}' else '{}' end::jsonb $$;
 
+-- ---------- Перетягнути запис мишкою: новий час і новий майстер одним кроком
+create function public.visit_drag(p_visit_id uuid, p_new_start timestamptz, p_from uuid default null, p_to uuid default null, p_expected_version int default null, p_allow_outside_hours boolean default false)
+returns jsonb language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
+declare v public.visits := internal.lock_visit(p_visit_id); items jsonb; spec jsonb; old uuid[];
+begin
+  if v.id is null or internal.access(v, null) <> 'staff' then perform internal.fail('NOT_FOUND'); end if;
+  if p_to is null or p_from is null or p_to = p_from then return public.reschedule_booking(p_visit_id, p_new_start, null, p_expected_version, false, p_allow_outside_hours); end if;
+  if not internal.has_role(v.business_id, '{owner,admin,receptionist}') then perform internal.fail('FORBIDDEN'); end if;
+  if p_new_start is null then perform internal.fail('BAD_INPUT', 'start'); end if;
+  if v.class_session_id is not null then perform internal.fail('USE_CLASS_BOOKING'); end if;
+  if v.status <> 'confirmed' then perform internal.fail('WRONG_STATUS', v.status::text); end if;
+  if p_expected_version is not null and p_expected_version <> v.version then perform internal.fail('VERSION_CONFLICT', v.version::text); end if;
+  if not p_from = any (internal.visit_resources(v.id)) then perform internal.fail('UNKNOWN_RESOURCE', 'not on this visit'); end if;
+  items := internal.replan_items(v.id, jsonb_build_object(p_from::text, p_to), false);
+  old := internal.visit_resources(v.id);
+  spec := internal.prep_locked(v.business_id, v.location_id, items, false, null, old);
+  perform internal.free_visit(v.id);
+  perform internal.place(v, items, spec, p_new_start, p_allow_outside_hours);
+  perform internal.refill_blocks(old);
+  return internal.visit_json(v.id);
+end $$;
+
 -- ---------- Мій заробіток: майстер бачить лише свій ------------------------
 create function public.my_pay(p_business_id uuid) returns jsonb language plpgsql stable security definer set search_path = pg_catalog, public, internal, pg_temp as $$
 declare r uuid; tz_ text := internal.unit_tz(p_business_id); m date := date_trunc('month', now() at time zone tz_)::date;
@@ -120,7 +142,7 @@ begin
 end $$;
 
 do $$ declare f record; begin
-  for f in select p.oid::regprocedure s, p.proname::text n from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('human_task', 'app_flood', 'flood_cancel', 'flood_ok', 'my_pay') loop
+  for f in select p.oid::regprocedure s, p.proname::text n from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('human_task', 'app_flood', 'flood_cancel', 'flood_ok', 'my_pay', 'visit_drag') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.s); execute format('grant execute on function %s to authenticated, service_role', f.s);
     if f.n = 'human_task' then execute format('grant execute on function %s to anon', f.s); end if;
   end loop;

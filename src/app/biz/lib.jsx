@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx';
 import { Btn, Empty, Icon, MonthGrid, Round, Sheet, Skeleton, cx, toast, useBack } from '../../shared/ui.jsx';
 import { errText, rpc } from '../../shared/api.js'; import { native } from '../../shared/config.js';
-import { WDF, addDays, addMonths, diffDays, dm, dur, full, hm, mins, money, monthTitle, nowIn, wd } from '../../shared/dates.js';
+import { WDF, addDays, addMonths, cycleDay, diffDays, dm, dur, full, hm, mins, money, monthTitle, nowIn, wd } from '../../shared/dates.js';
 
 const MORE = { LEVEL_IN_USE: 'Цей рівень ще має хтось у команді. Спершу зміни рівень майстрам', RESOURCE_TAKEN: 'Цей майстер уже має вхід', INVITE_USED: 'Це запрошення вже не діє', LIMIT_REACHED: 'Забагато записів у цьому списку. Прибери зайве', UNKNOWN_SERVICE: 'Цю послугу вже видалили', UNKNOWN_RESOURCE: 'Уже не знайдено. Онови екран', TOO_LATE: 'Уже запізно щось змінювати', LAST_OWNER: 'У бізнесі має лишитися власник', };
 export const say = e => { toast(MORE[e?.code] || errText(e)); return false; };
@@ -60,7 +60,7 @@ export const weekDay = (week, n) => (week?.[n] || []).map(pair).sort((a, b) => a
 export const ownWeek = (cfg, id) => cfg.hours.resources?.[id];
 export function dayHours(cfg, id, date) {
   const ex = r => { const x = cfg.exceptions.filter(e => (e.resource_id || null) === r && e.date === date); return x.length ? x.flatMap(e => e.closed ? [] : e.intervals.map(pair)).sort((a, b) => a[0] - b[0]) : null; };
-  const own = id && (ex(id) || (ownWeek(cfg, id) && weekDay(ownWeek(cfg, id), wd(date)))), all = ex(null);
+  const cyc = id && cfg.business.cycles?.[id], own = id && (ex(id) || (cyc && cycleDay(cyc, date).map(pair).sort((a, b) => a[0] - b[0])) || (ownWeek(cfg, id) && weekDay(ownWeek(cfg, id), wd(date)))), all = ex(null);
   if (!own) return all || weekDay(cfg.hours.business, wd(date));
   return all ? own.flatMap(([a, b]) => all.map(([x, y]) => [Math.max(a, x), Math.min(b, y)]).filter(([x, y]) => y > x)) : own;
 }

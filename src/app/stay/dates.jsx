@@ -2,7 +2,7 @@
 import './stay.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cached, rpc } from '../../shared/api.js'; import { addDays, addMonths, cnt, dayNum, diffDays, dm, dur, full, money, monthTitle, plural, relDay, time, wd } from '../../shared/dates.js';
-import { Btn, Icon, MonthGrid, Round, cx, toast, useLoad } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { remember, say } from '../day/util.jsx';
+import { Btn, Icon, MonthGrid, Round, cx, toast, useLoad } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { linkOf, remember, say } from '../day/util.jsx';
 
 export const unitsOf = cfg => cfg?.business.units || [];
 export const nights = cfg => unitsOf(cfg).filter(u => u.by === 'night'), hourly = cfg => unitsOf(cfg).filter(u => u.by === 'hour');
@@ -34,8 +34,8 @@ export const stayOver = v => v.stay.state === 'out' || ['completed', 'no_show', 
 const hello = b => `Вітаємо! Це ${b.name}. `, where = b => b.address ? ` Адреса: ${b.address}.` : '', stay = v => `${v.stay.unit}, ${range(v.stay.from, v.stay.to)}, ${nightsText(v.stay.nights)}`;
 /** Готові SMS гостю */
 export const STAY_TEXTS = {
-  remind: (v, b) => `${hello(b)}Чекаємо на вас: ${stay(v)}. Заїзд від ${v.stay.check_in}, виїзд до ${v.stay.late_out || v.stay.check_out}.${where(b)} До зустрічі!`,
-  created: (v, b) => `${hello(b)}Ваше бронювання: ${stay(v)}. Заїзд від ${v.stay.check_in}, виїзд до ${v.stay.check_out}.${where(b)} До зустрічі!`,
+  remind: (v, b) => `${hello(b)}Чекаємо на вас: ${stay(v)}. Заїзд від ${v.stay.check_in}, виїзд до ${v.stay.late_out || v.stay.check_out}.${where(b)}${linkOf(v)} До зустрічі!`,
+  created: (v, b) => `${hello(b)}Ваше бронювання: ${stay(v)}. Заїзд від ${v.stay.check_in}, виїзд до ${v.stay.check_out}.${where(b)}${linkOf(v)} До зустрічі!`,
   moved: (v, b) => `${hello(b)}Ваше бронювання змінено: ${stay(v)}. Якщо щось не підходить, напишіть нам.`,
   cancelled: (v, b) => `${hello(b)}На жаль, ваше бронювання (${stay(v)}) скасовано. Напишіть нам, підберемо інші дати.`,
 };

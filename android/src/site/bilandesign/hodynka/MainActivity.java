@@ -7,10 +7,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -131,12 +133,25 @@ public class MainActivity extends Activity {
     private void picked(Uri[] u) { ValueCallback<Uri[]> cb = choose; choose = null; if (cb != null) cb.onReceiveValue(u); }
 
     @Override protected void onActivityResult(int code, int result, Intent d) {
+        if (code == 9) { contact(result == RESULT_OK && d != null ? d.getData() : null); return; }
         if (code != 8) return;
         ClipData c = result == RESULT_OK && d != null ? d.getClipData() : null;
         Uri[] u = null;
         if (c != null) { u = new Uri[c.getItemCount()]; for (int i = 0; i < u.length; i++) u[i] = c.getItemAt(i).getUri(); }
         else if (result == RESULT_OK && d != null && d.getData() != null) u = new Uri[]{d.getData()};
         picked(u);
+    }
+
+    /** Номер із телефонної книги: доступ лише до одного обраного контакту, тож дозволів не треба. */
+    private void contact(Uri u) {
+        String out = "null";
+        if (u != null) try (Cursor c = getContentResolver().query(u, new String[]{Phone.DISPLAY_NAME, Phone.NUMBER}, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                String n = c.getString(0), t = c.getString(1);
+                out = new JSONObject().put("name", n == null ? "" : n).put("phone", t == null ? "" : t).toString();
+            }
+        } catch (Exception e) { /* контакт не прочитався: лишаємо поля порожніми */ }
+        js("window.__contact&&window.__contact(" + out.replace("\u2028", "").replace("\u2029", "") + ")");
     }
 
     private void take(Intent i) {
@@ -209,6 +224,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void copy(final String t) {
             runOnUiThread(new Runnable() { public void run() {
                 ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Hodynka", t));
+            } });
+        }
+        /** Відповідь приходить у window.__contact({name, phone} | null). */
+        @JavascriptInterface public void pickContact() {
+            runOnUiThread(new Runnable() { public void run() {
+                try { startActivityForResult(new Intent(Intent.ACTION_PICK, Phone.CONTENT_URI), 9); }
+                catch (RuntimeException e) { contact(null); js("window.__noapp&&window.__noapp()"); }
             } });
         }
         @JavascriptInterface public void setBars(final boolean dark) {
