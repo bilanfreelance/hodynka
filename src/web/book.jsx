@@ -4,9 +4,9 @@ import { Btn, Face, Icon, Lily, Round, Segmented, Sheet, Skeleton, cx, Empty } f
 import { addDays, cnt, dm, full, money, dur as len, nowIn, WDF, wd } from '../shared/dates.js';
 import { able, bookUrl, call, copy, doers, durOf, EMBED, errVy, fromPrice, gcal, go, href, levelName, mailErr, nb, outside, phoneErr, phoneFull, phoneParse, range, remember, route, saveIcs, savedNext, tell, useBiz, useSlots, varies, visitUrl, BASE } from './lib.js';
 import { Flower, Photo, coverClass, isPhoto, photoUrl } from '../shared/photo.jsx';
-import { Tel } from './contacts.jsx'; import { BizHero, BizInfo, Clock, CodeBox, Fail, Field2, Mark, Head, Phone, StaffPick, TimePick, Title, useNow, useWide, Who, Works } from './parts.jsx';
+import { Tel } from './contacts.jsx'; import { BizHero, BizInfo, Clock, CodeBox, Fail, Field2, HowLong, Mark, Head, Phone, StaffPick, TimePick, Title, useNow, useWide, Who, Works } from './parts.jsx';
 import { bizSeo, seo } from './seo.js';
-import { Done, setFresh } from './visit.jsx';
+import { Done, setFresh } from './visit.jsx'; import { Row, Total } from './lines.jsx'; import { wake } from './cheer.jsx';
 import { WaitJoin } from './extra/wait.jsx'; import { PromoAgree } from './extra/promo.jsx'; import { PayNote, prepaySum } from './extra/pay.jsx'; import { ReviewsShow } from './extra/review.jsx';
 import { StayPart } from './stay/load.jsx'; import { ClassFlow, ClassList, hasClasses, useClass } from './classes.jsx'; import { spent, warm } from './human.js'; import { cancelNote } from './lib.js'; import { EN } from './lang.js';
 import { CertField, FriendNote, ReviewLinks, StepHints, WithHint, certErr, plusClient, useFriend, useHints } from './extra/plus.jsx';
@@ -86,7 +86,7 @@ export function Flow({ biz, slug, off, reload, kit }) {
   const closed = !biz.accepts_online;
   const map = real === 1 && !closed && kit?.panel;
   return <div class={cx('lay', map ? 'tm stay' : 's' + real, coverClass(biz.cover))} key={real}>
-    {map ? map({ sel, toggle }) : <div class="side">{real === 3 ? <Summary biz={biz} slot={slot} pick={pick} list={list} sel={sel} dir={dir} fee={kit?.fee} cost={cost} whole={whole} who={s => kit?.crowd?.(s) ? kit.who(mobOf(s)) : ''} /> : <BizHero biz={biz} off={off} foot={real === 2 && <Chosen biz={biz} list={list} cost={cost} dur={dur} fee={kit?.fee} />} />}</div>}
+    {map ? map({ sel, toggle }) : <div class="side">{real === 3 ? <Summary biz={biz} slot={slot} pick={pick} list={list} same={same} mins={s => durOf(s, sel[s.id], chosen)} icon={kit?.icon} dir={dir} fee={kit?.fee} cost={cost} whole={whole} who={s => kit?.crowd?.(s) ? kit.who(mobOf(s)) : ''} /> : <BizHero biz={biz} off={off} foot={real === 2 && <Chosen biz={biz} list={list} cost={cost} dur={dur} fee={kit?.fee} />} />}</div>}
     <div class="main">
       {real === 1 && <><div class={cx('body', dir)}>
         <Mine slug={slug} />{!closed && kit?.sw}
@@ -114,29 +114,30 @@ export function Flow({ biz, slug, off, reload, kit }) {
           <TimePick biz={biz} sl={sl} today={today} last={last} day={day} setDay={setDay} slot={slot} setSlot={s => { setSlot(s); if (s) { setDay(s.local.slice(0, 10)); setNote(null); } }} need={dur} whole={whole} others={who !== 'any' ? () => { setWho('any'); setSlot(null); } : null} change={() => backTo(1)} />
           {!crew && !(hourly && same) && !whole && <WaitJoin biz={biz} items={items} list={list} who={who} day={day} today={today} last={last} sl={sl} f={f} setF={setF} />}
         </div>
-        <div class="bar"><div class="line" style="min-height:64px">{slot && pick && <span class="av" aria-hidden="true" style={{ width: 48, height: 48, fontSize: 16, background: ['var(--lil)', 'var(--blu)', 'var(--lil2)', 'var(--blu2)', 'var(--mut)'][biz.staff.indexOf(pick) % 5] }}>{pick.name.split(/\s+/).slice(0, 2).map(x => x[0]).join('')}{pick.photo && <Face photo={pick.photo} />}</span>}<div class="grow" aria-live="polite" style={{ paddingLeft: slot && pick ? 0 : 4 }}><div class="t1 cut">{slot ? whole ? money(slot.total, biz.currency) : `${slot.local.slice(11)}, ${money(slot.total, biz.currency)}` : whole ? 'Оберіть день' : 'Оберіть час'}</div><div class="sm cut" style="margin-top:2px">{slot ? pick ? who === 'any' && !solo ? 'Вас прийме ' + pick.name.split(/\s+/)[0] : pick.name : slot.staff.length > 1 ? cnt(slot.staff.length, 'майстер', 'майстри', 'майстрів') + (same ? ' одночасно' : ' по черзі') : many : many}</div><div class="xs dim cut">{slot ? [levelName(pick), whole ? `${slot.local.slice(11)} – ${endOf(slot)}` : 'до ' + endOf(slot), bulk].filter(Boolean).join(', ') : [dur, bulk].filter(Boolean).join(', ')}</div></div><Btn disabled={!slot} style="padding:0 20px 0 28px" onClick={() => to(3)}>Далі<Icon n="next" s={20} /></Btn></div></div></>}
+        <div class="bar"><div class="line" style="min-height:64px">{slot && pick && <span class="av" aria-hidden="true" style={{ width: 48, height: 48, fontSize: 16, background: ['var(--lil)', 'var(--blu)', 'var(--lil2)', 'var(--blu2)', 'var(--mut)'][biz.staff.indexOf(pick) % 5] }}>{pick.name.split(/\s+/).slice(0, 2).map(x => x[0]).join('')}{pick.photo && <Face photo={pick.photo} />}</span>}<div class="grow" aria-live="polite" style={{ paddingLeft: slot && pick ? 0 : 4 }}><div class="t1 cut">{slot ? whole ? money(slot.total, biz.currency) : `${slot.local.slice(11)}${hourly ? '–' + endOf(slot) : ''}, ${money(slot.total, biz.currency)}` : whole ? 'Оберіть день' : 'Оберіть час'}</div><div class="sm cut" style="margin-top:2px">{slot ? pick ? who === 'any' && !solo ? 'Вас прийме ' + pick.name.split(/\s+/)[0] : pick.name : slot.staff.length > 1 ? cnt(slot.staff.length, 'майстер', 'майстри', 'майстрів') + (same ? ' одночасно' : ' по черзі') : many : many}</div><div class="xs dim cut">{slot ? [levelName(pick), whole ? `${slot.local.slice(11)} – ${endOf(slot)}` : !hourly && 'до ' + endOf(slot), bulk].filter(Boolean).join(', ') : [dur, bulk].filter(Boolean).join(', ')}</div></div><Btn disabled={!slot} style="padding:0 20px 0 28px" onClick={() => to(3)}>Далі<Icon n="next" s={20} /></Btn></div></div></>}
 
       {real === 3 && <><Head back={() => backTo(2)} label="Назад до вибору часу" title="Майже готово" count="3 з 3" focus />
         <Contacts biz={biz} friend={friend} hints={hints} f={f} setF={setF} slot={slot} setSlot={setSlot} items={items} rent={hourly} note={cancelNote(biz, slot, kit?.hours?.(list))} crew={crew ? `Прийдуть ${ppl}: ${list.map(s => s.name).join(', ')}` : ''} pin={pick && who === 'any' ? pick.id : null} dir={dir} finish={finish} lost={lost} reload={reload} drop={() => sl.dropAll()} /></>}
     </div>
   </div>;
 }
+const ends = (s, m) => endOf({ ...s, end: new Date(Date.parse(s.at) + m * 60000).toISOString() });
 const endOf = s => { const m = (Date.parse(s.end) - Date.parse(s.at)) / 60000 + +s.local.slice(11, 13) * 60 + +s.local.slice(14, 16); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 
 function Service({ biz, s, on, min, toggle, setMin, kit, mob, setMob }) {
   const day = kit?.day?.(s), r = !day && range(s), price = kit?.crowd?.(s) ? kit.rate(s) : s.per_hour ? money(fromPrice(biz, s, 60), biz.currency) + ' / год' : money(fromPrice(biz, s, min), biz.currency);
   return <div class={cx('svc', on && 'on')}><button type="button" aria-pressed={on} onClick={toggle}>{kit?.lead(s)}<span class="sx"><span class="t2 sn">{s.name}</span><span class="sm dim sd"><Icon n="clock" s={16} />{day ? 'Весь день' : r ? `${len(r.min)}${r.max > r.min ? ' – ' + len(r.max) : ''}` : len(s.duration_min)}</span><span class="t2 sp">{varies(biz, s) && 'від '}{price}</span></span><span class="mark"><Icon key={on} n={on ? 'check' : 'plus'} s={18} w={on ? 2 : 1.6} /></span></button>
-    {on && r && r.max > r.min && <div class="how"><span class="sm grow">Тривалість</span><Round icon="minus" label="Менше часу" disabled={min <= r.min} onClick={() => setMin(Math.max(r.min, min - r.step))} /><span class="t2" aria-live="polite" style="min-width:92px;text-align:center">{len(min)}</span><Round icon="plus" label="Більше часу" disabled={min + r.step > r.max} onClick={() => setMin(min + r.step)} /></div>}{kit?.more(s, on, mob, setMob)}</div>;
+    {on && r && r.max > r.min && <HowLong r={r} value={min} set={setMin} price={m => money((kit?.cost?.(s, m, mob) ?? fromPrice(biz, s, m)) + (kit?.fee?.(s) || 0), biz.currency)} />}{kit?.more(s, on, mob, setMob)}</div>;
 }
 const Chosen = ({ biz, list, cost, dur, fee = () => 0 }) => <div style="border-top:1px solid var(--card);padding-top:16px"><div class="sm" style="color:var(--ti2);margin-bottom:8px">Ваш візит, {dur}</div>{list.map(s => <div class="row p w5" style="justify-content:space-between;gap:16px;padding:3px 0"><span>{s.name}</span><span style="white-space:nowrap">{varies(biz, s) && 'від '}{money(cost(s), biz.currency)}</span></div>)}{list.some(fee) && <div class="row p w5" style="justify-content:space-between;gap:16px;padding:3px 0"><span>Прибирання</span><span style="white-space:nowrap">{money(list.reduce((a, s) => a + fee(s), 0), biz.currency)}</span></div>}</div>;
 
-function Summary({ biz, slot, pick, list, sel, dir, fee = () => 0, cost, whole, who }) {
+function Summary({ biz, slot, pick, list, dir, fee = () => 0, cost, whole, who, icon, same, mins }) {
   const clean = list.reduce((a, s) => a + fee(s), 0);
-  const i = pick ? biz.staff.indexOf(pick) : 0, one = list.length === 1 && !clean;
+  const i = pick ? biz.staff.indexOf(pick) : 0, one = list.length === 1 && !clean, exact = list.reduce((a, s) => a + cost(s), clean) === slot.total;   // ціни рядків показуємо, лише коли вони сходяться з «Разом»
   return <section class={cx('sum', dir)} aria-label="Ваш вибір">{isPhoto(biz.cover) ? <Photo src={photoUrl(biz.cover)} /> : <Flower size={520} turn={18} />}
     <div class="row" style="align-items:flex-end;justify-content:space-between;gap:12px"><div><p class="sm d2">{full(slot.local)}</p><p class="hr">{slot.local.slice(11)}</p></div><p class="sm d2" style="margin-bottom:4px">до {endOf(slot)}</p></div>
     <div style="margin-top:18px">{pick ? <Who name={pick.name} photo={pick.photo} i={i} bg="var(--card)" sub={[levelName(pick), biz.name].filter(Boolean).join(', ')} dim="var(--ti2)" /> : <><div class="t2">{biz.name}</div><div class="sm d2">{slot.staff.length > 1 ? 'Кожну послугу зробить вільний майстер' : biz.locations?.[0]?.address || ''}</div></>}</div>
-    <div class="col" style="margin-top:16px;border-top:1px solid var(--card);padding-top:12px;gap:6px">{list.map((s, i) => <div class="ln" key={i}><span>{s.name}{whole ? ', весь день' : range(s) ? ', ' + len(sel[s.id]) : ''}{who(s) && ', ' + who(s)}</span>{one ? <span>{money(slot.total, biz.currency)}</span> : clean > 0 && list.length === 1 && <span>{money(slot.total - clean, biz.currency)}</span>}</div>)}{clean > 0 && <div class="ln"><span>Прибирання</span><span>{money(clean, biz.currency)}</span></div>}{!one && <div class="ln t1" style="margin-top:4px;font-size:18px;line-height:24px"><span>Разом</span><span>{money(slot.total, biz.currency)}</span></div>}</div>
+    <div class="ils"><ul>{list.map((s, i) => <Row key={i} icon={icon?.(s) || 'sparkle'} name={s.name} sub={[whole ? 'весь день' : same || one ? `${slot.local.slice(11)}–${one ? endOf(slot) : ends(slot, mins(s))}, ${len(mins(s))}` : len(mins(s)), who(s)].filter(Boolean).join(', ')} price={one || exact ? money(one ? slot.total : cost(s), biz.currency) : ''} />)}{clean > 0 && <Row icon="broom" name="Прибирання" price={money(clean, biz.currency)} />}</ul>{!one && <Total>{money(slot.total, biz.currency)}</Total>}</div>
   </section>;
 }
 
@@ -149,7 +150,7 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
   const join = async () => { await rpc('register_customer', { p_name: f.name.trim(), p_phone: by === 'phone' ? phoneFull(f.phone) : null, p_email: getSession()?.user?.email || null }); acct = true; };
   const again = useRef(); useEffect(() => { warm(biz.id).catch(() => {}); }, []);
   const send = again.current = async () => {
-    if (busy.current) return;
+    if (busy.current) return; wake();                       // звук дозволено лише від дотику, тож готуємо його тут
     const ceE = biz.extra?.cert && certErr(f);
     if (nameE || phE || emE || ceE || !f.agree) { setTried(true); setTimeout(() => document.getElementById(nameE ? 'name' : phE ? 'phone' : emE ? 'email' : ceE ? 'cert' : 'agree')?.focus(), 0); return; }
     if (trap.current?.checked) return setErr((stay || rent ? 'Не вдалося забронювати' : 'Не вдалося записатися') + '. Зателефонуйте, будь ласка, у заклад.');             // невидиме поле заповнюють лише боти

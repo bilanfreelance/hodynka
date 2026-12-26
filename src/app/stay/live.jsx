@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { store, rpc } from '../../shared/api.js'; import { photoUrl } from '../../shared/config.js'; import { WD, addDays, cnt, dayNum, diffDays, dm, full, hm, mins, money, phoneFmt, relDay, time, wd } from '../../shared/dates.js';
 import { Btn, Icon, Round, Sheet, Skeleton, cx, tint } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Nav, Screen } from '../frame.jsx'; import { Head } from '../day/calendar.jsx';
-import { Ava, Menu, MonthSheet, Retry, dayTitle, openAt, tel } from '../day/util.jsx'; import { STATES, Territory, useSheets } from '../../shared/territory.jsx'; import { hostOf, isSole, layout, plusText, rankOf } from '../../shared/territory-groups.js';
+import { Ava, Menu, MonthSheet, Retry, dayTitle, openAt, tel } from '../day/util.jsx'; import { STATES, Territory, useSheets } from '../../shared/territory.jsx'; import { dayOnlyStay, hostOf, isSole, layout, plusText, rankOf } from '../../shared/territory-groups.js';
 import { Count, DatesField, ICON, UnitDot, WARN, nightsText, range, upTo, useStays, whoText } from './dates.jsx'; import { BlockUnit, StayGo } from './grid.jsx'; import { cleanDone } from './clean.jsx'; import { objectsOf } from './tidy.js';
 import './live.css';
 
@@ -75,7 +75,7 @@ export function LiveMap({ day, set, fill, strip = true }) {
 export function UnitCard({ u, s, day, onClose }) {
   const app = useApp(), { cfg, today, go, isDesk, isAdmin } = app, live = day === today, [block, setBlock] = useState(false), v = s.v, st = v?.stay, by = u.by === 'night', away = (n, p) => { onClose(); go(n, p); };
   if (block) return <BlockUnit u={u} from={day >= today ? day : undefined} onClose={onClose} />;
-  const book = () => by ? away('new', { kind: 'stay', unit_id: u.id, date: day >= today ? day : today }) : away('new', { kind: 'hour', roomId: u.resource_id, date: day }), can = isDesk && day >= today && u.access !== 'free' && !isSole(u), free = s.st === 'free' || s.st === 'booked' && !v;
+  const book = () => by ? away('new', { kind: 'stay', unit_id: u.id, date: day >= today ? day : today }) : away('new', { kind: 'hour', roomId: u.resource_id, date: day }), can = isDesk && day >= today && u.access !== 'free' && !isSole(u) && !dayOnlyStay(u), free = s.st === 'free' || s.st === 'booked' && !v;
   const clean = isDesk && live && s.st === 'clean' && !s.gap, person = (x, t) => <div class="lv-p"><button type="button" disabled={!x.client_name} onClick={() => away('visit', { id: x.visit_id, visit: x })}><Ava name={x.client_name || 'Г'} t={tint(0)} /><span class="grow"><b class="t2 cut">{x.client_name || 'Гості'}</b><span class="sm dim cl2">{t}</span></span></button>{x.client_phone && <Round icon="phone" label={`Подзвонити: ${x.client_name}, ${phoneFmt(x.client_phone)}`} href={tel(x.client_phone)} />}</div>;
   const main = v && live && ['today', 'out', 'in'].includes(s.st) && isDesk && !v.pay_until && v.status === 'confirmed';
   return <Sheet title={u.name} sub={`${dayTitle(day, today)}${u.hidden ? ', приховано від гостей' : ''}`} onClose={onClose} footer={clean ? <Btn class="grow" icon="check" onClick={async () => { onClose(); await cleanDone(app, u.id, u.name); }}>Прибрано</Btn> : main ? <span class="lv-go" onClickCapture={() => setTimeout(onClose)}><StayGo v={v} kind={s.st === 'today' ? 'in' : 'out'} /></span> : can && free ? <Btn class="grow" icon="plus" onClick={book}>{by ? 'Забронювати' : u.shared ? 'Записати гостей' : 'Забронювати погодинно'}</Btn> : null}>
@@ -90,13 +90,13 @@ export function UnitCard({ u, s, day, onClose }) {
 /** Та сама картка, коли стану дня під рукою немає (шахматка, список) */
 export function UnitCardOf({ u, day, onClose }) { const { today, cfg, now } = useApp(), x = day || today, [d] = useDay(x); return d ? <UnitCard u={u} s={stateOf(u, d, x, cfg, now)} day={x} onClose={onClose} /> : null; }
 
-/** Карти ще немає: пропонуємо три способи її зробити */
+/** Карти ще немає: пропонуємо два способи її зробити */
 export function MapInvite() {
   const { cfg, isAdmin, biz, go } = useApp(), k = `hdk.nomap.${biz.id}`, [no, set] = useState(() => store.get(k)); if (!isAdmin || no || !objectsOf(cfg).length) return null;
   return <section class="lv-i" aria-label="Карта території"><Territory t={SAMPLE} live fill class="lv-i-m" aria-hidden="true" /><div class="lv-i-t"><h2 class="h2">Встанови карту своєї території</h2><p class="sm dim">Одразу видно, де вільно, де живуть і де прибрати. Гості теж обиратимуть на ній.</p>
     <div class="lv-w">{WAYS.map(([w, icon, t, s], i) => <button type="button" key={w} onClick={() => go('territory', { way: w })}><span class="av" style={{ background: ['var(--lil)', 'var(--blu)', 'var(--lem)'][i] }}><Icon n={icon} s={20} /></span><span class="grow"><b class="t2">{t}</b><span class="sm dim">{s}</span></span><Icon n="next" s={18} /></button>)}</div><button type="button" class="b-lnk" onClick={() => { store.set(k, 1); set(1); }}>Не зараз</button></div></section>;
 }
-export const WAYS = [['draw', 'edit', 'Скласти самому', 'Простими частинами, як конструктор'], ['addr', 'map', 'За адресою', 'Озера, ліс і дороги намалюються самі'], ['photo', 'image', 'Фото або план', 'Знімок згори, на ньому розставиш обʼєкти']];
+export const WAYS = [['draw', 'edit', 'Скласти самому', 'Простими частинами, як конструктор'], ['photo', 'image', 'Своє зображення', 'Скріншот карти, фото згори або план. На ньому розставиш обʼєкти']];
 const SAMPLE = { live: true, items: [{ k: 'water', pts: [[58, 30], [78, 24], [96, 34], [92, 52], [72, 56], [58, 46]] }, { k: 'path', pts: [[0, 82], [22, 70], [44, 68], [60, 78], [100, 74]] }, { k: 'trees', x: 18, y: 36, s: 1.2, r: 0 }, { k: 'trees', x: 40, y: 28, s: 1, r: 0 }, { k: 'fire', x: 38, y: 54, s: 1.2, r: 0 }, { k: 'bush', x: 12, y: 60, s: 1.2, r: 0 }] };
 
 /** Карта на «Сьогодні»: є карта, показуємо її; немає, пропонуємо зробити */

@@ -10,7 +10,7 @@ export function Here({ biz, ids, title }) {
   const path = useMemo(() => sheet && !sheet.photo && at ? way(sheet.items || [], at) : null, [sheet, at?.x, at?.y]);
   if (!T || !sheet || !main) return null;
   const list = nodes.filter(n => (n.map.m || null) === m), on = u => mine.some(x => x.id === u.id), pins = list.map(n => { const yes = home.includes(n), u = n.u || n.house; return { id: n.id, rank: rankOf(n), x: n.map.x, y: n.map.y, keep: yes, label: u.name, sub: yes && n.rooms ? n.rooms.filter(on).map(r => r.name).join(', ') : '', p: { icon: n.u ? kindIcon(n.u) : 'hotel', sel: yes, class: yes ? '' : 'faint', tabIndex: yes ? 0 : -1 }, sats: n.sats.map(s => ({ id: s.id, p: { icon: kindIcon(s), name: s.name, sel: on(s), class: yes || on(s) ? '' : 'faint', tabIndex: -1 } })) }; });
-  return <section aria-label="Карта території"><div class="sech"><h2 class="h2">{title || `${main.name}: ви тут`}</h2></div><div class="su-m su-here"><Territory t={sheet} live zoom photo={sheet.photo && photoUrl(sheet.photo)} keep={list.map(n => [n.map.x, n.map.y])} pins={pins}
+  return <section aria-label="Карта території"><div class="sech"><h2 class="h2">{title || `${main.name}: ви тут`}</h2></div><div class="su-m su-here"><Territory t={sheet} live zoom hints photo={sheet.photo && photoUrl(sheet.photo)} keep={list.map(n => [n.map.x, n.map.y])} pins={pins}
     art={path && <svg class="tr-way" viewBox="0 0 100 125" aria-hidden="true"><path d={line(path)} class="a" /><path d={line(path)} class="b" /></svg>} /></div>
     {path && <p class="sm dim" style="margin:10px 4px 0">Пунктир показує шлях від вʼїзду</p>}</section>;
 }

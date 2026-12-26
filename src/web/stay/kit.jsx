@@ -1,10 +1,10 @@
 // Спільне для сторінки оренди: назви, картинка місця, правила, рядки ціни, запити
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ICONS } from '../../shared/icons.js'; import { photoUrl } from '../../shared/photo.jsx'; import { Icon, Round, cx } from '../../shared/ui.jsx'; import { addDays, cnt, diffDays, dm, mins, money, WDF, wd } from '../../shared/dates.js';
-import { call, errVy, nb, outside, span } from '../lib.js'; import { Viewer } from '../parts.jsx'; import { isSole, isWhole } from '../../shared/territory-groups.js';
+import { ICONS } from '../../shared/icons.js'; import { kindIcon } from '../../shared/kinds.js'; import { Row } from '../lines.jsx'; import { photoUrl } from '../../shared/photo.jsx'; import { Icon, Round, cx } from '../../shared/ui.jsx'; import { addDays, cnt, diffDays, dm, dur as len, hm, mins, money, WDF, wd } from '../../shared/dates.js';
+import { call, errVy, nb, outside, span } from '../lib.js'; import { Viewer } from '../parts.jsx'; import { SLEEP, dayPrice, daily, hourPrice, hourly, isOwn, isSole, isWhole, pack } from '../../shared/territory-groups.js';
 
 const TONE = { cabin: 'lil', flat: 'blu', bed: 'lem', bunk: 'lil', dome: 'blu', tent: 'lem', sauna: 'lil', tub: 'blu', gazebo: 'lem', pool: 'lil', lake: 'blu', hall: 'blu', studio: 'lem', office: 'lil', court: 'blu', other: 'lil', spot: 'lem' };
-export const kindIcon = k => k?.kind ? ICONS[k.icon] ? k.icon : kindIcon(k.kind) : ICONS[k] ? k : 'home';
+export { kindIcon };
 export const NIGHTS = ['ніч', 'ночі', 'ночей'], GUESTS = ['гість', 'гості', 'гостей'];
 export const nights = n => cnt(n, ...NIGHTS);
 export const people = (g, k) => [cnt(g - k, 'дорослий', 'дорослі', 'дорослих'), k > 0 && cnt(k, 'дитина', 'дитини', 'дітей')].filter(Boolean).join(', ');
@@ -14,10 +14,19 @@ export const fits = n => n === 1 ? 'Для 1 гостя' : `До ${n} ${n % 10 =
 export const room = u => u.shared ? u.crowd ? `Спільний, до ${cnt(u.crowd, 'людини', 'людей', 'людей')} водночас` : 'Спільний, місця вистачить усім' : fits(u.guests);
 export const isDay = u => !!u.shared && u.ticket === 'day';
 /** «100 ₴ з людини за годину». Безкоштовний і без запису: так і кажемо */
-export const rate = (u, cur) => u.access === 'free' ? 'Безкоштовно, без запису' : isSole(u) ? 'Входить у ціну проживання' : isWhole(u) ? `${nb(money(u.price, cur))} за добу` : `${nb(money(u.price, cur))} ${u.shared ? isDay(u) ? 'з людини на весь день' : 'з людини за годину' : 'за годину'}`;
+export const rate = (u, cur) => u.access === 'free' ? 'Безкоштовно, без запису' : isSole(u) ? 'Входить у ціну проживання' : isWhole(u) && u.access !== 'all' ? `${nb(money(u.price, cur))} за добу` : `${nb(money(u.price, cur))} ${u.shared ? isDay(u) ? 'з людини на весь день' : 'з людини за годину' : 'за годину'}`;
 /** Чи може гість житла stay додати це до проживання і чи заходить він безкоштовно */
-const SLEEP = ['cabin', 'flat', 'bed', 'bunk', 'dome', 'tent'];   // інше житло здають і погодинно, але додатком до будиночка воно не буває
+// інше житло здають і погодинно, але додатком до будиночка воно не буває
 export const forStay = (h, stay) => !SLEEP.includes(h.kind) && h.access !== 'free' && (h.access !== 'stay' || !h.for_units?.length || h.for_units.includes(stay.id)), freeFor = (h, stay) => !!h.guest_free && (!h.for_units?.length || h.for_units.includes(stay.id));
+/** Уже входить у проживання: свій чан або спільний басейн, безкоштовний для гостей. Додавати нічого */
+export const inPrice = (h, stay) => isSole(h) || !!h.shared && (stay ? freeFor(h, stay) : !!h.guest_free && !h.for_units?.length);
+/** Для тих, хто проживає: «600 ₴ за годину або 1 500 ₴ за добу» */
+export const rateIn = (h, stay, cur) => h.access === 'free' ? 'Безкоштовно, без запису' : inPrice(h, stay) ? 'Входить у ціну проживання' : (stay ? freeFor(h, stay) : h.guest_free && (!h.for_units?.length || h.access === 'stay')) ? 'Для вас безкоштовно' : h.shared ? `${nb(money(hourPrice(h), cur))} ${isDay(h) ? 'з людини на весь день' : 'з людини за годину'}` : [hourly(h) && `${nb(money(hourPrice(h), cur))} за годину`, daily(h) && `${nb(money(dayPrice(h), cur))} за добу`].filter(Boolean).join(' або ');
+/** Те саме коротко, для карти й кнопок: «600 ₴/год» */
+export const shortIn = (h, stay, cur) => inPrice(h, stay) || (stay ? freeFor(h, stay) : h.guest_free && (!h.for_units?.length || h.access === 'stay')) ? 'у ціні' : hourly(h) ? nb(money(hourPrice(h), cur)) + (isDay(h) ? '/день' : '/год') : nb(money(dayPrice(h), cur)) + '/добу';
+/** «Чан біля будиночка» замість «Чан 2»: номер потрібен власнику, а гість бачить лише свій */
+const NEXT = { cabin: 'будиночка', flat: 'квартири', bed: 'номера', dome: 'купола', tent: 'намету' }, bare = n => n.replace(/\s*№?\s*\d+$/, '').trim() || n;
+export const nameIn = (h, stay, all) => !stay || !isOwn(h, stay) || /(^|\s)біля\s/i.test(h.name) ? h.name : `${all.some(x => x.id !== h.id && isOwn(x, stay) && bare(x.name) === bare(h.name)) ? h.name : bare(h.name)} біля ${NEXT[stay.kind] || 'житла'}`;
 /** Скільки це коштує: люди × час + лежаки. m = {p: людей, b: лежаків} */
 export const crowdSum = (u, min, m) => Math.round(u.price * (isDay(u) ? 1 : min / 60) * (m?.p || 1)) + (m?.b || 0) * (u.lounger_price || 0);
 export const crowdText = (p, b) => [p && cnt(p, 'людина', 'людини', 'людей'), b > 0 && cnt(b, 'лежак', 'лежаки', 'лежаків')].filter(Boolean).join(', ');
@@ -61,8 +70,17 @@ export function Guests({ g, set, max, noKids, more }) {
 export const Fields = ({ from, to, g, onDates, onGuests }) => <div class="su-q"><button type="button" aria-haspopup="dialog" onClick={onDates}><span class="xs dim">Дати</span><span class="t2 cut">{from && to ? `${span(from, to)}, ${nights(diffDays(from, to))}` : 'Оберіть дати'}</span></button><button type="button" aria-haspopup="dialog" onClick={onGuests}><span class="xs dim">Гості</span><span class="t2 cut" aria-label={people(g.a + g.k, g.k)}>{g.k ? cnt(g.a + g.k, 'гість', 'гості', 'гостей') : people(g.a, 0)}</span></button></div>;
 
 /** Рядки ціни з бази: «Проживання: 2 × 2 200 ₴» */
-const many = l => l.price != null && l.price > 0 && (l.n !== 1 || l.kind === 'hour') ? `${String(l.n).replace('.', ',')}${['night', 'weekend', 'season', 'whole'].includes(l.kind) ? ' ' + cnt(l.n, ...NIGHTS).split(' ')[1] : l.kind === 'hour' ? ' год' : ''} × ` : '';
-export const Lines = ({ lines, cur }) => lines.map((l, i) => <div class="su-l" key={i}><span>{l.t}{l.kind === 'hour' || l.people ? <small>{[l.people && cnt(l.people, 'людина', 'людини', 'людей'), `${String(l.n).replace('.', ',')} год`].filter(Boolean).join(', ')}</small> : many(l) && <small>{many(l)}{money(l.price, cur)}</small>}</span><span>{l.kind === 'included' ? l.people && l.price === 0 ? 'безкоштовно' : 'входить у ціну' : money(l.sum, cur)}</span></div>);
+const many = l => l.price != null && l.price > 0 && (l.n !== 1 || l.kind === 'hour') ? `${String(l.n).replace('.', ',')}${['night', 'weekend', 'season', 'whole'].includes(l.kind) ? ' ' + cnt(l.n, ...(l.whole ? ['доба', 'доби', 'діб'] : NIGHTS)).split(' ')[1] : l.kind === 'hour' ? ' год' : ''} × ` : '';
+/** all, stay: щоб «Чан 2» у підсумку теж звався «Чан біля будиночка» */
+const LINE = { night: 0, weekend: 'moon', season: 0, extend: 0, late: 'clock', guest: 'user', clean: 'broom', package: 'gift', discount: 'percent', service: 'sparkle' };
+/** «3 січня, 18:00–21:00, 3 год» */
+const stretch = h => { const s = h.local_start || h.start, m = mins(s) + h.duration_min; return `${dm(s)}, ${s.slice(11, 16)}–${hm(m % 1440)}, ${len(h.duration_min)}`; };
+/** hours: обрані години, [{unit_id, start | local_start, duration_min, whole}]; тоді під назвою видно день і час, а не лише «3 год» */
+export const Lines = ({ lines, cur, all, stay, hours = [] }) => <ul>{pack(lines).map((l, i) => {
+  const h = l.unit && all?.find(x => x.id === l.unit), mine = l.whole ? [] : hours.filter(x => !x.whole && x.unit_id === l.unit && x.duration_min === Math.round(l.n * 60)), crowd = l.people && cnt(l.people, 'людина', 'людини', 'людей'), timed = l.kind === 'hour' || l.people || l.unit && l.kind === 'included' && !l.whole;
+  const sub = l.at ? [at(l.at), l.staff].filter(Boolean).join(', ') : timed ? mine.length === l.x ? [crowd, ...mine.map(stretch)].filter(Boolean) : [crowd, `${String(l.n).replace('.', ',')} год`, l.x > 1 && cnt(l.x, 'раз', 'рази', 'разів')].filter(Boolean).join(', ') : many(l) ? many(l) + money(l.price, cur) : '';
+  return <Row key={i} icon={h ? kindIcon(h) : (LINE[l.kind] ?? (l.kind === 'included' ? 'check' : 'plus')) || kindIcon(stay || 'home')} name={h && stay ? nameIn(h, stay, all) : l.t} sub={sub} soft={l.kind === 'included'} price={l.kind === 'included' ? l.people && l.price === 0 ? 'безкоштовно' : 'входить у ціну' : money(l.sum, cur)} />;
+})}</ul>;
 /** Коротко під сумою: «2 ночі + прибирання 500 ₴» */
 export const brief = (r, n, cur) => { const c = r.lines?.find(l => l.kind === 'clean'), g = r.lines?.find(l => l.kind === 'guest'); return [nights(n), g && 'додаткові гості', c && 'прибирання ' + nb(money(c.sum, cur))].filter(Boolean).join(' + '); };
 

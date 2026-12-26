@@ -77,12 +77,25 @@ const ripples = items => {
   }); return r.slice(0, 12);
 };
 
+/** Що підписуємо гостю: [слово, радіус дотику]. Дерева, кущі й доріжки зрозумілі й так */
+const HINTS = { fire: ['Багаття', 20], bench: ['Лавка', 20], parking: ['Паркінг', 20], gate: ['Вхід', 20], play: ['Гойдалка', 20], pier: ['Пірс', 20], bridge: ['Місток', 20], lamp: ['Ліхтар', 16], flowers: ['Квітник', 18], lake: ['Ставок', 28], water: ['Озеро', 28], sand: ['Пляж', 24] };
+/** Підказки назв: наводимо мишу або торкаємось; закривається саме за три секунди чи дотиком деінде. at(x, y): місце на екрані; busy: де вже стоять обʼєкти */
+function Hints({ items, at, busy, w }) {
+  const [on, set] = useState(null), t = useRef(), hide = () => { clearTimeout(t.current); set(null); };
+  useEffect(() => { if (on == null) return; const f = e => { if (!e.target.closest?.('.tr-hint')) hide(); }; document.addEventListener('pointerdown', f); return () => document.removeEventListener('pointerdown', f); }, [on]);
+  useEffect(() => () => clearTimeout(t.current), []);
+  const l = items.map((i, n) => { const h = HINTS[i.k]; if (!h) return null; let c = [i.x, i.y]; if (i.pts) { c = [0, 1].map(k => i.pts.reduce((a, p) => a + p[k], 0) / i.pts.length); if (!inPoly(c, i.pts)) return null; } if (c.some(v => v < 1 || v > 99)) return null; const [x, y] = at(...c), road = i.k === 'gate' && items.some(q => q.k === 'road' && q.pts.some(p => Math.hypot(p[0] - i.x, (p[1] - i.y) * H) < 14)); return busy.some(p => Math.hypot(p.x - x, p.y - y) < 26) ? null : { n, x, y, r: h[1], name: road ? 'Вʼїзд' : h[0] }; }).filter(Boolean);
+  return l.map(h => <button type="button" key={h.n} tabIndex={-1} class={'tr-hint' + (on === h.n ? ' on' : '') + (h.x < 60 ? ' l' : h.x > w - 60 ? ' r' : '') + (h.y < 60 ? ' b' : '')} style={{ '--x': h.x, '--y': h.y, '--hr': h.r + 'px' }} aria-label={h.name} onPointerEnter={e => { if (e.pointerType === 'mouse') { clearTimeout(t.current); set(h.n); } }} onPointerLeave={e => e.pointerType === 'mouse' && hide()}
+    onClick={() => { clearTimeout(t.current); set(h.n); t.current = setTimeout(() => set(null), 3000); }}>{on === h.n && <span aria-hidden="true">{h.name}</span>}</button>);
+}
+
 /**
  * t: business.territory, photo: адреса фото тла, gProps(n): властивості елемента в редакторі, art: що намалювати поверх землі в тих самих 100×125 (шлях, рамка).
  * live: легкі рухи; fill: карта займає весь блок будь-якої форми; keep: де стоять обʼєкти (у лісі там галявина); zoom: масштаб пальцями, коліщатком і кнопками.
+ * hints: назви багаття, лавки, паркінгу для гостя.
  * pins: [{id, x, y (%), label, sub, extra, keep: не ховати в кружечок, p: властивості Pin, sats: [{id, p}] малі значки поруч}]. exact: стоять рівно там, де поставлено (редактор).
  */
-export function Territory({ t, photo, gProps, art, children, class: cls = '', svg, live, fill, keep, pins, pad = 0, zoom, exact, own, onPinch, viewRef, ...p }) {
+export function Territory({ t, photo, gProps, art, children, class: cls = '', svg, live, fill, keep, pins, pad = 0, zoom, exact, own, onPinch, viewRef, hints, ...p }) {
   const el = useRef(), [size, setSize] = useState(null), on = !!live && t?.live !== false, calm = useCalm(el, on), src = t?.items || [], items = useMemo(() => gProps ? src : joined(src), [src, !gProps]), move = on && !gProps && !photo, V = useView(el, { on: !!zoom, own, onPinch }), { k, big } = V; if (viewRef) viewRef.current = V.api;
   const want = fill || !!pins; useLayoutEffect(() => { if (!want) return; const e = el.current, g = () => setSize(s => s?.[0] === e.clientWidth && s[1] === e.clientHeight ? s : [e.clientWidth, e.clientHeight]); g(); const o = new ResizeObserver(g); o.observe(e); return () => o.disconnect(); }, [want]);
   const [W, HH] = size || [0, 0], fw = fill ? Math.min(W, HH * .8) : W, fh = fill ? fw * H : HH, fx = (W - fw) / 2, fy = (HH - fh) / 2, f = fill && size ? { width: fw, height: fh, left: fx, top: fy } : undefined;
@@ -102,6 +115,7 @@ export function Territory({ t, photo, gProps, art, children, class: cls = '', sv
       </div>
     </div>
     <div class="tr-p" ref={V.pins}>
+      {hints && W > 0 && <Hints items={items} at={(x, y) => [fx + x * fw / 100, fy + y * fh / 100]} busy={P} w={W} />}
       {put.map(q => { if (q.ids) { const l = q.ids.map(by); return <button type="button" key={'g' + q.ids[0]} class={['tr-pin', 'group', l.every(n => n.p?.busy) && 'busy'].filter(Boolean).join(' ')} style={xy(q)} aria-label={`${cnt(l.length, 'обʼєкт', 'обʼєкти', 'обʼєктів')} поруч: ${l.map(n => n.label).join(', ')}. Наблизити`} onClick={() => near(q.ids)}><span class="tr-b"><span class="tr-dot">{l.length}</span></span></button>; }
         const n = by(q.id); return n && <Fragment key={n.id}><Pin {...n.p} style={xy(q)} name={n.p?.name || n.label} label={n.label} rows={lines(n)} tag={q.tag} lx={q.lx} up={q.up} low={n.sats?.length > 0} />{n.sats?.map((s, i) => <Sat key={s.id} {...s.p} style={{ ...xy(q), '--sx': SAT[i % 4][0] + 'px', '--sy': SAT[i % 4][1] + 'px' }} />)}</Fragment>; })}
     </div>

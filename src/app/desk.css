@@ -23,9 +23,13 @@
 .desk .main>.scr>.scr-f{padding:14px var(--pad);border-radius:0;border-top:1px solid var(--line)}.desk .main>.scr>.scr-f>*{max-width:360px}
 .desk .scr-b{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 /* панель */
-.desk .side>.scr,.desk .mid>.scr{background:var(--card)}.desk .side .hdr,.desk .mid .hdr{padding:20px 20px 6px 24px;min-height:68px}.desk .side .hdr-t,.desk .mid .hdr-t{font-size:15px;line-height:20px;font-weight:600;letter-spacing:-.02em;color:var(--ink2)}
+.desk .pane.side{background:var(--pan);border-left:0;box-shadow:-14px 0 34px -18px rgb(58 44 130/.28);position:relative;z-index:3}
+[data-theme=light] .desk{--pan:#E7E4FA}[data-theme=dark] .desk{--pan:#282539}
+.desk .side>.scr{background:none}.desk .side .rb{background:var(--card)}.desk .side>.scr>.scr-f{background:var(--card)}
+.desk .side .stp+.stp{border-top-color:rgb(109 80 224/.18)}.desk .side .stp>h2::before{background:var(--card);color:var(--ink)}
+.desk .mid>.scr{background:var(--card)}.desk .side .hdr,.desk .mid .hdr{padding:20px 20px 6px 24px;min-height:68px}.desk .side .hdr-t,.desk .mid .hdr-t{font-size:15px;line-height:20px;font-weight:600;letter-spacing:-.02em;color:var(--ink2)}
 .desk .side .hdr:has(>.rb),.desk .mid .hdr:has(>.rb){padding-left:20px}
-.desk .side .rb,.desk .mid .rb{background:var(--mut)}.desk :is(.side,.mid) .hdr .rb{width:44px;height:44px;box-shadow:none}
+.desk .mid .rb{background:var(--mut)}.desk :is(.side,.mid) .hdr .rb{width:44px;height:44px;box-shadow:none}
 .desk .side .scr-b,.desk .mid .scr-b{padding:6px 24px 24px}.desk :is(.side,.mid)>.scr>.scr-f{padding:16px 24px 20px;border-radius:0;border-top:1px solid var(--line)}
 .desk :is(.side,.mid) :is(.scr-c .card,.vrow,.svc,.chip:not([aria-pressed=true]),.press):not([class*=cv-]){box-shadow:inset 0 0 0 1.5px var(--line)}
 .desk :is(.side,.mid) .scr-c .card .vrow{box-shadow:none}

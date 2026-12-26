@@ -103,7 +103,8 @@ async function slots(args, from, to) {
 const monthOf = d => d.slice(0, 8) + '01';
 /** Місяці вільного часу. Відповідь лягає під ключ своїх параметрів, тож застаріла ніколи не потрапляє на екран. */
 export function useSlots(args, today, last) {
-  const [, tick] = useState(0), live = useRef(true), base = args && JSON.stringify(args);
+  const [, tick] = useState(0), live = useRef(true), base = args && JSON.stringify(args) + last;      // last у ключі: січень, завантажений лише до 7-го, не годиться для проживання до 31-го
+ 
   useEffect(() => { live.current = true; const f = e => { if (e?.type === 'online') cache.forEach(c => { if (c.e) { c.e = null; c.t = 0; } }); if (document.visibilityState === 'visible') tick(n => n + 1); }; document.addEventListener('visibilitychange', f); window.addEventListener('online', f); return () => { live.current = false; document.removeEventListener('visibilitychange', f); window.removeEventListener('online', f); }; }, []);
   const load = (m, force) => {
     const k = base + m, c = cache.get(k);

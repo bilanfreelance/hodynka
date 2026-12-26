@@ -20,7 +20,7 @@ visit = `{visit_id,status,starts_at,ends_at,local_start,total,currency,version,c
  levels:[{id,name}],
  staff:[{id,name,level_id,active,online,service_ids:[],member:{user_id,role,can_see_all,can_edit_schedule}|null}],
  rooms:[{id,name,active,child_ids:[],service_ids:[]}],
- services:[{id,name,active,online,price,per_hour,duration_min,buffer_after_min,step_min,min_duration_min,max_duration_min,needs_staff:bool,levels:{<level_id>:{price,duration_min}},staff:{<staff_id>:{price|null,duration_min|null}},room_ids:[]}],
+ services:[{id,name,active,online,price,per_hour,duration_min,buffer_after_min,step_min,min_duration_min,max_duration_min,needs_staff:bool,levels:{<level_id>:{price,duration_min}},staff:{<staff_id>:{price|null,duration_min|null}},room_ids:[],stay_free,stay_time,stay_alone:bool}],
  hours:{business:Week, resources:{<resource_id>:Week}},   // Week = {"1":[["09:00","13:00"],["14:00","19:00"]],...,"7":[]}; перерва = проміжок; resources лише якщо власний графік
  exceptions:[{id,resource_id|null,date,closed,intervals:[["10:00","15:00"]],note}],
  invites:[{id,name,role,level_id,created_at,expires_at}]}   // лише owner/admin
@@ -235,7 +235,7 @@ line   = {t,n,price|null,sum,kind:'night'|'weekend'|'season'|'guest'|'clean'|'pa
 - `p_client.lang = 'en'` → `internal.mail.lang` → листи англійською.
 
 ## Карта й спільні обʼєкти (026_map)
-- Обʼєкт (`save_unit`, `business.units`): `shared` (багато людей одночасно), `crowd` (null = без обмежень), `loungers`, `lounger_price`, `ticket` (`hour` | `day`, ціна з людини), `access` (`all` | `stay` лише для гостей | `free` без запису), `for_units`, `guest_free`, `tags`. Помилки: `BEDS_TAKEN`, `UNIT_UNFIT`, `TOO_MANY_GUESTS`.
+- Обʼєкт (`save_unit`, `business.units`): `shared` (багато людей одночасно), `crowd` (null = без обмежень), `loungers`, `lounger_price`, `ticket` (`hour` | `day`, ціна з людини), `access` (`all` | `stay` лише для гостей | `free` без запису), `for_units`, `guest_free`, `stay_price` і `day_price` (за годину й за добу для тих, хто проживає; null = як `price` / за добу не беруть), `tags`. Помилки: `BEDS_TAKEN`, `UNIT_UNFIT`, `TOO_MANY_GUESTS`.
 - `create_booking`, `staff_create`, `get_free_slots`: у елементі ще `people`, `beds`; `in_stay: true` = година разом із проживанням. Квиток на день не має `duration_min` і бронюється один.
 - `order_units(p_business_id, p_ids)`: порожній список повертає порядок за видом. `unit_ahead(p_id)`: скільки майбутніх бронювань тримають обʼєкт.
 - `stay_now(p_business_id)` → `{free: {unit_id: коли звільниться}}`. `app_stays` ще повертає `gaps` (прибирання). `unit_clean` звільняє решту часу на прибирання.
@@ -248,3 +248,9 @@ line   = {t,n,price|null,sum,kind:'night'|'weekend'|'season'|'guest'|'clean'|'pa
 
 ## Міст Android
 `pickContact()` відкриває телефонну книгу, відповідь у `window.__contact({name, phone} | null)`. Дозволів не потребує.
+
+## 2.4: послуги й ціни для тих, хто проживає
+- Послуга (`save_service`, `config.services`): `stay_free` (входить у ціну проживання), `stay_time` (гість обирає час у дні проживання; інакше домовляються на місці), `stay_alone` (у закладі з житлом можна записатися й без проживання). Для занять (`is_class`) усі три завжди false. У закладі без житла не діють.
+- Проживання (`stay_quote`, `book_stay`, `staff_stay`, `stay_change`): `services: [{id, qty} | {id, start}]`, до 20. `start` у місцевому часі закладу або ISO. Рядки ціни: `{t, svc, n, price, sum, kind: 'service' | 'included', at?, staff?}`; погодинні рядки мають ще `unit` і `whole`.
+- Погодинних рядків в одному проживанні до 40.
+- Записатися на послугу без `stay_alone` окремо від проживання не можна: `UNKNOWN_SERVICE`.

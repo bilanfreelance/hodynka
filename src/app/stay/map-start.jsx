@@ -1,4 +1,4 @@
-// З чого почати карту: три способи й готові заготовки.
+// З чого почати карту: два способи й готові заготовки.
 import { Btn, Icon, cx } from '../../shared/ui.jsx'; import { Screen } from '../frame.jsx'; import { Territory } from '../../shared/territory.jsx'; import { WAYS } from './live.jsx'; import { READY } from './map-kit.js';
 
 export const Ways = ({ input, busy, back, onPick }) => <Screen back={back} title="Карта території" class="ln">{input}<p class="dim scr-s" style="line-height:22px">Ти бачиш, де вільно й де прибрати, а гості обирають просто на карті. Почни будь-яким способом, потім усе можна змінити.</p>

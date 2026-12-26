@@ -16,7 +16,3 @@ if (native?.copy) try { Object.defineProperty(navigator, 'clipboard', { configur
 // Адреси тримаємо тут, щоб за потреби змінити постачальника одним рядком
 export const TILES = dev ? API + '/dev/tile/{z}/{x}/{y}.svg' : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const GEOCODE = dev ? API + '/dev/geocode' : 'https://nominatim.openstreetmap.org/search';
-// Погода для живої карти (MET Norway, CC BY 4.0) і обриси місцевості для карти за адресою (дані OpenStreetMap; цей сервер дозволяє комерційне використання)
-export const OVERPASS = dev ? API + '/dev/overpass' : 'https://overpass.private.coffee/api/interpreter';
-/** Векторні плитки з тих самих даних, запасне джерело: openfreemap.org */
-export const SHAPES = 'https://tiles.openfreemap.org/planet';

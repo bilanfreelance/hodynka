@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { useBack, Face, Icon, Lily, Round, Btn, Avatar, Sheet, MonthGrid, Skeleton, cx, tint, Spin } from '../shared/ui.jsx';
 import { BizLogo, Flower, Photo, photoUrl, isPhoto } from '../shared/photo.jsx';
-import { addDays, addMonths, cnt, diffDays, dm, dayNum, full, hm, mins, monday, money, monthTitle, nowIn, wd, WDF, WD, initials } from '../shared/dates.js';
+import { addDays, addMonths, cnt, diffDays, dm, dur as len, dayNum, full, hm, mins, monday, money, monthTitle, nowIn, wd, WDF, WD, initials } from '../shared/dates.js';
 import { able, city, EMBED, errVy, levelName, mapUrl, nb, openNow, otherClock, place, priceBy, showPhone, weekRows } from './lib.js';
 import { Call } from './contacts.jsx';
 
@@ -15,16 +15,19 @@ export const Title = ({ children, class: c, focus }) => { const r = useRef(); us
 export const Head = ({ back, label = 'Назад', title, count, focus }) => <header class={cx('hd', !back && 'solo')}>{back && <Round icon="back" label={label} onClick={back} />}<Title focus={focus}>{title}</Title>{count && <span class="sm dim">{count}</span>}<Call /></header>;
 
 const isLong = t => t.length > 18 || t.split(/\s+/).some(w => w.length > 8);
+/** «Час<br />заброньовано» → «Час заброньовано» */
+const flat = t => typeof t === 'string' ? t : [].concat(t?.props?.children ?? '').map(x => typeof x === 'string' ? x : ' ').join('');
 /** Кегль назви під найдовше слово: слово має вміститися цілим, рвемо лише нижче 24px */
-function useFit(text) {
+function useFit(title) {
+  const text = flat(title);
   const r = useRef();
   useLayoutEffect(() => {
-    const el = r.current; if (!el || typeof text !== 'string') return;
+    const el = r.current; if (!el || !text.trim()) return;
     const fit = () => {
       el.style.fontSize = ''; el.style.lineHeight = '';
       const st = getComputedStyle(el), base = parseFloat(st.fontSize), cap = st.maxWidth.endsWith('%') ? parseFloat(st.maxWidth) / 100 : 1, room = el.parentElement.clientWidth * cap - parseFloat(getComputedStyle(el.parentElement).paddingLeft) - 2;
       const p = document.createElement('span'); p.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;left:0;top:0'; el.append(p);
-      const w = Math.max(...text.replace(/-/g, '- ').split(/\s+/).map(x => { p.textContent = x; return p.getBoundingClientRect().width; })); p.remove();
+      const w = Math.max(...text.trim().replace(/-/g, '- ').split(/\s+/).map(x => { p.textContent = x; return p.getBoundingClientRect().width; })); p.remove();
       if (w > room) { const f = Math.max(24, Math.floor(base * room / w)); el.style.fontSize = f + 'px'; el.style.lineHeight = Math.round(f * 1.04) + 'px'; }
     };
     fit(); document.fonts?.ready.then(() => r.current && fit()); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit);
@@ -137,3 +140,9 @@ export function Privacy({ onClose, name }) {
 }
 export const Who = ({ name, sub, photo, i = 0, s = 44, dim = 'var(--ink2)', bg }) => <div class="row" style="gap:14px;min-width:0"><Avatar name={name} s={s} bg={bg || tint(i)[0]} photo={photo} /><div class="grow"><div class="t2">{name}</div>{sub && <div class="sm" style={{ color: dim }}>{sub}</div>}</div></div>;
 export { hm };
+
+/** «На скільки годин?»: усі варіанти видно одразу, під кожним його ціна. price(хвилини) → текст або null */
+export function HowLong({ r, value, set, price }) {
+  const all = Array.from({ length: Math.floor((r.max - r.min) / r.step) + 1 }, (_, i) => r.min + i * r.step), [open, setOpen] = useState(false), some = open || all.length <= 8 || all.indexOf(value) > 6 ? all : all.slice(0, 7);
+  return <div class="hwl"><h3 class="t2">На скільки годин?</h3><div class="hwl-g" role="group" aria-label="На скільки годин?">{some.map(m => { const p = price?.(m); return <button type="button" key={m} aria-pressed={m === value} onClick={() => m !== value && set(m)}><b>{len(m)}</b>{p && <small>{p}</small>}</button>; })}{some.length < all.length && <button type="button" onClick={() => setOpen(true)}><b>Довше</b><small>{`до ${len(r.max)}`}</small></button>}</div></div>;
+}
