@@ -53,7 +53,9 @@ const at = (d, h) => one(`select to_char(($1::timestamp at time zone 'Europe/Kyi
 const S = await seed(pool), B = await one(`select id from businesses where slug='studiia-lileia'`);
 console.log(S);
 const cfg = (u = OLENA, b = B) => rpc(u, 'app_config', { p_business_id: b }), cal = (u, a = add(today, -10), z = add(today, 20), b = B) => rpc(u, 'app_calendar', { p_business_id: b, p_from: a, p_to: z });
-const book = (b, items, start, client, o = {}) => rpc(o.uid || null, 'create_booking', { p_business_id: b, p_client: client || { name: 'Гість', phone: '+380931110000' }, p_items: [].concat(items), p_start: start, p_idempotency_key: uuid(), ...o.args });
+// Зовнішня мережа = людина в браузері: сторінка сама додає розвʼязок перевірки (025)
+const human = async b => { if (!HDR['cf-connecting-ip']) return {}; const { t, bits } = await rpc(null, 'human_task', { p_business_id: b }); for (let n = 0; ; n++) if (createHash('sha256').update(t + '.' + n).digest().readUInt32BE(0) >>> (32 - bits) === 0) return { human: t + '.' + n }; };
+const book = async (b, items, start, client, o = {}) => { const h = HDR, hm = await human(b); HDR = h; return rpc(o.uid || null, 'create_booking', { p_business_id: b, p_client: { ...(client || { name: 'Гість', phone: '+380931110000' }), ...hm }, p_items: [].concat(items), p_start: start, p_idempotency_key: uuid(), ...o.args }); };
 const free = (b, items, a, z = a) => rpc(null, 'get_free_slots', { p_business_id: b, p_items: [].concat(items), p_from: a, p_to: z });
 const C0 = await cfg(), [olena, mariia, iryna] = C0.staff.map(s => s.id), sv = Object.fromEntries(C0.services.map(s => [s.name, s])), brows = sv['Оформлення брів'], mani = sv['Манікюр з покриттям'];
 
@@ -61,7 +63,7 @@ await section('Форма app_me і app_config', async () => {
   const me = await rpc(OLENA, 'app_me'); eq([me.user, me.businesses.map(b => [b.name, b.slug, b.status, b.role, b.resource_id === olena, b.can_see_all, b.can_edit_schedule]), me.customer], [{ id: OLENA, name: 'Олена Гнатюк' }, [['Студія Лілея', 'studiia-lileia', 'active', 'owner', true, true, true]], null], 'app_me власниці');
   eq(await rpc(MARTA, 'app_me'), { user: { id: MARTA, name: null }, businesses: [], customer: null }, 'app_me новачка');
   eq(Object.keys(C0).sort(), ['business', 'exceptions', 'hours', 'invites', 'levels', 'me', 'members', 'rooms', 'services', 'staff'], 'ключі config');
-  eq(Object.keys(C0.business).sort(), ['address', 'cancel_deadline_min', 'contact_required', 'cover', 'currency', 'daily_limit', 'digest_on', 'extra', 'id', 'location_id', 'logo', 'max_advance_days', 'max_open_per_client', 'min_notice_min', 'name', 'online_enabled', 'online_verify', 'phone', 'prepay_on', 'prepay_percent', 'return_days', 'reviews_on', 'slug', 'sphere', 'status', 'trial_daily_limit', 'tz', 'waitlist_on', 'works'], 'ключі business');
+  eq(Object.keys(C0.business).sort(), ['address', 'cancel_deadline_min', 'classes', 'contact_required', 'cover', 'currency', 'cycles', 'daily_limit', 'digest_on', 'extra', 'flood', 'id', 'location_id', 'logo', 'max_advance_days', 'max_open_per_client', 'min_notice_min', 'name', 'online_enabled', 'online_verify', 'phone', 'prepay_on', 'prepay_percent', 'return_days', 'reviews_on', 'slug', 'sphere', 'status', 'trial_daily_limit', 'tz', 'waitlist_on', 'works'], 'ключі business');
   eq([C0.levels.map(l => l.name), C0.staff.map(s => s.name), C0.rooms.map(r => r.name)], [['Початківець', 'Майстер', 'Топ-майстер'], ['Олена Гнатюк', 'Марія Левчук', 'Ірина Савчук'], ['Кабінет 1', 'Кабінет 2', 'Кабінет 3']], 'порядок рівнів, майстрів, кабінетів');
   eq([mani.price, mani.duration_min, mani.needs_staff, Object.values(mani.levels).map(x => x.price).sort(), Object.keys(mani.staff).length, mani.room_ids.length], [450, 90, true, [450, 600, 750], 3, 3], 'послуга');
   eq([C0.hours.business['4'], C0.hours.business['7'], C0.hours.resources[olena]['6']], [[['10:00', '19:00']], [], [['10:00', '13:00'], ['14:00', '16:00']]], 'графік з перервою');
@@ -249,6 +251,7 @@ await section('Події про власні записи зі сторінки
 });
 
 await section('Позначки на клієнті й захист від спаму', async () => {
+  await q(`insert into internal.flood values ($1, now(), now(), now() + interval '1 day')`, [B]);      // «хвилю» перевіряє 28_guard
   const day = add(mon, 10), it = { service_id: brows.id, staff_ids: [olena] }, one1 = c => rpc(OLENA, 'app_client', { p_client_id: c }).then(x => [x.moves, x.cancels, x.no_shows]), cid = v => one('select client_id from visits where id=$1', [v]);
   const from = async (h, f) => { HDR = h; try { return await f(); } finally { HDR = {}; } }, web = f => from({ 'x-client-info': 'hodynka-web' }, f), T = h => at(day, h);
   const v = await book(B, it, await T('10:00'), { name: 'Мінлива', phone: '+380931188001' }), c = await cid(v.visit_id), tok = v.manage_token, mv = async (h, u, t) => rpc(u, 'reschedule_booking', { p_visit_id: v.visit_id, p_new_start: await T(h), ...(t ? { p_token: t } : {}) });
@@ -437,7 +440,7 @@ await section('Пришвидшені слоти = слоти з functions.sql',
 
 // Можливості 1.1: кожна у своєму файлі dev/tests/*.mjs, export default async t => { await t.section('…', async () => {…}) }
 const service = async (fn, a) => { const c = await pool.connect(); try { await c.query('begin'); await c.query(`select set_config('role','service_role',true)`); const n = Object.keys(a), r = await c.query(`select public.${fn}(${n.map((k, i) => `${k} := $${i + 1}`)}) x`, Object.values(a)); await c.query('commit'); return r.rows[0].x; } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
-const kit = { section, ok, eq, err, rpc, q, one, pool, code, newUser, uuid, today, add, wd, mon, at, cfg, cal, book, free, B, olena, mariia, iryna, sv, OLENA, MARTA, MARIIA, asClient: async f => { HDR = { 'x-client-info': 'hodynka-web' }; try { return await f(); } finally { HDR = {}; } }, service };
+const kit = { section, ok, eq, err, rpc, q, one, pool, code, newUser, uuid, today, add, wd, mon, at, cfg, cal, book, free, B, olena, mariia, iryna, sv, OLENA, MARTA, MARIIA, asClient: async f => { HDR = { 'x-client-info': 'hodynka-web' }; try { return await f(); } finally { HDR = {}; } }, setHdr: h => { HDR = h; }, service };
 const more = path.join(ROOT, 'dev', 'tests'); if (fs.existsSync(more)) for (const f of fs.readdirSync(more).filter(x => x.endsWith('.mjs')).sort()) await (await import(path.join(more, f))).default(kit);
 
 console.log(`\nРАЗОМ 003: ${passed} перевірок пройдено, ${failed.length} провалено`); for (const f of failed) console.log('  ✗', f);
