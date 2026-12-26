@@ -37,13 +37,12 @@ export const Hero = ({ pill, title, sub, foot, class: c, back, lily = {}, live, 
 </section>; };
 
 export const BizHero = ({ biz, foot, off }) => <Hero title={biz.name} sub={place(biz)} pill={off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz) || null} foot={foot} photo={isPhoto(biz.cover) && photoUrl(biz.cover)} extra={biz.logo && <BizLogo biz={biz} s={64} class="hl" />} />;
-const Hours = ({ rows }) => <span class="hrs">{rows.map(r => <><span>{r.d}</span><span>{r.t}</span></>)}</span>;
 export function BizInfo({ biz }) {
   const rows = weekRows(biz.hours), a = place(biz), today = wd(nowIn(biz.tz).slice(0, 10)); if (!a && !biz.phone && !rows && !biz.extra?.point) return null;
   return <section class="info" aria-label="Адреса, телефон і графік">
     {biz.extra?.point ? <PlaceMap biz={biz} /> : a && <a class="it map" href={mapUrl(biz.name, a)} target="_blank" rel="noopener"><svg class="streets" aria-hidden="true" viewBox="0 0 200 132" preserveAspectRatio="xMaxYMin slice"><path d="M-10 58 90 24 210 44M60-10l26 150M132-10l-14 150M-10 104l220-22M170-10l24 150" /></svg><span class="ii" style="--a:var(--cbg,var(--lil))"><Icon n="pin" /></span><Icon n="arrow" s={18} class="go" /><span class="iw"><span class="xs">Прокласти маршрут</span><span class="b15 clamp3">{a}</span></span></a>}
     {biz.phone && <a class="it" href={'tel:' + biz.phone}><span class="ii" style="--a:var(--blu)"><Icon n="phone" /></span><Icon n="arrow" s={18} class="go" /><span class="iw"><span class="xs">Подзвонити</span><span class="b15">{showPhone(biz.phone)}</span></span></a>}
-    {rows && <div class="it wk"><div class="wkd" aria-hidden="true">{WD.map((d, i) => <span key={d} class={cx(biz.hours[i + 1]?.length ? 'y' : 'n', i + 1 === today && 't')}>{d}</span>)}</div><Hours rows={rows} /></div>}
+    {rows && <div class="it wh"><h3><Icon n="clock" s={20} />Графік роботи</h3><dl>{rows.map(r => { const on = r.a <= today && today <= r.b; return <><dt class={on ? 'now' : undefined}>{r.d}</dt><dd class={on ? 'now' : undefined}>{r.t}{on && <small>{openNow(biz.hours, biz.tz).replace(/^Відчинено/, 'Зараз відчинено')}</small>}</dd></>; })}</dl></div>}
   </section>;
 }
 

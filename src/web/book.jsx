@@ -8,7 +8,7 @@ import { BizHero, BizInfo, Clock, CodeBox, Fail, Field2, Mark, Head, Phone, Staf
 import { bizSeo, seo } from './seo.js';
 import { Done, setFresh } from './visit.jsx';
 import { WaitJoin } from './extra/wait.jsx'; import { PromoAgree } from './extra/promo.jsx'; import { PayNote, prepaySum } from './extra/pay.jsx'; import { ReviewsShow } from './extra/review.jsx';
-import { StayPart } from './stay/load.jsx';
+import { StayPart } from './stay/load.jsx'; import { ClassFlow, ClassList, hasClasses, useClass } from './classes.jsx'; import { spent, warm } from './human.js'; import { cancelNote } from './lib.js';
 import { CertField, FriendNote, ReviewLinks, StepHints, WithHint, certErr, plusClient, useFriend, useHints } from './extra/plus.jsx';
 
 let acct = false;                                  // є вхід і картка клієнта: запис одразу потрапляє в кабінет
@@ -56,24 +56,29 @@ export function Flow({ biz, slug, off, reload, kit }) {
   // &d=РРРР-ММ-ДД: відкрити одразу цей день («Записатися знову»). Минуле й задалеке не зважаємо
   const wish = useMemo(() => { const d = q.get('d') || '', t = nowIn(biz.tz).slice(0, 10); return /^\d{4}-\d\d-\d\d$/.test(d) && addDays(d, 0) === d && d >= t && d <= addDays(t, biz.max_advance_days || 90) ? d : null; }, []), jump = !!wish && biz.accepts_online && Object.keys(pre).length > 0;
   const [step, setStep] = useState(jump ? 2 : 1), [dir, setDir] = useState('first'), [sel, setSel] = useState(pre), [want, setWho] = useState(q.get('w') || 'any'), [day, setDay] = useState(wish), [slot, setSlot] = useState(null), [note, setNote] = useState(null), [done, setDone] = useState(null), [find, setFind] = useState('');
-  const [f, setF] = useContacts(biz);
+  const [f, setF] = useContacts(biz), group = !kit && hasClasses(biz), [tab, setTab] = useState(group && (!all.length || q.get('c')) ? 'group' : 'one'), [cls, setCls] = useClass();
+  // Кілька людей разом: у кожного одна послуга, усі одночасно в різних майстрів або по черзі
+  const [ppl, setPpl] = useState(1), [picks, setPicks] = useState([]), [turn, setTurn] = useState(0), [row, setRow] = useState(false), crew = ppl > 1;
   const now = useNow(biz.tz), today = now.slice(0, 10), last = addDays(today, biz.max_advance_days || 90), hints = useHints(biz), friend = useFriend(biz);
-  const hourly = !!kit && !kit.plain, list = all.filter(s => s.id in sel), staffed = list.filter(s => s.staff.length), team = biz.staff.filter(x => staffed.some(s => s.staff.includes(x.id))), solo = biz.staff.length === 1;
+  const hourly = !!kit && !kit.plain, list = crew ? picks.slice(0, ppl).map(id => all.find(s => s.id === id)).filter(Boolean) : all.filter(s => s.id in sel), ready = crew ? list.length === ppl : list.length > 0, staffed = list.filter(s => s.staff.length), team = biz.staff.filter(x => staffed.some(s => s.staff.includes(x.id))), solo = biz.staff.length === 1;
   const many = hourly ? list.map(s => s.name).join(', ') : cnt(list.length, 'послуга', 'послуги', 'послуг');
-  const okTeam = team.filter(m => able(m, staffed)), who = want !== 'any' && okTeam.some(m => m.id === want) ? want : 'any';
-  const items = list.map(s => ({ service_id: s.id, ...(who !== 'any' && s.staff.length ? { staff_ids: [who] } : {}), ...(range(s) ? { duration_min: sel[s.id] } : {}) }));
-  const args = list.length ? { p_business_id: biz.id, p_items: items } : null, sl = useSlots(step > 1 ? args : null, today, last);
-  const chosen = who === 'any' ? null : biz.staff.find(x => x.id === who), mins = list.reduce((a, s) => a + durOf(s, sel[s.id], chosen), 0), low = list.reduce((a, s) => a + fromPrice(biz, s, sel[s.id]) + (kit?.fee(s) || 0), 0), approx = hourly || list.some(s => varies(biz, s));
+  const okTeam = team.filter(m => able(m, staffed)), who = crew && !row ? 'any' : want !== 'any' && okTeam.some(m => m.id === want) ? want : 'any';
+  const same = list.length > 1 && (hourly || crew && !row), items = list.map((s, i) => ({ service_id: s.id, ...(same && i ? { parallel: true } : {}), ...(who !== 'any' && s.staff.length ? { staff_ids: [who] } : {}), ...(range(s) ? { duration_min: sel[s.id] } : {}) }));
+  const args = ready ? { p_business_id: biz.id, p_items: items } : null, sl = useSlots(step > 1 ? args : null, today, last);
+  const chosen = who === 'any' ? null : biz.staff.find(x => x.id === who), mins = list.reduce((a, s) => same ? Math.max(a, durOf(s, sel[s.id], chosen)) : a + durOf(s, sel[s.id], chosen), 0), low = list.reduce((a, s) => a + fromPrice(biz, s, sel[s.id]) + (kit?.fee(s) || 0), 0), approx = hourly || list.some(s => varies(biz, s));
 
   // Кроки живуть в історії браузера, тож «Назад» на телефоні повертає на крок, а не закриває сторінку. Відкриту картку спершу закриває
   const to = (n, back) => { setDir(back ? 'back' : 'go'); setStep(n); if (!back && !EMBED) history.pushState({ s: n }, ''); window.scrollTo(0, 0); tell('step'); };
   const backTo = n => { if (!EMBED && history.state?.s === step) history.back(); else to(n, true); };
   useEffect(() => { if (!jump || EMBED) return; if ((history.state?.s || 1) < 2) { history.replaceState({ s: 1 }, ''); history.pushState({ s: 2 }, ''); } else history.replaceState({ s: 2 }, ''); }, []);
-  useEffect(() => { const h = () => { if (location.hash) return; const x = step > 1 && document.querySelector('.sheet .hd button'); if (x) { x.click(); history.pushState({ s: step }, ''); return; } const n = Math.min(history.state?.s || 1, list.length ? 3 : 1); if (n !== step) { setDir(n < step ? 'back' : 'go'); setStep(n); window.scrollTo(0, 0); } }; window.addEventListener('popstate', h); return () => window.removeEventListener('popstate', h); });
+  useEffect(() => { const h = () => { if (location.hash) return; const x = step > 1 && document.querySelector('.sheet .hd button'); if (x) { x.click(); history.pushState({ s: step }, ''); return; } const n = Math.min(history.state?.s || 1, ready ? 3 : 1); if (n !== step) { setDir(n < step ? 'back' : 'go'); setStep(n); window.scrollTo(0, 0); } }; window.addEventListener('popstate', h); return () => window.removeEventListener('popstate', h); });
 
   const real = step === 3 && !slot ? 2 : step, pick = slot && slot.staff.length === 1 ? biz.staff.find(x => x.id === slot.staff[0]) : null;
-  const toggle = s => { setNote(null); setSlot(null); setSel(o => { const n = { ...o }; if (s.id in n) delete n[s.id]; else n[s.id] = range(s)?.min || 0; return n; }); };
+  const toggle = s => { setNote(null); setSlot(null); if (crew) { const n = [...picks]; n[turn] = n[turn] === s.id ? null : s.id; setPicks(n); if (range(s)) setSel(o => ({ ...o, [s.id]: o[s.id] || range(s).min })); const next = n[turn] ? [...Array(ppl)].findIndex((_, i) => !n[i]) : -1; if (next >= 0) setTurn(next); return; } setSel(o => { const n = { ...o }; if (s.id in n) delete n[s.id]; else n[s.id] = range(s)?.min || 0; return n; }); };
 
+  const crewOf = n => { setNote(null); setSlot(null); if (n > 1 && ppl === 1) { setPicks([Object.keys(sel)[0] || null]); setTurn(sel && Object.keys(sel).length ? 1 : 0); } if (n === 1) setSel(picks[0] ? { [picks[0]]: sel[picks[0]] || range(all.find(s => s.id === picks[0]))?.min || 0 } : {}); if (turn >= n) setTurn(n - 1); setPpl(n); }, on = s => crew ? picks[turn] === s.id : s.id in sel;
+
+  if (cls) return <ClassFlow {...{ biz, slug, reload }} x={cls} close={() => setCls(null)} />;
   if (done) return <Done visit={done.visit} token={done.token} biz={biz} again={() => { setDone(null); setSel({}); setSlot(null); setDay(null); setStep(1); }} />;
   const lost = (n, text) => { setSlot(null); setNote(text); to(n, true); if (!EMBED) history.replaceState({ s: n }, ''); };
   const finish = v => { const here = settle(v, slug); setF(x => ({ ...x, comment: '', cert: '', agree: false })); sl.dropAll(); if (here) setDone({ visit: v, token: v.manage_token }); };
@@ -85,27 +90,33 @@ export function Flow({ biz, slug, off, reload, kit }) {
       {real === 1 && <><div class={cx('body', dir)}>
         <Mine slug={slug} />
         {closed ? <div class="none" style="margin-top:16px"><Icon n="phone" s={28} /><h2 class="t1" style="margin-top:14px">Онлайн-запис зараз вимкнено</h2><p class="p dim" style="margin:6px 0 20px">{biz.phone ? 'Зателефонуйте, і вас запишуть.' : 'Звʼяжіться із закладом напряму.'}</p>{biz.phone && <a class="btn dark m" href={'tel:' + biz.phone}>Подзвонити</a>}</div> : <>
-          <div class="sech" style={kit?.back && 'align-items:center'}>{kit?.back && <Round icon="back" label="Назад" onClick={kit.back} />}<Title class="h2 grow">{kit?.title || 'Оберіть послуги'}</Title><span class="sm dim">1 з 3</span></div>
+          <div class="sech" style={kit?.back && 'align-items:center'}>{kit?.back && <Round icon="back" label="Назад" onClick={kit.back} />}<Title class="h2 grow">{kit?.title || (tab === 'group' ? 'Групові заняття' : group ? 'Оберіть послугу' : 'Оберіть послуги')}</Title>{tab === 'one' && <span class="sm dim">1 з 3</span>}</div>
+          {group && all.length > 0 && <div style="margin-bottom:12px"><Segmented label="Що обираємо" value={tab} options={[['one', 'Особисто'], ['group', 'Групові заняття']]} onChange={setTab} /></div>}
           <FriendNote biz={biz} friend={friend} hints={hints} />
           {note && <p class="note warn" role="alert" style="margin-bottom:12px"><Icon n="bell" s={20} /><span>{note}</span></p>}
+          {tab === 'group' ? <ClassList biz={biz} open={setCls} now={now} /> : <>
+          {!hourly && all.length > 0 && <div class="pp"><span class="grow t2">Скільки вас?</span><div class="pp-s" role="group" aria-label="Скільки вас?">{[1, 2, 3].map(n => <button type="button" key={n} aria-pressed={ppl === n} onClick={() => crewOf(n)}>{n}</button>)}</div></div>}
+          {crew && <div class="pp-w" role="group" aria-label="Для кого обираєте">{[...Array(ppl)].map((_, i) => <button type="button" key={i} aria-pressed={turn === i} onClick={() => setTurn(i)}><span class="xs dim">{i ? `${i + 1}-а людина` : 'Ви'}</span><span class="t2 cut">{all.find(s => s.id === picks[i])?.name || 'Оберіть послугу'}</span></button>)}</div>}
+          {kit?.top?.({ sel, toggle })}
           {all.length > 10 && <div style="margin-bottom:8px"><Field2 id="find" label="Знайти послугу" type="search" value={find} onInput={setFind} placeholder="Назва послуги" /></div>}
-          {all.length ? <div class="svcs">{all.filter(s => s.id in sel || s.name.toLowerCase().includes(find.trim().toLowerCase())).map(s => <Fragment key={s.id}><Service biz={biz} s={s} on={s.id in sel} min={sel[s.id]} kit={kit} toggle={() => toggle(s)} setMin={m => { setSlot(null); setSel(o => ({ ...o, [s.id]: m })); }} />{s.id in sel && <WithHint hints={hints} all={all} sel={sel} id={s.id} toggle={toggle} />}</Fragment>)}</div> : <Empty title="Послуг для онлайн-запису ще немає" text="Зателефонуйте в заклад, щоб записатися." />}</>}
+          {all.length ? <div class="svcs">{all.filter(s => on(s) || s.name.toLowerCase().includes(find.trim().toLowerCase())).map(s => <Fragment key={s.id}><Service biz={biz} s={s} on={on(s)} min={sel[s.id]} kit={kit} toggle={() => toggle(s)} setMin={m => { setSlot(null); setSel(o => ({ ...o, [s.id]: m })); }} />{!crew && s.id in sel && <WithHint hints={hints} all={all} sel={sel} id={s.id} toggle={toggle} />}</Fragment>)}</div> : <Empty title="Послуг для онлайн-запису ще немає" text="Зателефонуйте в заклад, щоб записатися." />}</>}</>}
         <About biz={biz} />
       </div>
-      {!closed && all.length > 0 && <div class="bar"><div class="line"><div class="grow" aria-live="polite" style="padding-left:4px"><div class="t1">{list.length ? len(mins) : hourly ? 'Нічого не обрано' : 'Послуг не обрано'}</div><div class="sm dim" style="margin-top:2px">{list.length ? `${hourly ? '' : cnt(list.length, 'послуга', 'послуги', 'послуг') + ', '}${approx ? 'від ' : ''}${money(low, biz.currency)}` : 'Можна кілька за один візит'}</div></div><Btn disabled={!list.length} style="padding:0 20px 0 28px" onClick={() => { setNote(null); to(2); }}>Далі<Icon n="next" s={20} /></Btn></div></div>}</>}
+      {!closed && all.length > 0 && tab === 'one' && <div class="bar"><div class="line"><div class="grow" aria-live="polite" style="padding-left:4px"><div class="t1">{ready ? crew && !same ? `Разом ${len(mins)}` : len(mins) : crew ? `Обрано ${list.length} з ${ppl}` : hourly ? 'Нічого не обрано' : 'Послуг не обрано'}</div><div class="sm dim" style="margin-top:2px">{list.length ? `${hourly ? '' : cnt(list.length, 'послуга', 'послуги', 'послуг') + ', '}${approx ? 'від ' : ''}${money(low, biz.currency)}` : crew ? 'Оберіть послугу для кожного' : hourly ? all.length > 1 ? 'Можна кілька одночасно' : 'Натисніть картку вище' : 'Можна кілька за один візит'}</div></div><Btn disabled={!ready} style="padding:0 20px 0 28px" onClick={() => { setNote(null); to(2); }}>Далі<Icon n="next" s={20} /></Btn></div></div>}</>}
 
       {real === 2 && <><Head back={() => backTo(1)} title={team.length && !solo ? 'Майстер і час' : 'День і час'} count="2 з 3" focus />
         <div class={cx('body', dir)}>
           {note && <p class="note warn" role="alert" style="margin-bottom:16px"><Icon n="clock" s={20} /><span>{note}</span></p>}
+          {crew && <><Segmented label="Як записати" value={row ? 'row' : 'same'} options={[['same', 'Усі одночасно'], ['row', 'По черзі']]} onChange={v => { setRow(v === 'row'); setSlot(null); setDay(null); }} />{!row && sl.nearest(today) === null && <p class="note warn" role="status" style="margin-top:12px"><Icon n="users" s={20} /><span>Одночасно не виходить: стільки вільних майстрів немає. <button type="button" class="lnk" onClick={() => { setRow(true); setSlot(null); setDay(null); }}>Записати по черзі</button></span></p>}<div style="height:16px" /></>}
           <StepHints {...{ hints, biz, team, list, who, sl, slot, today }} pickWho={w => { setWho(w); setSlot(null); }} pickSlot={s => { setSlot(s); setDay(s.local.slice(0, 10)); setNote(null); }} />
-          {team.length > 0 && !solo && <StaffPick biz={biz} list={list} team={team} dur={sel} who={who} onPick={w => { setWho(w); setSlot(null); }} />}
+          {team.length > 0 && !solo && !(crew && !row) && <StaffPick biz={biz} list={list} team={team} dur={sel} who={who} onPick={w => { setWho(w); setSlot(null); }} />}
           <TimePick biz={biz} sl={sl} today={today} last={last} day={day} setDay={setDay} slot={slot} setSlot={s => { setSlot(s); if (s) { setDay(s.local.slice(0, 10)); setNote(null); } }} need={len(mins)} others={who !== 'any' ? () => { setWho('any'); setSlot(null); } : null} change={() => backTo(1)} />
-          <WaitJoin biz={biz} items={items} list={list} who={who} day={day} today={today} last={last} sl={sl} f={f} setF={setF} />
+          {!crew && !(hourly && same) && <WaitJoin biz={biz} items={items} list={list} who={who} day={day} today={today} last={last} sl={sl} f={f} setF={setF} />}
         </div>
-        <div class="bar"><div class="line" style="min-height:64px">{slot && pick && <span class="av" aria-hidden="true" style={{ width: 48, height: 48, fontSize: 16, background: ['var(--lil)', 'var(--blu)', 'var(--lil2)', 'var(--blu2)', 'var(--mut)'][biz.staff.indexOf(pick) % 5] }}>{pick.name.split(/\s+/).slice(0, 2).map(x => x[0]).join('')}{pick.photo && <Face photo={pick.photo} />}</span>}<div class="grow" aria-live="polite" style={{ paddingLeft: slot && pick ? 0 : 4 }}><div class="t1 cut">{slot ? `${slot.local.slice(11)}, ${money(slot.total, biz.currency)}` : 'Оберіть час'}</div><div class="sm cut" style="margin-top:2px">{slot ? pick ? who === 'any' && !solo ? 'Вас прийме ' + pick.name.split(/\s+/)[0] : pick.name : slot.staff.length > 1 ? cnt(slot.staff.length, 'майстер', 'майстри', 'майстрів') + ' по черзі' : many : many}</div><div class="xs dim cut">{slot ? [levelName(pick), 'до ' + endOf(slot)].filter(Boolean).join(', ') : len(mins)}</div></div><Btn disabled={!slot} style="padding:0 20px 0 28px" onClick={() => to(3)}>Далі<Icon n="next" s={20} /></Btn></div></div></>}
+        <div class="bar"><div class="line" style="min-height:64px">{slot && pick && <span class="av" aria-hidden="true" style={{ width: 48, height: 48, fontSize: 16, background: ['var(--lil)', 'var(--blu)', 'var(--lil2)', 'var(--blu2)', 'var(--mut)'][biz.staff.indexOf(pick) % 5] }}>{pick.name.split(/\s+/).slice(0, 2).map(x => x[0]).join('')}{pick.photo && <Face photo={pick.photo} />}</span>}<div class="grow" aria-live="polite" style={{ paddingLeft: slot && pick ? 0 : 4 }}><div class="t1 cut">{slot ? `${slot.local.slice(11)}, ${money(slot.total, biz.currency)}` : 'Оберіть час'}</div><div class="sm cut" style="margin-top:2px">{slot ? pick ? who === 'any' && !solo ? 'Вас прийме ' + pick.name.split(/\s+/)[0] : pick.name : slot.staff.length > 1 ? cnt(slot.staff.length, 'майстер', 'майстри', 'майстрів') + (same ? ' одночасно' : ' по черзі') : many : many}</div><div class="xs dim cut">{slot ? [levelName(pick), 'до ' + endOf(slot)].filter(Boolean).join(', ') : len(mins)}</div></div><Btn disabled={!slot} style="padding:0 20px 0 28px" onClick={() => to(3)}>Далі<Icon n="next" s={20} /></Btn></div></div></>}
 
       {real === 3 && <><Head back={() => backTo(2)} label="Назад до вибору часу" title="Майже готово" count="3 з 3" focus />
-        <Contacts biz={biz} friend={friend} hints={hints} f={f} setF={setF} slot={slot} setSlot={setSlot} items={items} rent={hourly} pin={pick && who === 'any' ? pick.id : null} dir={dir} finish={finish} lost={lost} reload={reload} drop={() => sl.dropAll()} /></>}
+        <Contacts biz={biz} friend={friend} hints={hints} f={f} setF={setF} slot={slot} setSlot={setSlot} items={items} rent={hourly} note={cancelNote(biz, slot, kit?.hours?.(list))} crew={crew ? `Прийдуть ${ppl}: ${list.map(s => s.name).join(', ')}` : ''} pin={pick && who === 'any' ? pick.id : null} dir={dir} finish={finish} lost={lost} reload={reload} drop={() => sl.dropAll()} /></>}
     </div>
   </div>;
 }
@@ -123,19 +134,20 @@ function Summary({ biz, slot, pick, list, sel, dir, fee = () => 0 }) {
   const i = pick ? biz.staff.indexOf(pick) : 0, prices = list.map(s => fromPrice(biz, s, sel[s.id], pick)), one = list.length === 1 && !clean;
   return <section class={cx('sum', dir)} aria-label="Ваш вибір">{isPhoto(biz.cover) ? <Photo src={photoUrl(biz.cover)} /> : <Flower size={520} turn={18} />}
     <div class="row" style="align-items:flex-end;justify-content:space-between;gap:12px"><div><p class="sm d2">{full(slot.local)}</p><p class="hr">{slot.local.slice(11)}</p></div><p class="sm d2" style="margin-bottom:4px">до {endOf(slot)}</p></div>
-    <div style="margin-top:18px">{pick ? <Who name={pick.name} photo={pick.photo} i={i} bg="var(--card)" sub={[levelName(pick), biz.name].filter(Boolean).join(', ')} dim="var(--ti2)" /> : <><div class="t2">{biz.name}</div><div class="sm d2">{slot.staff.length > 1 ? 'Кожну послугу виконає вільний майстер' : biz.locations?.[0]?.address || ''}</div></>}</div>
-    <div class="col" style="margin-top:16px;border-top:1px solid var(--card);padding-top:12px;gap:6px">{list.map(s => <div class="ln" key={s.id}><span>{s.name}{range(s) ? ', ' + len(sel[s.id]) : ''}</span>{one ? <span>{money(slot.total, biz.currency)}</span> : clean > 0 && list.length === 1 && <span>{money(slot.total - clean, biz.currency)}</span>}</div>)}{clean > 0 && <div class="ln"><span>Прибирання</span><span>{money(clean, biz.currency)}</span></div>}{!one && <div class="ln t1" style="margin-top:4px;font-size:18px;line-height:24px"><span>Разом</span><span>{money(slot.total, biz.currency)}</span></div>}</div>
+    <div style="margin-top:18px">{pick ? <Who name={pick.name} photo={pick.photo} i={i} bg="var(--card)" sub={[levelName(pick), biz.name].filter(Boolean).join(', ')} dim="var(--ti2)" /> : <><div class="t2">{biz.name}</div><div class="sm d2">{slot.staff.length > 1 ? 'Кожну послугу зробить вільний майстер' : biz.locations?.[0]?.address || ''}</div></>}</div>
+    <div class="col" style="margin-top:16px;border-top:1px solid var(--card);padding-top:12px;gap:6px">{list.map((s, i) => <div class="ln" key={i}><span>{s.name}{range(s) ? ', ' + len(sel[s.id]) : ''}</span>{one ? <span>{money(slot.total, biz.currency)}</span> : clean > 0 && list.length === 1 && <span>{money(slot.total - clean, biz.currency)}</span>}</div>)}{clean > 0 && <div class="ln"><span>Прибирання</span><span>{money(clean, biz.currency)}</span></div>}{!one && <div class="ln t1" style="margin-top:4px;font-size:18px;line-height:24px"><span>Разом</span><span>{money(slot.total, biz.currency)}</span></div>}</div>
   </section>;
 }
 
 /** stay (лише проживання): {p, fail(e), agree}: замість create_booking викликаємо create_stay */
-export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pin, dir, finish, lost, reload, drop, stay, rent }) {
+export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pin, dir, finish, lost, reload, drop, stay, rent, cls, top, note, crew }) {
   const [tried, setTried] = useState(false), [err, setErr] = useState(null), [price, setPrice] = useState(null), key = useRef({}), busy = useRef(false), need = biz.contact_required, by = need === 'any' ? f.by : need, [ask, setAsk] = useState(false), trap = useRef();
   // Заклад увімкнув підтвердження пошти: спершу код із листа, потім запис. Хто вже ввійшов, код не вводить
-  const prove = biz.verify && !(acct && getSession()), mailMust = prove && !getSession();
+  const [must, setMust] = useState(false), prove = (biz.verify || must) && !(acct && getSession()), mailMust = prove && !getSession();
   const nameE = f.name.trim().length > 1 ? '' : f.name.trim() ? 'Імʼя закоротке, напишіть повністю' : 'Напишіть, як до вас звертатися', phE = by === 'phone' ? phoneErr(f.phone) : '', emE = by === 'email' || mailMust || f.email.trim() ? mailErr(f.email) : '', put = p => { setErr(null); setF(x => ({ ...x, ...p })); };
   const join = async () => { await rpc('register_customer', { p_name: f.name.trim(), p_phone: by === 'phone' ? phoneFull(f.phone) : null, p_email: getSession()?.user?.email || null }); acct = true; };
-  const send = async () => {
+  const again = useRef(); useEffect(() => { warm(biz.id).catch(() => {}); }, []);
+  const send = again.current = async () => {
     if (busy.current) return;
     const ceE = biz.extra?.cert && certErr(f);
     if (nameE || phE || emE || ceE || !f.agree) { setTried(true); setTimeout(() => document.getElementById(nameE ? 'name' : phE ? 'phone' : emE ? 'email' : ceE ? 'cert' : 'agree')?.focus(), 0); return; }
@@ -145,26 +157,26 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
     const client = { name: f.name.trim(), ...(by === 'phone' && { phone: phoneFull(f.phone) }), ...(f.email.trim() && { email: f.email.trim().toLowerCase(), ...(f.promo && { promo: true }) }), ...plusClient(biz, f, friend) };
     // Один ключ на одну спробу: повтор після обриву звʼязку поверне той самий запис, а не створить другий
     const post = async its => {
-      const a = { p_business_id: biz.id, p_client: client, p_items: its, p_start: slot.at, p_expected_total: slot.total, p_comment: f.comment.trim() || null }, sig = JSON.stringify([client, its, slot.at, stay?.p]);
+      const a = { p_business_id: biz.id, p_items: its, p_start: slot.at, p_expected_total: slot.total, p_comment: [crew, f.comment.trim()].filter(Boolean).join('. ').slice(0, 500) || null }, sig = JSON.stringify([client, its, slot.at, slot.total, stay?.p, cls?.wait]);
       if (stay) { delete a.p_items; delete a.p_start; a.p = { ...stay.p, agree: true }; }
       if (key.current.sig !== sig) key.current = { sig, k: uid() };
-      const run = () => call(stay ? 'create_stay' : 'create_booking', { ...a, p_idempotency_key: key.current.k });
-      try { return await run(); } catch (e) { if (e.code === 'IDEMPOTENCY_MISMATCH') { key.current.k = uid(); return run(); } if (e.code !== 'OFFLINE' && !(e.status >= 500)) throw e; await new Promise(r => setTimeout(r, 1200)); return run(); }
+      const run = async () => { const p_client = { ...client, human: await warm(biz.id) }, k = key.current.k; return cls ? cls.run(p_client, k, slot.total) : call(stay ? 'create_stay' : 'create_booking', { ...a, p_client, p_idempotency_key: k }); };
+      try { return await run(); } catch (e) { if (e.code === 'HUMAN') { spent(); return run(); } if (e.code === 'IDEMPOTENCY_MISMATCH') { key.current.k = uid(); return run(); } if (e.code !== 'OFFLINE' && !(e.status >= 500)) throw e; await new Promise(r => setTimeout(r, 1200)); return run(); }
     };
     try {
       let v; try { v = await post(pin ? items.map((x, i) => biz.services.find(s => s.id === x.service_id)?.staff.length ? { ...x, staff_ids: [pin] } : x) : items); } catch (e) { if (!pin || e.code !== 'SLOT_TAKEN') throw e; v = await post(items); }   // «будь-хто»: показаного майстра зайняли, але є інший
-      finish(v);
+      spent(); finish(v);
     } catch (e) {
-      if (stay?.fail(e)) return;
+      if ((stay || cls)?.fail(e)) return;
       if (TIME_ERR.includes(e.code)) { drop(); lost(2, errVy(e) + '. Оберіть, будь ласка, інший: ваші контакти збережено.'); }
       else if (SETUP_ERR.includes(e.code)) { drop(); reload(); lost(1, errVy(e) + '.'); }
       else if (e.code === 'PRICE_CHANGED' && +e.detail > 0) { drop(); setPrice(slot.total); setSlot({ ...slot, total: +e.detail }); reload(); }
       else if (e.code === 'BAD_INPUT') { setTried(true); setErr(/phone/.test(e.detail) ? 'Перевірте номер телефону.' : /email/.test(e.detail) ? 'Перевірте адресу пошти.' : 'Перевірте введені дані.'); }
-      else { if (e.code === 'VERIFY_REQUIRED') { acct = false; reload(); } setErr(errVy(e) + '.'); }
+      else { if (e.code === 'VERIFY_REQUIRED') { acct = false; setMust(true); spent(); setErr(mailErr(f.email) ? 'Щоб підтвердити, що це ви, вкажіть пошту: надішлемо на неї код.' : null); setTimeout(() => again.current(), 60); return; } setErr(errVy(e) + '.'); }
     } finally { busy.current = false; }
   };
   const show = tried, mailF = <Field2 id="email" icon={<Mark n="mail" ok={!mailErr(f.email)} a={by === 'phone' ? 'var(--lem)' : 'var(--blu)'} />} label={by === 'phone' && !mailMust ? 'Пошта, необовʼязково' : 'Електронна пошта'} type="email" inputMode="email" autoComplete="email" placeholder={mailMust ? 'На неї прийде код' : by === 'phone' ? 'Для підтвердження' : 'name@example.com'} value={f.email} onInput={v => put({ email: v })} error={show && emE} />;
-  return <><form class={cx('body', dir)} onSubmit={e => { e.preventDefault(); document.getElementById('send')?.click(); }} noValidate>
+  return <><form class={cx('body', dir)} onSubmit={e => { e.preventDefault(); document.getElementById('send')?.click(); }} noValidate>{top}
     {price != null && <p class="note warn" role="alert" style="margin:0 0 12px"><Icon n="card" s={20} /><span>Поки ви {stay || rent ? 'бронювали' : 'записувалися'}, ціна змінилася: було {nb(money(price, biz.currency))}, тепер {nb(money(slot.total, biz.currency))}. Якщо все гаразд, натисніть «{stay || rent ? 'Забронювати' : 'Записатися'}» ще раз.</span></p>}
     <FriendNote biz={biz} friend={friend} hints={hints} />
     <div class="form" style="margin-top:var(--ft,0)">
@@ -173,18 +185,19 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
         {by === 'phone' && <Phone icon={<Mark n="phone" ok={!phoneErr(f.phone)} a="var(--blu)" />} value={f.phone} onChange={v => put({ phone: v })} error={show && phE} />}
         {by === 'email' && mailF}</div>
       {by === 'phone' && mailF}
-      <Field2 id="note" icon={<Mark n="edit" ok={!!f.comment.trim()} a="var(--lil2)" />} as="textarea" rows={Math.min(5, Math.max(1, Math.ceil(f.comment.length / 34)))} maxLength={500} label="Коментар, необовʼязково" placeholder={!stay && !rent && biz.staff.length ? 'Що варто знати майстру' : 'Що варто знати закладу'} value={f.comment} onInput={v => put({ comment: v })} />
+      {!cls && <Field2 id="note" icon={<Mark n="edit" ok={!!f.comment.trim()} a="var(--lil2)" />} as="textarea" rows={Math.min(5, Math.max(1, Math.ceil(f.comment.length / 34)))} maxLength={500} label="Коментар, необовʼязково" placeholder={!stay && !rent && biz.staff.length ? 'Що варто знати майстру' : 'Що варто знати закладу'} value={f.comment} onInput={v => put({ comment: v })} />}
       <CertField biz={biz} f={f} put={put} show={show} />
     </div>
     <label class={cx('ok', show && !f.agree && 'bad')} style="margin-top:8px"><input id="agree" type="checkbox" checked={f.agree} onChange={e => put({ agree: e.currentTarget.checked })} aria-invalid={show && !f.agree || undefined} /><i><Icon n="check" s={18} w={2.2} /></i><span>{stay?.agree || 'Погоджуюся на обробку моїх даних.'} <a class="lnk" href={EMBED ? BASE + '#privacy' : '#privacy'} {...(EMBED ? outside : {})}>{stay ? 'обробкою моїх даних' : 'Докладніше'}</a></span></label>
     {show && !f.agree && <p class="err" role="alert" style="padding:0 4px 0 42px">Поставте позначку: без згоди ми не можемо зберегти {stay || rent ? 'бронювання' : 'запис'}</p>}
     <PromoAgree f={f} put={put} />
-    <PayNote biz={biz} total={slot.total} stay={!!stay} />
+    {!cls?.wait && <PayNote biz={biz} total={slot.total} stay={!!stay} />}
+    {(note || cls && !cls.wait && cancelNote(biz, slot, null, cls.course)) && <p class="note" style="margin-top:12px"><Icon n="clock" s={20} /><span>{note || cancelNote(biz, slot, null, cls.course)}</span></p>}
     {!stay && <Clock tz={biz.tz} at={slot.at} />}
     <input ref={trap} type="checkbox" name="confirm_all" tabIndex={-1} aria-hidden="true" style="position:absolute;left:-9999px;opacity:0" />
     <button type="submit" hidden />
   </form>
-  <div class="bar">{err && <p class="err" role="alert" style="padding:0 4px 12px;text-align:center">{err}</p>}<Btn id="send" class="full" onClick={send}>{(stay || rent ? 'Забронювати' : 'Записатися') + (prepaySum(biz, slot.total) ? ' й сплатити' : '')}</Btn><p class="sm dim" style="margin-top:10px;text-align:center">{mailMust ? 'Надішлемо код на пошту, щоб підтвердити ' + (stay || rent ? 'бронювання' : 'запис') : prepaySum(biz, slot.total) ? 'Далі відкриється оплата' : 'Без реєстрації й передоплати'}</p></div>
+  <div class="bar">{err && <p class="err" role="alert" style="padding:0 4px 12px;text-align:center">{err}</p>}<Btn id="send" class="full" onClick={send}>{cls?.wait ? 'Стати в чергу' : (stay || rent ? 'Забронювати' : 'Записатися') + (prepaySum(biz, slot.total) ? ' й сплатити' : '')}</Btn><p class="sm dim" style="margin-top:10px;text-align:center">{mailMust ? 'Надішлемо код на пошту, щоб підтвердити ' + (stay || rent ? 'бронювання' : 'запис') : prepaySum(biz, slot.total) && !cls?.wait ? 'Далі відкриється оплата' : 'Без реєстрації й передоплати'}</p></div>
   {ask && <Verify mail={f.email.trim().toLowerCase()} onClose={() => setAsk(false)} onDone={async () => { await join(); setAsk(false); await send(); }} />}</>;
 }
 
