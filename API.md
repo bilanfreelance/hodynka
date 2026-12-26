@@ -213,3 +213,29 @@ line   = {t,n,price|null,sum,kind:'night'|'weekend'|'season'|'guest'|'clean'|'pa
 **Пакет у замовленнях.** Те, що вже входить у пакет, вдруге не продаємо: `addons[].packed` (скільки з пакета), `left` це враховує, більше дає `ADDON_MAX`. `stay_more.pack_left` як у `stay.pack_left` нижче; перша година з пакета коштує 0.
 **Нові помилки:** QR_OLD, QR_SESSION, ADDON_MAX, EXTEND_OFF, LATE_OFF, TOO_MANY_ORDERS, ASK_DONE.
 **Компонент:** `<StayMore id token changed />` з `src/web/qr/more.jsx`; `token` порожній, якщо гість увійшов у кабінет.
+
+# Версія 2.1
+
+## Оренда подобово й погодинно (023_rent)
+- `units[]` у налаштуваннях: один обʼєкт = один ресурс. Якщо він здається і на ночі, і на години, це два рядки з однаковим `resource_id` і взаємним `pair`; накласти їх неможливо. `week` свої години обʼєкта (також через північ), null = як у закладу.
+- `businesses.setup` перші кроки нового закладу (null = пройдено), `daily_limit` денна межа онлайн-записів (null = без межі).
+- `visit_yes(p_visit_id, p_token)` «Так, буду» з листа (`#v=<id>.<token>&y=1`); у календарі візит має `yes: true`. Перенесення часу позначку знімає.
+- `app_visit` віддає `manage`: посилання клієнта для готового SMS (`visitUrl` у shared/config.js).
+
+## Групові заняття, курси, змінний графік, кілька людей (024_class)
+- Послуга з `is_class`, `seats`, `min_people`; розклад `save_class_plan(p_business_id, {service_id, kind: weekly|once|course, days: [{d,t}], from, until?, lessons?, price?, name?, capacity?, staff_id?, room_id?, dry?})`. `dry` лише показує накладки.
+- `class_change(p_session_id, p, p_scope one|next)`, `class_cancel`, `app_class`, `app_calendar.classes[]`. Гість: `book_class_seat` (`waitlist` = черга), `book_course` (одна оплата за все, пізніше приєднання дешевше), `class_move`.
+- `save_cycle(p_business_id, p_resource_id, {from, days: [[["09:00","21:00"]], [], …]} | null)`; у налаштуваннях `business.cycles`.
+- Кілька людей: один запис, у кожного своя послуга, `parallel: true` = одночасно. `visit_drop_item` прибирає одну людину.
+
+## Захист, заробіток, перетягування (025_guard2)
+- `human_task(p_business_id)` → `{t, bits}`; розвʼязок у `p_client.human` (src/web/human.js). Перевірка діє лише для запитів ззовні (є адреса мережі).
+- Хвиля записів: `business.flood`, `app_flood`, `flood_cancel`, `flood_ok`; поки вона триває, сторінка просить код із пошти.
+- `my_pay` майстер бачить лише свій заробіток. `visit_drag(p_visit_id, p_new_start, p_from, p_to, p_expected_version, p_allow_outside_hours)` новий час і майстер одним кроком.
+- `p_client.lang = 'en'` → `internal.mail.lang` → листи англійською.
+
+## Друга мова сторінки запису
+`src/web/lang.js` підставляє англійський текст перед показом за словником `src/web/en.json` (окремий файл `en-<відбиток>.js`, вантажиться лише для English). Новий український рядок треба додати в en.json, інакше він лишиться українським. Для тексту, який написав заклад чи клієнт, став `translate="no"`.
+
+## Міст Android
+`pickContact()` відкриває телефонну книгу, відповідь у `window.__contact({name, phone} | null)`. Дозволів не потребує.
