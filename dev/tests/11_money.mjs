@@ -161,7 +161,7 @@ export default async t => {
 
   await section('Видалення акаунта стирає фінанси', async () => {
     const D = await biz('gone@test.ua', 'gone'), r = await one(`select id from resources where business_id=$1 and kind='staff'`, [D.id]); await rpc(D.u, 'save_expense', { p_business_id: D.id, p: { amount: 5, category: 'rent', date: today } }); await rpc(D.u, 'save_pay_rule', { p_resource_id: r, p: { percent: 5, fixed: 5, month: M } }); await rpc(D.u, 'add_pay_entry', { p_resource_id: r, p: { kind: 'bonus', amount: 1, month: M, date: M } });
-    await rpc(D.u, 'delete_my_account'); eq(await one('select (select count(*) from expenses where business_id=$1) + (select count(*) from pay_rules where business_id=$1) + (select count(*) from pay_entries where business_id=$1)', [D.id]), 0, 'нічого не лишилось');
+    await rpc(D.u, 'delete_my_account'); await q(`select internal.empty_trash('0')`); eq(await one('select (select count(*) from expenses where business_id=$1) + (select count(*) from pay_rules where business_id=$1) + (select count(*) from pay_entries where business_id=$1)', [D.id]), 0, 'нічого не лишилось');
   });
 
   await section('Швидкість: аналітика й гроші на 3000 візитів за місяць', async () => {

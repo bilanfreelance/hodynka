@@ -120,7 +120,7 @@ export default async t => {
 
   await section('Очікування і повернення: видалення акаунта стирає сліди', async () => {
     const s = (await rpc(BOSS2, 'app_config', { p_business_id: other })).services.find(x => x.active); await q(`update businesses set waitlist_on=true where id=$1`, [other]); await rpc(BOSS2, 'save_wait', { p_business_id: other, p: { name: 'Секретна Людина', phone: '0501239988', items: it(s), from: today, to: add(today, 3) } });
-    const c = await one(`insert into clients (business_id,name,promo_at,promo_email) values ($1,'К',now(),'sec12@x.ua') returning id`, [other]); await rpc(BOSS2, 'lapsed_mark', { p_client_id: c, p_kind: 'mute' }); await rpc(BOSS2, 'delete_my_account');
+    const c = await one(`insert into clients (business_id,name,promo_at,promo_email) values ($1,'К',now(),'sec12@x.ua') returning id`, [other]); await rpc(BOSS2, 'lapsed_mark', { p_client_id: c, p_kind: 'mute' }); await rpc(BOSS2, 'delete_my_account'); await q(`select internal.empty_trash('0')`);
     eq([await one('select count(*) from waitlist where business_id=$1', [other]), await one('select count(*) from returns where business_id=$1', [other]), await one('select promo_email from clients where id=$1', [c])], [0, 0, null], 'нічого не лишилося');
   });
 };

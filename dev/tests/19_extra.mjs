@@ -15,7 +15,7 @@ export default async t => {
   const RECEPT = await newUser('recept19@test.ua'), ADMIN = await newUser('admin19@test.ua'); for (const [u, r] of [[RECEPT, 'receptionist'], [ADMIN, 'admin']]) { await q(`insert into users (id,name) values ($1,$2)`, [u, r]); await q(`insert into memberships (business_id,user_id,role) values ($1,$2,$3)`, [B, u, r]); }
 
   await section('Додатково: вимкнено за замовчуванням, права', async () => {
-    eq(await ex(), { friend_on: false, friend_percent: 10, google: null, insta: null, point: null, point_old: false, telegram: null }, 'налаштування порожні');
+    eq(await ex(), { friend_on: false, friend_percent: 10, google: null, insta: null, mail: null, point: null, point_old: false, telegram: null, tg: null, viber: null }, 'налаштування порожні');
     const p = await pub(); eq([p.friend, p.telegram, p.point, p.google, p.insta], [undefined, undefined, undefined, undefined, undefined], 'на сторінці нічого нового');
     const v = await book(); eq(await rpc(null, 'my_extra', v.a), { code: null, percent: null, ready: null, telegram: false }, 'клієнтові теж'); await err(rpc(null, 'tg_code', v.a), 'TELEGRAM_OFF', 'бота немає');
     for (const f of ['my_extra', 'tg_code']) { await err(rpc(null, f, { ...v.a, p_token: 'x' }), 'NOT_FOUND', f + ': чужий токен'); await err(rpc(MARTA, f, { p_visit_id: v.id }), 'NOT_FOUND', f + ': сторонній'); await err(rpc(OLENA, f, { p_visit_id: v.id }), 'NOT_FOUND', f + ': команда не клієнт'); }
@@ -150,7 +150,7 @@ export default async t => {
 
   await section('Додатково: видалення бізнесу стирає сліди', async () => {
     const u = await newUser('gone19@test.ua'), b = (await rpc(u, 'create_business', { p_name: 'Тимчасовий', p_slug: 'tymchas-19' }).catch(e => ({ e }))); if (b.e) return ok(false, 'create_business', b.e.message); const id = b.id || b.business_id;
-    await rpc(u, 'save_business', { p_business_id: id, p: { address: 'Київ', extra: { friend_on: true, insta: 'https://instagram.com/x', point: { lat: 50, lng: 30 } } } }); await rpc(u, 'delete_my_account'); eq([await one('select count(*) from internal.extra where business_id=$1', [id]), await one('select count(lat) from locations where business_id=$1', [id])], [0, 0], 'налаштувань і точки немає');
+    await rpc(u, 'save_business', { p_business_id: id, p: { address: 'Київ', extra: { friend_on: true, insta: 'https://instagram.com/x', point: { lat: 50, lng: 30 } } } }); await rpc(u, 'delete_my_account'); await q(`select internal.empty_trash('0')`); eq([await one('select count(*) from internal.extra where business_id=$1', [id]), await one('select count(lat) from locations where business_id=$1', [id])], [0, 0], 'налаштувань і точки немає');
   });
   await q(`update businesses set max_advance_days=200 where id=$1`, [B]);
 };
