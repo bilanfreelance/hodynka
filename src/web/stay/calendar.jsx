@@ -45,8 +45,8 @@ export function RangeCal({ days, from, to, set, today, last, cur, any, one }) {
   const cell = d => {
     const n = days.day(d), p = past(d), s = d === from, e = d === to, o = out(d), taken = !p && n?.free === false, mid = from && tail && d > from && d < tail;
     return <div role="gridcell" key={d} class={cx('sc', s && tail && 's', (e || !to && d === tail) && 'e', mid && 'm')} aria-selected={s || e || !!mid}><button type="button" data-d={d} tabIndex={d === tab ? 0 : -1} aria-disabled={p || taken && !o || undefined}
-      class={cx((s || e) && 'on', p && 'past', taken && (o ? 'out' : 'no'))} aria-label={[full(d), s && 'приїзд', e && 'виїзд', p ? 'недоступно' : taken ? o ? 'можна виїхати' : 'зайнято' : n?.price != null && `${any ? 'від ' : ''}${money(n.price, cur)} за ніч`, !p && !taken && n?.min > 1 && 'від ' + (n.min + ' ночей')].filter(Boolean).join(', ')}
-      onClick={() => pick(d)} onKeyDown={x => keys(x, d)} onMouseEnter={() => open && setOver(d)}><b>{dayNum(d)}</b><small>{!p && !taken && n?.price != null ? n.price.toLocaleString('uk-UA') : ''}</small></button></div>;
+      class={cx((s || e) && 'on', p && 'past', taken && (o ? 'out' : 'no'))} aria-label={[full(d), s && 'приїзд', e && 'виїзд', p ? 'недоступно' : taken ? o ? 'можна виїхати' : 'зайнято' : n?.price > 0 && `${any ? 'від ' : ''}${money(n.price, cur)} за ніч`, !p && !taken && n?.min > 1 && 'від ' + (n.min + ' ночей')].filter(Boolean).join(', ')}
+      onClick={() => pick(d)} onKeyDown={x => keys(x, d)} onMouseEnter={() => open && setOver(d)}><b>{dayNum(d)}</b><small>{!p && !taken && n?.price > 0 ? n.price.toLocaleString('uk-UA') : ''}</small></button></div>;
   };
   const busy = shown.some(x => { const c = days.month(x); return !c.by && !c.e; }), bad = shown.map(x => days.month(x)).find(c => c.e && !c.by);
   const need = open && days.day(from)?.min;
