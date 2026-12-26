@@ -6,7 +6,8 @@ import { cnt, dm, dur, full, money, relDay, time } from '../../shared/dates.js';
 export const glyph = (n, or = 'plus') => ICONS[n] ? n : or;
 const newKey = () => uid().slice(0, 32);
 const nights = n => cnt(n, 'ніч', 'ночі', 'ночей'), TONE = ['var(--lem)', 'var(--lil)', 'var(--blu)'];
-const PER = { once: '', night: ' за ніч', guest: ' з гостя', guest_night: ' з гостя за ніч' };
+import { perPiece } from '../../shared/piece.js'; import { MEALS, MealDays, chosen, portions } from '../../shared/meals.jsx';
+const PER = { once: '', night: ' за добу', guest: ' з гостя', guest_night: ' з гостя за добу' }; const per = x => x.meal ? ` за порцію, о ${x.serve}` : x.piece ? ' ' + perPiece(x.piece) : PER[x.per];
 const STATE = {
   extend: { new: ['Чекаємо на відповідь', 'Дати поки не тримаємо за вами. Щойно заклад підтвердить, вони ваші.'], yes: ['Підтверджено', 'Проживання продовжено, доплата вже в бронюванні.'], no: ['Не вийде', 'Ваше бронювання лишилося без змін.'], gone: ['Уже зайнято', 'Поки чекали на відповідь, ці дати забронювали. Ваше бронювання без змін.'] },
   late: { new: ['Чекаємо на відповідь', 'Поки заклад не підтвердив, діє звичайний час виїзду.'], yes: ['Підтверджено', 'Можна не поспішати, доплата вже в бронюванні.'], no: ['Не вийде', 'Час виїзду лишився той самий.'], gone: ['Уже не вийде', 'Поки чекали на відповідь, час зайняли. Час виїзду той самий.'] },
@@ -31,9 +32,16 @@ function useQuote(args, p) {
 const Lines = ({ q, c }) => q?.lines?.length > 0 && <div class="qm-l">{q.lines.map((l, i) => <div key={i}><span>{l.t}{l.n > 1 && l.price != null && <span class="dim"> {l.n} × {money(l.price, c)}</span>}</span><b>{l.sum < 0 ? '−' : ''}{money(Math.abs(l.sum), c)}</b></div>)}</div>;
 const Pay = () => <p class="sm dim" style="margin:12px 4px 0;line-height:20px">Сума додасться до бронювання. Оплата на місці.</p>;
 
+/** Їжа під час проживання: лише дні, коли її ще встигнуть подати, і не більше порцій, ніж людей */
+function Meal({ x, d, args, done, close }) {
+  const [on, setOn] = useState(null), [q, set] = useState(null), send = useAsk(d, args, done), days = x.days, l = chosen(days, on), most = Math.min(...l.map(y => y.left)), n = Math.min(q ?? most, most), k = n * l.length, sum = x.price * k, c = d.currency;
+  return <Sheet title={x.name} sub={money(x.price, c) + per(x)} onClose={close} footer={<Btn class="grow" onClick={async () => { if (await send({ kind: 'addon', id: x.id, qty: n, days: l.map(y => y.i) }, sum)) close(); }}>Замовити, {money(sum, c)}</Btn>}>
+    {most > 1 && <div class="qm-q"><span class="t2 grow">На скількох</span><Round icon="minus" label="Менше" disabled={n < 2} onClick={() => set(n - 1)} /><b aria-live="polite">{n}</b><Round icon="plus" label="Більше" disabled={n >= most} onClick={() => set(n + 1)} /></div>}
+    {days.length > 1 ? <div style="margin-top:12px"><MealDays name={x.name} days={days} on={on} set={setOn} /></div> : <p class="t2" style="margin:12px 4px 0">{full(days[0].d)}</p>}<p class="sm dim" style="margin:12px 4px 0">{portions(k)}</p><Pay /></Sheet>;
+}
 function Addon({ x, d, args, done, close }) {
   const [n, set] = useState(1), send = useAsk(d, args, done), sum = x.price * x.times * n, c = d.currency;
-  return <Sheet title={x.name} sub={money(x.price, c) + PER[x.per]} onClose={close} footer={<Btn class="grow" onClick={async () => { if (await send({ kind: 'addon', id: x.id, qty: n }, sum)) close(); }}>Замовити, {money(sum, c)}</Btn>}>
+  return <Sheet title={x.name} sub={money(x.price, c) + per(x)} onClose={close} footer={<Btn class="grow" onClick={async () => { if (await send({ kind: 'addon', id: x.id, qty: n }, sum)) close(); }}>Замовити, {money(sum, c)}</Btn>}>
     {x.left > 1 && <div class="qm-q"><span class="t2 grow">Скільки?</span><Round icon="minus" label="Менше" disabled={n < 2} onClick={() => set(n - 1)} /><b aria-live="polite">{n}</b><Round icon="plus" label="Більше" disabled={n >= x.left} onClick={() => set(n + 1)} /></div>}
     {x.times > 1 && <p class="sm dim" style="margin:12px 4px 0;line-height:20px">{x.per === 'guest' ? `На всіх гостей: ${x.times}.` : x.per === 'night' ? `За ${nights(x.times)}, що лишилися.` : `На ${cnt(d.stay.guests, 'гостя', 'гостей', 'гостей')} на всі ночі, що лишилися.`}</p>}<Pay /></Sheet>;
 }
@@ -83,7 +91,7 @@ export function StayMore({ id, token, changed, quiet }) {
     </div>}
     {goods > 0 && <><div class="sech"><h2 class="h2">Замовити</h2></div><div class="qm-g">
       {d.hours.map((x, i) => <Item key={x.unit_id} icon={glyph(x.kind, 'hourglass')} tone={TONE[i % 3]} title={x.name} sub={d.pack_left?.unit_id === x.unit_id ? `${dur(d.pack_left.min)} уже входить у пакет` : rate(x, c)} id={d.pack_left?.unit_id === x.unit_id ? 'qm-left' : undefined} onClick={() => open({ hour: x })} />)}
-      {d.addons.map((x, i) => <Item key={x.id} icon={glyph(x.icon)} tone={TONE[(i + d.hours.length) % 3]} title={x.name} sub={x.left > 0 ? money(x.price, c) + PER[x.per] : x.packed ? 'Уже входить у ваш пакет' : 'Уже замовлено все, що є'} disabled={!x.left} onClick={() => open({ addon: x })} />)}</div></>}
-    {sheet?.addon && <Addon x={sheet.addon} {...p} />}{sheet?.hour && <Hour x={sheet.hour} {...p} />}{sheet === 'extend' && d.days.length > 0 && <Extend {...p} />}{sheet === 'late' && lateFree.length > 0 && <Late {...p} />}
+      {d.addons.map((x, i) => <Item key={x.id} icon={glyph(x.icon, x.meal ? MEALS[x.meal][1] : 'plus')} tone={TONE[(i + d.hours.length) % 3]} title={x.name} sub={x.left > 0 ? money(x.price, c) + per(x) : x.packed ? 'Уже входить у ваш пакет' : 'Уже замовлено все, що є'} disabled={!x.left} onClick={() => open({ addon: x })} />)}</div></>}
+    {sheet?.addon && (sheet.addon.meal ? <Meal x={sheet.addon} {...p} /> : <Addon x={sheet.addon} {...p} />)}{sheet?.hour && <Hour x={sheet.hour} {...p} />}{sheet === 'extend' && d.days.length > 0 && <Extend {...p} />}{sheet === 'late' && lateFree.length > 0 && <Late {...p} />}
   </section>;
 }

@@ -39,10 +39,10 @@ export const STAY_TEXTS = {
   moved: (v, b) => `${hello(b)}Ваше бронювання змінено: ${stay(v)}. Якщо щось не підходить, напишіть нам.`,
   cancelled: (v, b) => `${hello(b)}На жаль, ваше бронювання (${stay(v)}) скасовано. Напишіть нам, підберемо інші дати.`,
 };
-export const WARN = { MIN_NIGHTS: q => `Зазвичай тут від ${q.min_nights} ${plural(q.min_nights, 'ночі', 'ночей', 'ночей')}`, TOO_MANY_GUESTS: (q, u) => `Тут уміщується ${upTo(u?.guests || 1).toLowerCase()}`, KIDS_NOT_ALLOWED: () => 'Тут приймають лише дорослих', PACKAGE_NIGHTS: () => 'Пакет розрахований на більше ночей', OUTSIDE_STAY: () => 'Обраний час поза датами проживання' };
+export const WARN = { MIN_NIGHTS: q => `Зазвичай тут від ${q.min_nights} ${plural(q.min_nights, 'ночі', 'ночей', 'ночей')}`, TOO_MANY_GUESTS: (q, u) => `Тут уміщується ${upTo(u?.guests || 1).toLowerCase()}`, PETS_NOT_ALLOWED: () => 'Тут без тварин', KIDS_NOT_ALLOWED: () => 'Тут приймають лише дорослих', PACKAGE_NIGHTS: () => 'Пакет розрахований на більше ночей', OUTSIDE_STAY: () => 'Обраний час поза датами проживання' };
 /** Стан місця одним рядком під назвою */
 export const UnitDot = ({ u, s = 44, i = 20 }) => <span class="av" aria-hidden="true" style={{ width: s, height: s, background: 'var(--lil)' }}><Icon n={ICON(u.kind)} s={i} /></span>;
-export const ICON = k => k === 'other' ? 'home' : k;
+export const ICON = k => k?.kind ? k.icon || ICON(k.kind) : k === 'other' ? 'home' : k;
 
 // ---------- ціна ----------
 const qty = l => l.kind === 'hour' ? dur(Math.round(l.n * 60)) : l.n;

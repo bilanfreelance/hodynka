@@ -106,11 +106,11 @@ export const STATES = { free: ['Вільно', 'check'], in: ['Живуть', 'u
  * Обʼєкт на карті: біле коло з іконкою, під ним назва й ціна. at = unit.map {x,y}; busy сіре; sel обране; hot підсвічене з картки; label назва, sub ціна чи стан.
  * Лише для власника: st (ключ STATES), lit (хтось живе: мʼяке світло довкола), puff (steam | smoke), broom, gift.
  */
-export const Pin = ({ at, icon, label, sub, name, sel, busy, hot, st, lit, puff, broom, gift, onClick, class: cls = '', ...p }) => {
+export const Pin = ({ at, icon, label, sub, name, sel, busy, hot, st, lit, puff, broom, gift, has, done, onClick, class: cls = '', ...p }) => {
   const [pop, set] = useState(0);
-  return <button type="button" class={['tr-pin', sel && 'on', busy && 'busy', hot && 'hot', lit && 'lit', st && 's-' + st, cls].filter(Boolean).join(' ')} style={{ left: at.x + '%', top: at.y + '%' }} aria-pressed={!!sel} aria-label={[name, st && STATES[st][0], sub].filter(Boolean).join(', ')} onClick={e => { set(x => x + 1); onClick?.(e); }} {...p}>
-    <span class="tr-b" key={pop} data-pop={pop > 0 || undefined}>{puff && <span class={'tr-puff ' + puff}><i /><i /><i /></span>}<span class="tr-dot"><Icon n={icon} s={22} /></span>{broom ? <span class="tr-bd broom"><Icon n="broom" s={14} /></span> : gift ? <span class="tr-bd gift"><Icon n="gift" s={14} /></span> : st && <span class="tr-bd"><Icon n={STATES[st][1]} s={12} w={2.4} /></span>}</span>
-    {label && <span class="tr-tag"><b>{label}</b>{sub && <small>{sub}</small>}</span>}</button>;
+  return <button type="button" class={['tr-pin', sel && 'on', busy && 'busy', done && 'done', hot && 'hot', lit && 'lit', st && 's-' + st, cls].filter(Boolean).join(' ')} style={{ left: at.x + '%', top: at.y + '%' }} aria-pressed={!!sel} aria-label={[name, st && STATES[st][0], sub].filter(Boolean).join(', ')} onClick={e => { set(x => x + 1); onClick?.(e); }} {...p}>
+    <span class="tr-b" key={pop} data-pop={pop > 0 || undefined}>{puff && <span class={'tr-puff ' + puff}><i /><i /><i /></span>}<span class="tr-dot"><Icon n={icon} s={22} /></span>{done ? <span class="tr-bd done"><Icon n="check" s={14} w={2.6} /></span> : broom ? <span class="tr-bd broom"><Icon n="broom" s={14} /></span> : gift ? <span class="tr-bd gift"><Icon n="gift" s={14} /></span> : st && <span class="tr-bd"><Icon n={STATES[st][1]} s={12} w={2.4} /></span>}</span>
+    {label && <span class="tr-tag"><b>{label}{has?.map(i => <Icon key={i} n={i} s={14} />)}</b>{sub && <small>{sub}</small>}</span>}</button>;
 };
 
 /** Кілька територій: яку показуємо. Обрали обʼєкт з іншої, то перемикаємось самі. → [карта, її код або null, перемикач] */

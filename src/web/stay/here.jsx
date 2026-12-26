@@ -12,6 +12,6 @@ export function Here({ biz, ids, title }) {
   const list = us.filter(u => u.map && u.map.m === m && !(u.by === 'hour' && us.some(x => x.id === u.pair && x.map)));
   return <section aria-label="Карта території"><div class="sech"><h2 class="h2">{title || `${main.name}: ви тут`}</h2></div><div class="su-m su-here"><Territory t={sheet} live photo={sheet.photo && photoUrl(sheet.photo)} many={list.length} keep={list.map(u => [u.map.x, u.map.y])} pins={list.map(u => ({ id: u.id, x: u.map.x, y: u.map.y, text: u.name }))}>
     {at => <>{path && <svg class="tr-way" viewBox="0 0 100 125" aria-hidden="true"><path d={line(path)} class="a" /><path d={line(path)} class="b" /></svg>}
-    {list.map(u => { const on = mine.some(x => x.id === u.id || x.id === u.pair || x.pair === u.id); return <Pin key={u.id} at={at(u)} icon={kindIcon(u.kind)} name={u.name} label={u.name} sel={on} class={on ? '' : 'faint'} tabIndex={on ? 0 : -1} />; })}</>}</Territory></div>
+    {list.map(u => { const on = mine.some(x => x.id === u.id || x.id === u.pair || x.pair === u.id); return <Pin key={u.id} at={at(u)} icon={kindIcon(u)} name={u.name} label={u.name} sel={on} class={on ? '' : 'faint'} tabIndex={on ? 0 : -1} />; })}</>}</Territory></div>
     {path && <p class="sm dim" style="margin:10px 4px 0">Пунктир показує шлях від вʼїзду</p>}</section>;
 }

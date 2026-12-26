@@ -5,11 +5,12 @@ import { store } from '../../shared/api.js'; import { money } from '../../shared
 import { BASE, EMBED, call, errVy, outside, visitUrl } from '../lib.js';
 
 const MARK = 'hdk.pay', FRESH = 9e5, mark = id => { const m = store.get(MARK); return m?.id === id && Date.now() - m.at < FRESH ? m : null; };
-export const prepaySum = (biz, total) => biz?.prepay_percent && biz.currency === 'UAH' && total > 0 ? Math.min(total, Math.ceil(total * biz.prepay_percent / 100)) : 0;
+/** parts: ціни окремих будиночків в одному бронюванні, частку кожного база округлює сама */
+export const prepaySum = (biz, total, parts) => parts?.length > 1 ? parts.reduce((s, x) => s + prepaySum(biz, x), 0) : biz?.prepay_percent && biz.currency === 'UAH' && total > 0 ? Math.min(total, Math.ceil(total * biz.prepay_percent / 100)) : 0;
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** Перед кнопкою «Записатися»: скільки треба сплатити зараз. biz.prepay_percent */
-export const PayNote = ({ biz, total, stay }) => { const now = prepaySum(biz, total), rest = total - now; return now > 0 && <div class="note" style="margin-top:12px"><Icon n="card" s={20} /><span>Щоб підтвердити {stay ? 'бронювання' : 'запис'}, треба сплатити {money(now)} онлайн.{rest > 0 && ` Решту ${money(rest)} на місці.`}<span class="pay-s">На оплату буде 20 хвилин, {stay ? 'ці дати' : 'цей час'} ми потримаємо за вами. Якщо плани зміняться, про повернення грошей домовляйтеся із закладом.</span></span></div>; };
+export const PayNote = ({ biz, total, parts, stay }) => { const now = prepaySum(biz, total, parts), rest = total - now; return now > 0 && <div class="note" style="margin-top:12px"><Icon n="card" s={20} /><span>Щоб підтвердити {stay ? 'бронювання' : 'запис'}, треба сплатити {money(now)} онлайн.{rest > 0 && ` Решту ${money(rest)} на місці.`}<span class="pay-s">На оплату буде 20 хвилин, {stay ? 'ці дати' : 'цей час'} ми потримаємо за вами. Якщо плани зміняться, про повернення грошей домовляйтеся із закладом.</span></span></div>; };
 
 /** Стан оплати: s = відповідь prepay_state, left = секунд до кінця. Питаємо рідко, а після повернення з оплати частіше */
 export function usePay(v, token, changed) {
@@ -47,7 +48,7 @@ export function PayGate({ v, token, pay, drop }) {
       await new Promise(r => setTimeout(r, 4000));                                   // поки відкривається сторінка оплати, другий раз не натиснути
     } catch (x) { toast(errVy(x)); ask(); }
   };
-  const over = left <= 0, rest = s.total - s.amount, check = s.state === 'wait' && (back < 9e4 || over && m), T = ({ children }) => <h2 class="h2" role="status">{children}</h2>;
+  const over = left <= 0, rest = (s.all ?? s.total) - s.amount, check = s.state === 'wait' && (back < 9e4 || over && m), T = ({ children }) => <h2 class="h2" role="status">{children}</h2>;
   const btn = again => !over && (EMBED && token ? <a class="btn pri full" href={visitUrl(v.visit_id, token)} {...outside}>Сплатити {money(s.amount)}<Icon n="arrow" s={18} /></a> : <Btn class="full" kind={again ? 'sec' : 'pri'} onClick={go}>{again ? 'Сплатити ще раз' : `Сплатити ${money(s.amount)}`}</Btn>);
   return <section class="pay in" aria-label="Оплата">
     {s.state === 'pending' ? <><T>Банк перевіряє оплату</T><p class="p pay-d">Час тримаємо за вами. Нічого робити не треба, сторінка оновиться сама. Не платіть удруге.</p><div class="pay-w"><Spin /></div></>

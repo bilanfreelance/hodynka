@@ -157,10 +157,10 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
     const client = { name: f.name.trim(), ...(by === 'phone' && { phone: phoneFull(f.phone) }), ...(f.email.trim() && { email: f.email.trim().toLowerCase(), ...(f.promo && { promo: true }) }), ...plusClient(biz, f, friend) };
     // Один ключ на одну спробу: повтор після обриву звʼязку поверне той самий запис, а не створить другий
     const post = async its => {
-      const a = { p_business_id: biz.id, p_items: its, p_start: slot.at, p_expected_total: slot.total, p_comment: [crew, f.comment.trim()].filter(Boolean).join('. ').slice(0, 500) || null }, sig = JSON.stringify([client, its, slot.at, slot.total, stay?.p, cls?.wait]);
-      if (stay) { delete a.p_items; delete a.p_start; a.p = { ...stay.p, agree: true }; }
+      const a = { p_business_id: biz.id, p_items: its, p_start: slot.at, p_expected_total: slot.total, p_comment: [crew, f.comment.trim()].filter(Boolean).join('. ').slice(0, 500) || null }, sig = JSON.stringify([client, its, slot.at, slot.total, stay?.p, stay?.list, cls?.wait]);
+      if (stay) { delete a.p_items; delete a.p_start; if (stay.list) a.p_list = stay.list.map(x => ({ ...x, agree: true })); else a.p = { ...stay.p, agree: true }; }
       if (key.current.sig !== sig) key.current = { sig, k: uid() };
-      const run = async () => { const p_client = { ...client, human: await warm(biz.id), ...(EN && { lang: 'en' }) }, k = key.current.k; return cls ? cls.run(p_client, k, slot.total) : call(stay ? 'create_stay' : 'create_booking', { ...a, p_client, p_idempotency_key: k }); };
+      const run = async () => { const p_client = { ...client, human: await warm(biz.id), ...(EN && { lang: 'en' }) }, k = key.current.k; return cls ? cls.run(p_client, k, slot.total) : call(stay ? stay.list ? 'create_stays' : 'create_stay' : 'create_booking', { ...a, p_client, p_idempotency_key: k }); };
       try { return await run(); } catch (e) { if (e.code === 'HUMAN') { spent(); return run(); } if (e.code === 'IDEMPOTENCY_MISMATCH') { key.current.k = uid(); return run(); } if (e.code !== 'OFFLINE' && !(e.status >= 500)) throw e; await new Promise(r => setTimeout(r, 1200)); return run(); }
     };
     try {
@@ -191,7 +191,7 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
     <label class={cx('ok', show && !f.agree && 'bad')} style="margin-top:8px"><input id="agree" type="checkbox" checked={f.agree} onChange={e => put({ agree: e.currentTarget.checked })} aria-invalid={show && !f.agree || undefined} /><i><Icon n="check" s={18} w={2.2} /></i><span>{stay?.agree || 'Погоджуюся на обробку моїх даних.'} <a class="lnk" href={EMBED ? BASE + '#privacy' : '#privacy'} {...(EMBED ? outside : {})}>{stay ? 'обробкою моїх даних' : 'Докладніше'}</a></span></label>
     {show && !f.agree && <p class="err" role="alert" style="padding:0 4px 0 42px">Поставте позначку: без згоди ми не можемо зберегти {stay || rent ? 'бронювання' : 'запис'}</p>}
     <PromoAgree f={f} put={put} />
-    {!cls?.wait && <PayNote biz={biz} total={slot.total} stay={!!stay} />}
+    {!cls?.wait && <PayNote biz={biz} total={slot.total} parts={slot.parts} stay={!!stay} />}
     {(note || cls && !cls.wait && cancelNote(biz, slot, null, cls.course)) && <p class="note" style="margin-top:12px"><Icon n="clock" s={20} /><span>{note || cancelNote(biz, slot, null, cls.course)}</span></p>}
     {!stay && <Clock tz={biz.tz} at={slot.at} />}
     <input ref={trap} type="checkbox" name="confirm_all" tabIndex={-1} aria-hidden="true" style="position:absolute;left:-9999px;opacity:0" />

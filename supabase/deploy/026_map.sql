@@ -56,6 +56,7 @@ add column access text not null default 'all' check (access in ('all', 'stay', '
 add column for_units uuid[] not null default '{}' check (cardinality(for_units) <= 300),
 add column guest_free boolean not null default false,
 add column tags text[] not null default '{}' check (cardinality(tags) <= 12),
+add column icon text check (icon ~ '^[a-z]{2,12}$'),
 add constraint units_shared_hour check (not shared or mode = 'hour');
 alter table public.allocations add column people int check (people > 0), add column beds int not null default 0 check (beds >= 0);
 alter table public.visit_items add column people int check (people > 0), add column beds int not null default 0 check (beds >= 0);
@@ -216,10 +217,10 @@ perform internal.patch(fn, '''dur'', mins, ''raw'', raw,', '''dur'', mins, ''peo
 perform internal.patch(fn, '''full_end'', f + make_interval(mins => h.gap_min), ''res'', h.resource_id)', '''full_end'', f + make_interval(mins => h.gap_min), ''res'', h.resource_id, ''people'', m, ''beds'', need_beds)');
 end $$;
 do $$ declare fn text := 'internal.save_unit_core(uuid, jsonb)'; begin
-perform internal.patch(fn, 'u.gap_min := coalesce((t ->> ''gap_min'')::int, 0);', 'u.shared := false; u.loungers := 0; u.lounger_price := 0; u.ticket := ''hour''; u.access := ''all''; u.for_units := ''{}''; u.guest_free := false; u.tags := ''{}''; u.gap_min := (t ->> ''gap_min'')::int;');
+perform internal.patch(fn, 'u.gap_min := coalesce((t ->> ''gap_min'')::int, 0);', 'u.shared := false; u.loungers := 0; u.lounger_price := 0; u.ticket := ''hour''; u.access := ''all''; u.for_units := ''{}''; u.guest_free := false; u.icon := null; u.tags := ''{}''; u.gap_min := (t ->> ''gap_min'')::int;');
 perform internal.patch(fn, 'u.gap_min := coalesce(internal.jint(p, ''gap_min'', 0, 1440, u.gap_min), 0);', 'u.gap_min := internal.jint(p, ''gap_min'', 0, 1440, u.gap_min);');
 perform internal.patch(fn, 'if u.max_hours < u.min_hours then', 'if p ? ''shared'' then
-if internal.jbool(p, ''shared'', false) is distinct from u.shared and not isnew and exists (select from public.allocations a where a.resource_id = u.resource_id and a.active and a.kind = ''booking'' and upper(a.during) > now()) then perform internal.fail(''UNIT_HAS_STAYS'', ''shared''); end if;
+if internal.jbool(p, ''shared'', false) is distinct from u.shared and not isnew and p ->> ''access'' is distinct from ''free'' and exists (select from public.allocations a where a.resource_id = u.resource_id and a.active and a.kind = ''booking'' and upper(a.during) > now()) then perform internal.fail(''UNIT_HAS_STAYS'', ''shared''); end if;
 u.shared := internal.jbool(p, ''shared'', false);
 end if;
 if u.shared and (u.mode <> ''hour'' or not isnew and internal.pair_of(u) is not null) then perform internal.fail(''BAD_INPUT'', ''shared''); end if;
@@ -233,6 +234,8 @@ ids := array(select distinct y::uuid from jsonb_array_elements_text(coalesce(nul
 if exists (select from unnest(ids) y where not exists (select from public.units w where w.id = y and w.business_id = p_business_id and w.mode = ''night'' and w.gone_at is null)) then perform internal.fail(''UNKNOWN_UNIT'', ''for_units''); end if;
 u.for_units := ids; ids := ''{}'';
 end if;
+if p ? ''icon'' then u.icon := internal.jtext(p, ''icon'', 12, null); if u.icon !~ ''^[a-z]{2,12}$'' then perform internal.fail(''BAD_INPUT'', ''icon''); end if; end if;
+if u.kind = ''spot'' and (u.mode <> ''hour'' or not u.shared or u.access <> ''free'') then perform internal.fail(''BAD_INPUT'', ''spot''); end if;
 if p ? ''tags'' then
 if jsonb_typeof(p -> ''tags'') <> ''array'' or exists (select from jsonb_array_elements(p -> ''tags'') y where jsonb_typeof(y) <> ''string'') then perform internal.fail(''BAD_INPUT'', ''tags''); end if;
 u.tags := array(select btrim(y) from jsonb_array_elements_text(p -> ''tags'') with ordinality q(y, o) where btrim(y) <> '''' group by btrim(y) order by min(o));
@@ -246,12 +249,12 @@ perform internal.patch(fn, '''{pets,smoking,kids,party,quiet}''', '''{pets,smoki
 perform internal.patch(fn, 'array[''pets'', ''smoking'', ''kids'', ''party'']', 'array[''pets'', ''smoking'', ''kids'', ''party'', ''drinks'']');
 perform internal.patch(fn, '''{x,y}'', ''map''); u.map := jsonb_build_object(', '''{x,y,m}'', ''map''); u.map := jsonb_strip_nulls(jsonb_build_object(''m'', internal.jtext(u.map, ''m'', 12, null))) || jsonb_build_object(');
 perform internal.patch('internal.put_unit(public.units)', 'online = u.mode = ''hour'' and not u.hidden', 'online = u.mode = ''hour'' and not u.hidden and u.access <> ''free''');
-perform internal.patch('internal.put_unit(public.units)', 'photos = u.photos, link = u.link,', 'photos = u.photos, link = u.link, shared = u.shared, crowd = u.crowd, loungers = u.loungers, lounger_price = u.lounger_price, ticket = u.ticket, access = u.access, for_units = u.for_units, guest_free = u.guest_free, tags = u.tags,');
+perform internal.patch('internal.put_unit(public.units)', 'photos = u.photos, link = u.link,', 'photos = u.photos, link = u.link, shared = u.shared, crowd = u.crowd, loungers = u.loungers, lounger_price = u.lounger_price, ticket = u.ticket, access = u.access, for_units = u.for_units, guest_free = u.guest_free, tags = u.tags, icon = u.icon,');
 perform internal.patch('internal.put_unit(public.units)', 'step_min = 30, duration_step_min = 60,', 'step_min = case when u.shared and u.ticket = ''day'' then 5 else 30 end, duration_step_min = case when u.shared and u.ticket = ''day'' then 5 else 60 end,');
 perform internal.patch('internal.put_unit(public.units)', 'then u.min_hours * 60 end, max_duration_min = case when u.mode = ''hour'' then u.max_hours * 60 end', 'then case when u.shared and u.ticket = ''day'' then 60 else u.min_hours * 60 end end, max_duration_min = case when u.mode = ''hour'' then case when u.shared and u.ticket = ''day'' then 1440 else u.max_hours * 60 end end');
 perform internal.patch('internal.sync_pair(uuid)', 'w.photos := s.photos;', 'w.photos := s.photos; w.tags := s.tags;');
 perform internal.patch('internal.unit_core(public.units, boolean)', '"party": false,', '"party": false, "drinks": false,');
-perform internal.patch('internal.unit_core(public.units, boolean)', '''sort'', u.sort)', '''sort'', u.sort, ''shared'', u.shared, ''crowd'', u.crowd, ''loungers'', u.loungers, ''lounger_price'', u.lounger_price, ''ticket'', u.ticket, ''access'', u.access, ''for_units'', u.for_units, ''guest_free'', u.guest_free, ''tags'', u.tags)');
+perform internal.patch('internal.unit_core(public.units, boolean)', '''sort'', u.sort)', '''sort'', u.sort, ''shared'', u.shared, ''crowd'', u.crowd, ''loungers'', u.loungers, ''lounger_price'', u.lounger_price, ''ticket'', u.ticket, ''access'', u.access, ''for_units'', u.for_units, ''guest_free'', u.guest_free, ''tags'', u.tags, ''icon'', u.icon)');
 perform internal.patch('internal.put_pair(uuid, jsonb)', 'select * into w from public.units where resource_id = u.resource_id and mode <> u.mode;', 'select * into w from public.units where resource_id = u.resource_id and mode <> u.mode;
 if u.shared then perform internal.fail(''BAD_INPUT'', ''shared''); end if;');
 end $$;
@@ -274,7 +277,7 @@ select internal.patch('public.app_stays(uuid, date, date)', '''hours'', (select 
 '''gaps'', (select coalesce(jsonb_agg(jsonb_build_object(''unit_id'', u.id, ''local_start'', internal.local(upper(al.core), tz_), ''local_end'', internal.local(upper(al.during), tz_)) order by upper(al.core), u.id), ''[]'')
 from public.units u join public.allocations al on al.resource_id = u.resource_id and al.active and al.kind = ''booking'' and upper(al.during) > upper(al.core) and al.during && tstzrange(a, z) where u.business_id = p_business_id and u.gone_at is null and not (u.mode = ''hour'' and internal.pair_of(u) is not null)),
 ''hours'', (select coalesce(jsonb_agg(jsonb_build_object(''people'', i.people, ''beds'', i.beds, ''visit_id'', v.id, ''unit_id'', u.id,');
-create function internal.kind_rank(k text) returns int language sql immutable as $$ select coalesce(array_position('{cabin,dome,flat,bed,bunk,tent,sauna,tub,pool,gazebo,hall,studio,office,court,other}'::text[], k), 99) $$;
+create function internal.kind_rank(k text) returns int language sql immutable as $$ select coalesce(array_position('{cabin,dome,flat,bed,bunk,tent,sauna,tub,pool,lake,gazebo,hall,studio,office,court,other,spot}'::text[], k), 99) $$;
 create function internal.name_key(t text) returns text language sql immutable as $$ select string_agg(case when m[1] ~ '^[0-9]' then lpad(m[1], 12, '0') else lower(m[1]) end, '' order by o) from regexp_matches(t, '([0-9]+|[^0-9]+)', 'g') with ordinality q(m, o) $$;
 create function internal.sort_units(p_business uuid) returns void language sql as $$
 update public.units u set sort = q.k from (select w.id, dense_rank() over (order by internal.kind_rank(w.kind), internal.name_key(w.name), w.resource_id) k from public.units w where w.business_id = p_business and w.gone_at is null) q
@@ -392,6 +395,198 @@ select internal.patch('internal.stay_calc_core(businesses, jsonb, boolean, stays
 select internal.patch('internal.stay_near(businesses, jsonb, integer, boolean, uuid, integer)', 'lower(r) < now() + make_interval(mins => b.min_notice_min)', 'internal.stay_soon(lower(r), b.min_notice_min, tz_)');
 select internal.patch('public.stay_days(uuid, uuid, date, date, uuid, text, integer)', 'lower(k.w) >= now() + make_interval(mins => b.min_notice_min)', 'not internal.stay_soon(lower(k.w), b.min_notice_min, tz_)');
 select internal.patch('public.stay_days(uuid, uuid, date, date, uuid, text, integer)', 'lower(w) >= now() + make_interval(mins => b.min_notice_min)', 'not internal.stay_soon(lower(w), b.min_notice_min, tz_)');
+alter table public.visits add column party uuid;
+create index visits_party on public.visits (party) where party is not null;
+alter table public.visit_tokens drop constraint visit_tokens_token_hash_key; create index visit_tokens_hash on public.visit_tokens (token_hash);
+create function internal.party_of(p_visit uuid) returns jsonb language sql stable as $$
+select (select jsonb_agg(jsonb_build_object('visit_id', x.id, 'unit_id', s.unit_id, 'unit', u.name, 'kind', u.kind, 'guests', s.guests, 'kids', s.kids, 'from', s.from_d, 'to', s.to_d, 'total', x.total, 'prepaid', x.prepaid, 'items', (select jsonb_agg(i.service_name order by i.pos) from public.visit_items i where i.visit_id = x.id), 'status', x.status, 'wait_pay', x.pay_until is not null) order by u.sort, u.id)
+from public.visits x join public.stays s on s.visit_id = x.id join public.units u on u.id = s.unit_id where x.party = v.party and x.id <> v.id)
+from public.visits v where v.id = p_visit and v.party is not null $$;
+select internal.patch('internal.vis_stay(uuid)', '''stay'', jsonb_build_object(''unit_id'', s.unit_id,', '''stay'', jsonb_build_object(''party'', internal.party_of(p_visit), ''unit_id'', s.unit_id,');
+select internal.patch('internal.put_stay(uuid, jsonb, jsonb, text, boolean, bigint, text, text)', 'source, client_comment, staff_notes)', 'source, client_comment, staff_notes, party)');
+select internal.patch('internal.put_stay(uuid, jsonb, jsonb, text, boolean, bigint, text, text)', 'left(p_notes, 2000) from public.clients x', 'left(p_notes, 2000), nullif(current_setting(''hodynka.party'', true), '''')::uuid from public.clients x');
+select internal.patch('internal.open_limit(public.businesses, uuid, integer)', 'if b.max_open_per_client is null or', 'if b.max_open_per_client is null or nullif(current_setting(''hodynka.party'', true), '''') is not null or');
+select internal.patch('internal.open_limit(public.businesses, uuid, integer)', 'coalesce(pack_no, 1) = 1', 'coalesce(pack_no, 1) = 1 and coalesce(party, id) = id');
+select internal.patch('internal.guard_online()', 'if new.pack_no > 1 then', 'if new.pack_no > 1 or new.party is not null then');
+select internal.patch('internal.guard_online()', 'coalesce(pack_no, 1) = 1', 'coalesce(pack_no, 1) = 1 and coalesce(party, id) = id');
+select internal.patch('internal.notify_event()', 'if k is not null and not (', 'if k is not null and not (k = ''new'' and coalesce(new.new_row ->> ''party'', new.row_id::text) <> new.row_id::text and exists (select from public.visits z where z.id::text = new.new_row ->> ''party'' and z.status = ''confirmed'')) and not (');
+select internal.patch('internal.notify_event()', 'if l is not null and (new', 'if l is not null and not (l = ''confirm'' and coalesce(new.new_row ->> ''party'', new.row_id::text) <> new.row_id::text and exists (select from public.visits z where z.id::text = new.new_row ->> ''party'' and z.status = ''confirmed'')) and (new');
+select internal.patch('public.notify_take(text)', '(o.kind <> ''cancelled'' and v.status <> ''confirmed'')', '(o.kind <> ''cancelled'' and v.status <> ''confirmed'') or (o.kind = ''reminder'' and v.party <> v.id and exists (select from public.visits l where l.id = v.party and l.status = ''confirmed'' and l.starts_at = v.starts_at))');
+select internal.patch('public.claim_booking(text)', 'select t.visit_id into v.id from public.visit_tokens t where t.token_hash = sha256(convert_to(coalesce(p_manage_token, ''''), ''UTF8''));', 'select t.visit_id into v.id from public.visit_tokens t join public.visits x on x.id = t.visit_id where t.token_hash = sha256(convert_to(coalesce(p_manage_token, ''''), ''UTF8'')) order by x.party is distinct from x.id limit 1;');
+select internal.patch('public.claim_booking(text)', 'version = version + 1, updated_at = now() where id = v.id;', 'version = version + 1, updated_at = now() where id = v.id or party = v.party and customer_account_id is null;');
+select internal.patch('internal.flood_check(uuid)', 'where business_id = p_business and source = ''online'' and coalesce(pack_no, 1) = 1 and created_at > now()', 'where business_id = p_business and source = ''online'' and coalesce(pack_no, 1) = 1 and coalesce(party, id) = id and created_at > now()');
+select internal.patch('public.visit_yes(uuid, text)', 'where id = v.id and yes_at is null;', 'where (id = v.id or party = v.party and starts_at = v.starts_at and status = ''confirmed'') and yes_at is null;');
+alter table internal.prepay_orders add column parts jsonb, add column gross bigint, add column parent uuid references internal.prepay_orders (id) on delete cascade;
+create index prepay_parent on internal.prepay_orders (parent) where parent is not null;
+create function internal.pay_party(p_visit uuid) returns setof public.visits language sql stable as $$
+select x.* from public.visits v join public.visits x on x.id = v.id or x.party = v.party where v.id = p_visit and x.pay_until is not null order by x.id <> x.party, x.id $$;
+create function internal.pay_head(p_visit uuid) returns uuid language sql stable as $$ select coalesce((select id from internal.pay_party(p_visit) limit 1), p_visit) $$;
+create function internal.pay_parts(p_visit uuid) returns jsonb language sql stable as $$
+select coalesce(jsonb_object_agg(x.id, internal.prepay_sum(x.total, h.percent)), '{}') from internal.pay_party(p_visit) x join internal.prepay_holds h on h.visit_id = x.id $$;
+create function internal.pay_due(p_visit uuid) returns bigint language sql stable as $$ select sum(value::bigint)::bigint from jsonb_each_text(internal.pay_parts(p_visit)) $$;
+do $do$ declare fn text; begin
+fn := 'public.prepay_form(uuid, text)';
+perform internal.patch(fn, 'if v.pay_until is null then', 'v := internal.lock_visit(internal.pay_head(v.id)); if v.pay_until is null then');
+perform internal.patch(fn, 'sum_ := internal.prepay_sum(v.total, h.percent);', 'sum_ := internal.pay_due(v.id);');
+perform internal.patch(fn, 'set pay_until = null, updated_at = now() where id = v.id;', 'set pay_until = null, updated_at = now() where id in (select id from internal.pay_party(v.id));');
+perform internal.patch(fn, 'amount, currency, via) values (ref_, v.id, v.business_id, k.merchant, sum_, v.currency, k.via)', 'amount, currency, via, parts) values (ref_, v.id, v.business_id, k.merchant, sum_, v.currency, k.via, case when v.party is not null then internal.pay_parts(v.id) end)');
+perform internal.patch('public.mono_take(text)', 'o.amount <> internal.prepay_sum(v.total, h.percent)', 'o.amount <> internal.pay_due(v.id)');
+perform internal.patch('public.mono_apply(text, text)', 'am is distinct from o.amount * 100', 'am is distinct from coalesce(o.gross, o.amount) * 100');
+perform internal.patch('public.mono_apply(text, text)', 'set refunded = ceil((am - fin) / 100.0)::bigint', 'set refunded = least(amount, ceil((am - fin) / 100.0)::bigint)');
+perform internal.patch('public.prepay_callback(text)', 'am <> o.amount and', 'am <> coalesce(o.gross, o.amount) and');
+perform internal.patch('public.prepay_callback(text)', 'am = o.amount)', 'am = coalesce(o.gross, o.amount))');
+perform internal.patch('public.prepay_state(uuid, text)', 'where visit_id = v.id and via = ''mono''', 'where visit_id = internal.pay_head(v.id) and via = ''mono''');
+fn := 'public.prepay_drop(uuid, text)';
+perform internal.patch(fn, 'where visit_id = v.id and state = ''pending''', 'where visit_id = internal.pay_head(v.id) and state = ''pending''');
+perform internal.patch(fn, 'perform internal.do_cancel(v, null);', 'for v in select * from internal.pay_party(v.id) loop perform internal.do_cancel(v, null); end loop;');
+perform internal.patch(fn, 'jsonb_build_object(''visit_id'', v.id, ''status'', ''cancelled'')', 'jsonb_build_object(''visit_id'', p_visit_id, ''status'', ''cancelled'')');
+fn := 'internal.prepay_view(uuid)';
+perform internal.patch(fn, 'coalesce(o.paid, internal.prepay_sum(v.total, h.percent))', 'coalesce(o.paid, case when v.party is not null and v.pay_until is not null then internal.pay_due(v.id) end, internal.prepay_sum(v.total, h.percent)), ''all'', case when v.party is not null and v.pay_until is not null then (select sum(x.total) from internal.pay_party(v.id) x) end');
+perform internal.patch(fn, 'where x.visit_id = v.id) o', 'where x.visit_id = case when v.party is not null and v.pay_until is not null then internal.pay_head(v.id) else v.id end) o');
+perform internal.patch('internal.prepay_expire(uuid[])', 'where o.visit_id = x.id and o.state in', 'where o.visit_id = internal.pay_head(x.id) and o.state in');
+fn := 'internal.prepay_apply(uuid, text, boolean)';
+perform internal.patch(fn, 'if p_st = ''approved'' and o.paid_at is null then', 'if p_st = ''approved'' and o.paid_at is null then if o.parts is not null and o.gross is null then
+insert into internal.prepay_orders (ref, visit_id, business_id, merchant, amount, currency, via, dropped, parent) select o.ref || ''-'' || row_number() over (order by key), key::uuid, o.business_id, o.merchant, value::bigint, o.currency, o.via, true, o.id
+from jsonb_each_text(o.parts) where key::uuid <> o.visit_id and value::bigint > 0;
+update internal.prepay_orders set gross = amount, amount = (o.parts ->> o.visit_id::text)::bigint where id = o.id returning * into o; end if;');
+perform internal.patch(fn, 'where id = v.id and pay_until < least(', 'where id in (select id from internal.pay_party(v.id)) and pay_until < least(');
+perform internal.patch(fn, 'where id = v.id and pay_until > now() + interval ''20 minutes''', 'where id in (select id from internal.pay_party(v.id)) and pay_until > now() + interval ''20 minutes''');
+end $do$;
+alter function internal.prepay_apply(uuid, text, boolean) rename to prepay_apply_one;
+create function internal.prepay_apply(p_order uuid, p_st text, p_full boolean) returns void language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
+declare c uuid;
+begin
+perform internal.prepay_apply_one(p_order, p_st, p_full);
+if p_st in ('approved', 'refunded') then
+for c in select id from internal.prepay_orders where parent = p_order order by ref loop perform internal.prepay_apply_one(c, p_st, p_full); end loop;
+end if;
+end $$;
+revoke all on function internal.prepay_apply(uuid, text, boolean) from public, anon, authenticated;
+create function public.stay_quotes(p_business_id uuid, p_list jsonb) returns jsonb language plpgsql stable security definer set search_path = pg_catalog, public, internal, pg_temp as $$
+begin
+if jsonb_typeof(p_list) is distinct from 'array' or jsonb_array_length(p_list) not between 1 and 10 then perform internal.fail('BAD_INPUT', 'list'); end if;
+return (select jsonb_agg(public.stay_quote(p_business_id, x) order by n) from jsonb_array_elements(p_list) with ordinality q(x, n));
+end $$;
+create function public.create_stays(p_business_id uuid, p_client jsonb, p_list jsonb, p_idempotency_key text, p_expected_total bigint default null, p_comment text default null)
+returns jsonb language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
+declare x jsonb; i int := 0; r jsonb; one jsonb; lead uuid; ids uuid[] := '{}'; tz_ text := internal.unit_tz(p_business_id); sum_ bigint; rate_ numeric; em text := nullif(lower(btrim(p_client ->> 'email')), ''); w uuid; again boolean;
+begin
+if jsonb_typeof(p_list) is distinct from 'array' or jsonb_array_length(p_list) not between 2 and 10 then perform internal.fail('BAD_INPUT', 'list'); end if;
+if (select count(distinct y ->> 'unit_id') <> count(*) from jsonb_array_elements(p_list) y) then perform internal.fail('BAD_INPUT', 'unit_id'); end if;
+if p_idempotency_key is null or length(p_idempotency_key) not between 16 and 190 then perform internal.fail('BAD_KEY'); end if;
+perform internal.lock_resources(array(select distinct z from jsonb_array_elements(p_list) y, unnest(internal.stay_resources(p_business_id, internal.stay_input(y, tz_, false))) z));
+for x in select y from jsonb_array_elements(p_list) with ordinality q(y, n) order by n loop
+i := i + 1; perform set_config('hodynka.party', coalesce(lead::text, ''), true);
+one := internal.put_stay(p_business_id, p_client, x, p_idempotency_key || '/' || i, true, null, p_comment, null);
+if lead is null then lead := (one ->> 'visit_id')::uuid; r := one; again := one ? 'replayed'; end if;
+ids := ids || (one ->> 'visit_id')::uuid;
+end loop;
+perform set_config('hodynka.party', '', true);
+if again then return r || internal.visit_json(lead) || internal.prepay_begin(lead, r ->> 'manage_token'); end if;
+select sum(v.total + v.discount) into sum_ from public.visits v where v.id = any (ids);
+if p_expected_total is not null and p_expected_total <> sum_ then perform internal.fail('PRICE_CHANGED', sum_::text); end if;
+update public.visits set party = lead where id = lead;
+update public.visit_tokens t set token_hash = l.token_hash from public.visit_tokens l where l.visit_id = lead and t.visit_id = any (ids) and t.visit_id <> lead;
+if em is not null then insert into internal.mail (visit_id, email, manage) select v, em, r ->> 'manage_token' from unnest(ids) v where v <> lead on conflict do nothing; end if;
+r := internal.after_booking(r, p_client);
+if em is not null and p_client ->> 'lang' = 'en' then update internal.mail set lang = 'en' where visit_id = any (ids); end if;
+select discount_rate into rate_ from public.visits where id = lead;
+foreach w in array ids loop
+if w <> lead and rate_ > 0 and exists (select from public.visits where id = w and coalesce(discount_rate, 0) < rate_ and total > 0) then perform internal.reprice(w, rate_, null); end if;
+if w <> lead then perform internal.prepay_begin(w, r ->> 'manage_token'); end if;
+end loop;
+return r || internal.visit_json(lead) || internal.prepay_begin(lead, r ->> 'manage_token');
+end $$;
+alter table public.units drop constraint units_kind_check, add constraint units_kind_check check (kind in ('cabin', 'flat', 'bed', 'bunk', 'dome', 'tent', 'sauna', 'tub', 'gazebo', 'pool', 'lake', 'hall', 'studio', 'office', 'court', 'other', 'spot'));
+select internal.patch('internal.unit_kind(text)', 'when ''hall'' then', 'when ''lake'' then ''{"by":"hour","name":"Озеро","guests":20,"price":0}'' when ''spot'' then ''{"by":"hour","name":"Цікавинка","guests":20,"price":0}'' when ''hall'' then');
+alter table public.addons add column piece text check (char_length(piece) between 1 and 20);
+update public.addons set piece = 'штука' where per = 'once' and max_qty > 1;
+alter table public.addons add constraint addons_piece_once check (piece is null or per = 'once');
+select internal.patch('internal.addon_json(public.addons)', '''max_qty'', a.max_qty,', '''max_qty'', a.max_qty, ''piece'', a.piece,');
+select internal.patch('public.save_addon(uuid, jsonb)', 'a.max_qty := coalesce(', 'if p ? ''piece'' then a.piece := internal.jtext(p, ''piece'', 20, null); end if; if a.per <> ''once'' then a.piece := null; end if; a.max_qty := coalesce(');
+select internal.patch('public.save_addon(uuid, jsonb)', 'price, per, max_qty, unit_ids, active) values (', 'price, per, piece, max_qty, unit_ids, active) values (');
+select internal.patch('public.save_addon(uuid, jsonb)', 'a.per, a.max_qty, a.unit_ids, a.active)', 'a.per, a.piece, a.max_qty, a.unit_ids, a.active)');
+select internal.patch('public.save_addon(uuid, jsonb)', 'per = excluded.per,', 'per = excluded.per, piece = excluded.piece,');
+select internal.patch('public.stay_more(uuid, text)', '''per'', a.per, ''times''', '''per'', a.per, ''piece'', a.piece, ''times''');
+alter table public.addons add column meal text check (meal in ('breakfast', 'lunch', 'dinner')), add column serve time;
+alter table public.addons drop constraint addons_per_check, add constraint addons_per_check check (per in ('once', 'night', 'guest', 'guest_night', 'meal')), add constraint addons_meal check ((per = 'meal') = (meal is not null) and (meal is null or serve is not null));
+update public.addons set per = 'meal', meal = 'breakfast', serve = '09:00', max_qty = 999 where per = 'guest_night' and lower(btrim(name)) in ('сніданок', 'сніданки');
+create function internal.meal_days(p_meal text, p_nights int, p_days jsonb) returns setof int language sql immutable as $$
+select k from generate_series(case p_meal when 'dinner' then 0 else 1 end, case p_meal when 'breakfast' then p_nights else p_nights - 1 end) k where p_days is null or p_days = 'null' or p_days @> to_jsonb(k) $$;
+create function internal.days_in(e jsonb) returns jsonb language plpgsql immutable as $$
+declare d jsonb := nullif(e -> 'days', 'null');
+begin
+if d is null then return '{}'; end if;
+if jsonb_typeof(d) <> 'array' or jsonb_array_length(d) not between 1 and 366 or exists (select from jsonb_array_elements(d) y where jsonb_typeof(y) <> 'number' or y::text !~ '^\d{1,3}$') then perform internal.fail('BAD_INPUT', 'days'); end if;
+return jsonb_build_object('days', (select jsonb_agg(distinct y::int order by y::int) from jsonb_array_elements_text(d) y));
+end $$;
+create function internal.meal_plan(s public.stays) returns table(id uuid, name text, meal text, serve text, day int, n int) language sql stable as $$
+with src as (
+select a0.i id, coalesce(t ->> 'name', a.name) name, coalesce(t ->> 'meal', a.meal) meal, coalesce(t ->> 'serve', internal.hm(a.serve)) serve, case when t ->> 'per' = 'guest_night' then s.guests else least((e ->> 'qty')::int, s.guests) end n, e -> 'days' days
+from jsonb_array_elements(coalesce(s.ask -> 'addons', '[]')) e cross join lateral (select (e ->> 'id')::uuid i, s.terms -> 'addons' -> (e ->> 'id') t) a0 left join public.addons a on a.id = a0.i
+union all select (e ->> 'id')::uuid, e ->> 't', e ->> 'meal', e ->> 'serve', (e ->> 'qty')::int, e -> 'days' from jsonb_array_elements(coalesce(s.ask -> 'extras', '[]')) e where e ->> 'meal' is not null
+union all select a.id, a.name, a.meal, internal.hm(a.serve), s.guests, null from jsonb_array_elements_text(coalesce(nullif(s.terms #> '{pk,addon_ids}', 'null'), '[]')) x join public.addons a on a.id = x::uuid)
+select src.id, min(src.name), src.meal, min(src.serve), k, sum(src.n)::int from src cross join lateral internal.meal_days(src.meal, s.to_d - s.from_d, src.days) k where src.meal is not null group by src.id, src.meal, k $$;
+create function internal.meal_open(s public.stays, a public.addons, p_tz text) returns table(day int, d date, free int) language sql stable as $$
+select k, s.from_d + k, s.guests - coalesce(m.n, 0) from internal.meal_days(a.meal, s.to_d - s.from_d, null) k left join internal.meal_plan(s) m on m.id = a.id and m.day = k
+where (s.from_d + k + a.serve) > now() at time zone p_tz and s.guests > coalesce(m.n, 0) $$;
+select internal.patch('internal.addon_json(public.addons)', '''piece'', a.piece,', '''piece'', a.piece, ''meal'', a.meal, ''serve'', internal.hm(a.serve),');
+do $$ declare fn text := 'public.save_addon(uuid, jsonb)'; begin
+perform internal.patch(fn, 'if p ? ''piece'' then', 'if p ? ''meal'' then a.meal := internal.jtext(p, ''meal'', 12, null); if a.meal is not null then a.per := ''meal''; end if; end if; if a.per is distinct from ''meal'' then a.meal := null; a.serve := null; else a.max_qty := 999; a.serve := internal.jtime(p, ''serve'', coalesce(a.serve, case a.meal when ''lunch'' then ''13:00'' when ''dinner'' then ''19:00'' else ''09:00'' end::time)); end if; if p ? ''piece'' then');
+perform internal.patch(fn, 'coalesce(internal.jint(p, ''max_qty'', 1, 999, coalesce(a.max_qty, 1)), 1)', 'case when a.per = ''meal'' then 999 else coalesce(internal.jint(p, ''max_qty'', 1, 999, coalesce(a.max_qty, 1)), 1) end');
+perform internal.patch(fn, 'a.per not in (''once'', ''night'', ''guest'', ''guest_night'')', 'a.per not in (''once'', ''night'', ''guest'', ''guest_night'', ''meal'') or a.per = ''meal'' and (a.meal is null or a.meal not in (''breakfast'', ''lunch'', ''dinner'') or a.serve is null)');
+perform internal.patch(fn, 'price, per, piece, max_qty,', 'price, per, piece, meal, serve, max_qty,');
+perform internal.patch(fn, 'a.per, a.piece, a.max_qty,', 'a.per, a.piece, a.meal, a.serve, a.max_qty,');
+perform internal.patch(fn, 'piece = excluded.piece,', 'piece = excluded.piece, meal = excluded.meal, serve = excluded.serve,');
+end $$;
+select internal.patch('internal.stay_input(jsonb, text, boolean)', 'a := a || jsonb_build_object(''id'', u, ''qty'', n);', 'a := a || (jsonb_build_object(''id'', u, ''qty'', n) || internal.days_in(e));');
+select internal.patch('internal.stay_calc_core(public.businesses, jsonb, boolean, public.stays)', 'm := m * case q ->> ''per'' when ''once'' then 1 when ''night'' then n when ''guest'' then g else g * n end;', 'if q ->> ''per'' = ''meal'' then
+m := least(m, g) * (select count(*)::int from internal.meal_days(q ->> ''meal'', n, e -> ''days'')); ads := ads || jsonb_build_object(e ->> ''id'', q);
+continue when m = 0;
+else m := m * case q ->> ''per'' when ''once'' then 1 when ''night'' then n when ''guest'' then g else g * n end; end if;');
+do $$ declare fn text := 'internal.more_calc(public.visits, public.stays, public.businesses, jsonb, uuid)'; begin
+perform internal.patch(fn, 'why text; hint text; n int;', 'dd jsonb; why text; hint text; n int;');
+perform internal.patch(fn, 'if n > m then why := ''ADDON_MAX''; hint := greatest(m, 0); end if;', 'if a.per = ''meal'' then
+dd := coalesce(internal.days_in(p) -> ''days'', (select jsonb_agg(o.day order by o.day) from internal.meal_open(s, a, tz_) o));
+select min(o.free) into m from internal.meal_open(s, a, tz_) o where dd @> to_jsonb(o.day);
+if m is null or exists (select from jsonb_array_elements(dd) y where not exists (select from internal.meal_open(s, a, tz_) o where to_jsonb(o.day) = y)) then m := 0; end if;
+dd := coalesce(dd, ''[]'');
+end if;
+if n > m then why := ''ADDON_MAX''; hint := greatest(m, 0); end if;');
+perform internal.patch(fn, 'm := n * internal.addon_times(s, a.per, tz_);', 'm := n * case when a.per = ''meal'' then jsonb_array_length(dd) else internal.addon_times(s, a.per, tz_) end;');
+perform internal.patch(fn, '''t'', a.name, ''qty'', n, ''n'', m, ''price'', a.price, ''sum'', m * a.price)', '''t'', a.name, ''days'', dd, ''meal'', a.meal, ''serve'', internal.hm(a.serve), ''qty'', n, ''n'', m, ''price'', a.price, ''sum'', m * a.price)');
+perform internal.patch(fn, 'case when m > n then '' ('' || m || '')'' else '''' end; w := jsonb_build_object(''kind'', k, ''id'', a.id, ''qty'', n);', 'case when a.per = ''meal'' then '', '' || case when jsonb_array_length(dd) < 5 then (select string_agg(to_char(s.from_d + y::int, ''DD.MM''), '', '' order by y::int) from jsonb_array_elements_text(dd) y) else ''порцій: '' || m end when m > n then '' ('' || m || '')'' else '''' end; w := jsonb_build_object(''kind'', k, ''id'', a.id, ''qty'', n) || case when a.per = ''meal'' then jsonb_build_object(''days'', dd) else ''{}'' end;');
+end $$;
+select internal.patch('public.stay_more(uuid, text)', '''left'', greatest(a.max_qty - internal.addon_used(s, a.id) - internal.addon_packed(s, a.id)::int, 0)', '''meal'', a.meal, ''serve'', internal.hm(a.serve), ''days'', case when a.per = ''meal'' then (select coalesce(jsonb_agg(jsonb_build_object(''i'', o.day, ''d'', o.d, ''left'', o.free) order by o.day), ''[]'') from internal.meal_open(s, a, tz_) o) end, ''left'', case when a.per = ''meal'' then coalesce((select max(o.free) from internal.meal_open(s, a, tz_) o), 0) else greatest(a.max_qty - internal.addon_used(s, a.id) - internal.addon_packed(s, a.id)::int, 0) end');
+select internal.patch('internal.vis_stay(uuid)', '''pack_left'', internal.pack_left(s),', '''pack_left'', internal.pack_left(s), ''pets'', coalesce((s.ask ->> ''pets'')::int, 0), ''meals'', (select coalesce(jsonb_agg(jsonb_build_object(''d'', s.from_d + m.day, ''name'', m.name, ''meal'', m.meal, ''serve'', m.serve, ''n'', m.n) order by m.day, m.serve, m.name), ''[]'') from internal.meal_plan(s) m),');
+create function public.meals_plan(p_business_id uuid, p_from date, p_to date) returns jsonb language plpgsql stable security definer set search_path = pg_catalog, public, internal, pg_temp as $$
+begin
+perform internal.need_role(p_business_id, '{owner,admin,receptionist,staff}');
+if p_from is null or p_to is null or p_to - p_from not between 0 and 31 then perform internal.fail('BAD_INPUT', 'range: up to 31 days'); end if;
+return (select coalesce(jsonb_agg(jsonb_build_object('d', q.d, 'meal', q.meal, 'name', q.name, 'serve', q.serve, 'n', q.n, 'list', q.list) order by q.d, q.serve, q.name), '[]') from (
+select s.from_d + m.day d, m.meal, m.name, m.serve, sum(m.n) n, jsonb_agg(jsonb_build_object('visit_id', v.id, 'unit', u.name, 'n', m.n, 'kids', s.kids) order by u.sort, u.name) list
+from public.stays s join public.visits v on v.id = s.visit_id join public.units u on u.id = s.unit_id cross join lateral internal.meal_plan(s) m
+where v.business_id = p_business_id and v.status in ('confirmed', 'completed') and v.pay_until is null and s.from_d <= p_to and s.to_d >= p_from and s.from_d + m.day between p_from and p_to
+group by 1, 2, 3, 4) q);
+end $$;
+revoke all on function public.meals_plan(uuid, date, date) from public, anon, authenticated; grant execute on function public.meals_plan(uuid, date, date) to authenticated, service_role;
+alter table public.units add column pet_fee bigint not null default 0 check (pet_fee >= 0), add column pet_per text not null default 'stay' check (pet_per in ('stay', 'night'));
+select internal.patch('internal.save_unit_core(uuid, jsonb)', 'if p ? ''icon'' then', 'u.pet_fee := coalesce(internal.jint(p, ''pet_fee'', 0, 10000000, u.pet_fee), 0); u.pet_per := coalesce(internal.jtext(p, ''pet_per'', 5, u.pet_per), ''stay''); if u.pet_per not in (''stay'', ''night'') then perform internal.fail(''BAD_INPUT'', ''pet_per''); end if;
+if p ? ''icon'' then');
+select internal.patch('internal.put_unit(public.units)', 'tags = u.tags, icon = u.icon,', 'tags = u.tags, icon = u.icon, pet_fee = u.pet_fee, pet_per = u.pet_per,');
+select internal.patch('internal.unit_core(public.units, boolean)', '''icon'', u.icon)', '''icon'', u.icon, ''pet_fee'', u.pet_fee, ''pet_per'', u.pet_per)');
+select internal.patch('internal.stay_input(jsonb, text, boolean)', 'if p ? ''package_id'' then', 'if p ? ''pets'' then r := r || jsonb_build_object(''pets'', coalesce(internal.jint(p, ''pets'', 0, 20, 0), 0)); end if;
+if p ? ''package_id'' then');
+do $$ declare fn text := 'internal.stay_calc_core(public.businesses, jsonb, boolean, public.stays)'; begin
+perform internal.patch(fn, 'cancel_ int; m int; f timestamptz;', 'cancel_ int; m int; f timestamptz; pt int := coalesce((p ->> ''pets'')::int, 0); pf bigint; pw text;');
+perform internal.patch(fn, 'if kd > 0 and u.rules -> ''kids'' = ''false'' then', 'if pt > 0 and coalesce(u.rules -> ''pets'', ''false'') <> ''true'' and not (same and coalesce((s.ask ->> ''pets'')::int, 0) >= pt) then if p_public then why := coalesce(why, ''PETS_NOT_ALLOWED''); else warn := warn || ''PETS_NOT_ALLOWED''::text; end if; end if;
+if kd > 0 and u.rules -> ''kids'' = ''false'' then');
+perform internal.patch(fn, 'if cl > 0 then sum_ := sum_ + cl;', 'pf := coalesce((t ->> ''pet_fee'')::bigint, u.pet_fee); pw := coalesce(t ->> ''pet_per'', u.pet_per); m := pt * case when pw = ''night'' then n else 1 end;
+if m > 0 and pf > 0 then v := m * pf; sum_ := sum_ + v; lines := lines || jsonb_build_object(''t'', ''Доплата за тварину'', ''n'', m, ''price'', pf, ''sum'', v, ''kind'', ''pet''); end if;
+if cl > 0 then sum_ := sum_ + cl;');
+perform internal.patch(fn, '''kids'', kd, ''check_in''', '''kids'', kd, ''pets'', pt, ''check_in''');
+perform internal.patch(fn, '''deposit'', dep, ''addons'', ads', '''deposit'', dep, ''pet_fee'', pf, ''pet_per'', pw, ''addons'', ads');
+end $$;
 create function public.unit_ahead(p_id uuid) returns integer language plpgsql stable security definer set search_path = pg_catalog, public, internal, pg_temp as $$
 declare u public.units := internal.team_unit(p_id, '{owner,admin}');
 begin
@@ -399,7 +594,7 @@ return (select count(distinct i.visit_id) from public.allocations a join public.
 end $$;
 revoke all on function public.unit_ahead(uuid) from public, anon; grant execute on function public.unit_ahead(uuid) to authenticated, service_role;
 do $$ declare f record; begin
-for f in select p.oid::regprocedure s, p.proname::text n from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('join_stay_wait', 'get_wait', 'leave_waitlist') loop
+for f in select p.oid::regprocedure s, p.proname::text n from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('join_stay_wait', 'get_wait', 'leave_waitlist', 'stay_quotes', 'create_stays') loop
 execute format('revoke all on function %s from public, anon, authenticated', f.s); execute format('grant execute on function %s to anon, authenticated, service_role', f.s);
 end loop;
 for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'internal'::regnamespace and p.prosecdef and p.proname in ('crowd_alloc', 'no_oversell', 'tick_stay_wait', 'get_wait_core', 'leave_wait_core') loop

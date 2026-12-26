@@ -1,24 +1,30 @@
 // Сторінка бронювання гостя: дати, сума, памʼятка про заїзд, зміна дат і гостей. Скасування, оплата, Telegram і друзі спільні з записом (src/web/visit.jsx)
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { MEALS } from '../../shared/meals.jsx'; import { useEffect, useRef, useState } from 'preact/hooks';
 import { store } from '../../shared/api.js'; import { Btn, Icon, Skeleton, toast } from '../../shared/ui.jsx'; import { addDays, diffDays, dm, dur as len, full, money, plural } from '../../shared/dates.js'; import { routeUrl } from '../../shared/map.jsx';
-import { bookUrl, call, copy, mapUrl, nb, outside, span, useData } from '../lib.js'; import { Head, Hero } from '../parts.jsx'; import { Pay } from '../visit.jsx'; import { payLine } from '../extra/pay.jsx';
+import { BASE, bookUrl, href, visitUrl, call, copy, mapUrl, nb, outside, span, useData } from '../lib.js'; import { Head, Hero } from '../parts.jsx'; import { Pay } from '../visit.jsx'; import { payLine } from '../extra/pay.jsx';
 import { Guests, Lines, crowdText, Near, at, errStay, kindIcon, nights, people, useAsk, why } from './kit.jsx'; import { Dates, dropDays } from './calendar.jsx'; import { inside } from './place.jsx'; import { Here } from './here.jsx';
 
 const route = (v, biz) => biz?.extra?.point ? routeUrl(biz.extra.point) : v.address ? mapUrl(v.business, v.address) : null;
 
+/** Решта того самого бронювання: одне посилання й один ключ на всіх */
+export function Party({ v, token }) {
+  const l = v.stay.party; if (!l?.length) return null; const live = l.filter(x => x.status !== 'cancelled'), sum = live.reduce((s, x) => s + x.total, v.status === 'cancelled' ? 0 : v.total);
+  return <section aria-label="Разом заброньовано"><div class="sech"><h2 class="h2">Разом заброньовано</h2>{live.length > 0 && <span class="t2">{money(sum, v.currency)}</span>}</div><div class="pt">{l.map(x => <a key={x.visit_id} {...href(token ? visitUrl(x.visit_id, token) : BASE + '#me/' + x.visit_id)}><Icon n={kindIcon(x.kind)} s={24} /><span class="grow"><span class="t2" style="display:block">{x.unit}</span><span class="sm dim">{x.status === 'cancelled' ? 'Скасовано' : `${span(x.from, x.to)}, ${people(x.guests, x.kids)}, ${money(x.total, v.currency)}`}</span></span><Icon n="next" s={20} /></a>)}</div></section>;
+}
 function Details({ v, biz, token }) {
   const s = v.stay, all = v.total + (v.discount || 0) + (v.covered || 0), go = route(v, biz);
-  return <section class="det" aria-label="Деталі бронювання"><p class="sm dim">{nights(s.nights)}, {people(s.guests, s.kids)}</p><p class="hr">{span(s.from, s.to)}</p>
+  return <><section class="det" aria-label="Деталі бронювання"><p class="sm dim">{nights(s.nights)}, {people(s.guests, s.kids)}{s.pets > 0 && ', з твариною'}</p><p class="hr">{span(s.from, s.to)}</p>
     <div class="r"><Icon n={kindIcon(s.kind)} style="color:var(--ink2);flex:none" /><span class="t2">{s.unit}</span></div>
     <div class="r su-in"><div><span class="xs dim">Заїзд</span><span class="t2">{dm(s.from)}</span><span class="xs dim">{full(s.from).split(',')[0].toLowerCase()}, з {s.check_in}</span></div><div><span class="xs dim">Виїзд</span><span class="t2">{dm(s.to)}</span><span class="xs dim">{full(s.to).split(',')[0].toLowerCase()}, до {s.late_out || s.check_out}</span></div></div>
     {s.hours.map(h => <div class="r" key={h.unit_id + h.start}><Icon n="clock" style="color:var(--ink2);flex:none" /><span><span class="t2" style="display:block">{h.unit}</span>{at(h.local_start)}, {len(h.duration_min)}{h.people > 0 && `, ${crowdText(h.people, h.beds)}`}</span></div>)}
+    {[...new Set((s.meals || []).map(m => m.name))].map(x => { const l = s.meals.filter(m => m.name === x); return <div class="r" key={x}><Icon n={MEALS[l[0].meal][1]} style="color:var(--ink2);flex:none" /><span><span class="t2" style="display:block">{`${x}, о ${l[0].serve}`}</span>{l.map(m => `${dm(m.d)}: ${m.n}`).join(', ')}</span></div>; })}
     {s.pack_left && s.state !== 'out' && v.status === 'confirmed' && <div class="r"><Icon n="gift" style="color:var(--ink2);flex:none" /><span class="grow"><span class="t2" style="display:block">{s.pack_left.unit}, {nb(len(s.pack_left.min))} з пакета</span>Час ще не обрано</span><Btn class="dark s" onClick={() => { const b = document.getElementById('qm-left'); b ? b.click() : toast('Щоб обрати час, зателефонуйте в заклад'); }}>Обрати</Btn></div>}
     <div class="r su-ls" style="display:block"><Lines lines={s.lines} cur={v.currency} /><div class="su-l su-all"><span>Разом{!(v.discount || v.covered || v.prepaid) && <small>{payLine(v)}</small>}</span><span>{money(all, v.currency)}</span></div></div>
     <Pay v={v} token={token} />
     {s.deposit > 0 && s.deposit_state !== 'returned' && <div class="r"><Icon n="lock" style="color:var(--ink2);flex:none" /><span>Застава {money(s.deposit, v.currency)} окремо від суми. {s.deposit_state === 'held' ? 'Заклад її отримав і поверне після виїзду' : 'Повертають після виїзду, якщо все ціле'}</span></div>}
     {v.address && <a class="r" href={go} {...outside}><Icon n="pin" style="color:var(--ink2);flex:none" /><span class="grow"><span class="t2" style="display:block">{v.business}</span><span class="dim">{v.address}</span></span><Icon n="arrow" s={18} /></a>}
     {v.client_comment && <div class="r"><Icon n="chat" style="color:var(--ink2);flex:none" /><span style="overflow-wrap:anywhere">{v.client_comment}</span></div>}
-  </section>;
+  </section><Party v={v} token={token || v.manage_token} /></>;
 }
 
 /** Карта: де саме ваше місце. Також для окремого запису в сауну чи басейн */

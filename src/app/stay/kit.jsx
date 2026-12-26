@@ -10,13 +10,20 @@ export const KINDS = {
   dome: ['dome', 'night', 'dome', 'Купол', 'Глемпінг', 'Купол', 2], tent: ['tent', 'night', 'tent', 'Намет', 'Або ділянка в кемпінгу', 'Намет', 2],
   sauna: ['sauna', 'hour', 'sauna', 'Сауна', 'Або баня', 'Сауна', 6], tub: ['tub', 'hour', 'tub', 'Чан', 'Купіль просто неба', 'Чан', 6],
   gazebo: ['gazebo', 'hour', 'gazebo', 'Альтанка', 'Для відпочинку й мангалу', 'Альтанка', 10], pool: ['pool', 'hour', 'pool', 'Басейн', 'На компанію або для всіх', 'Басейн', 10],
+  lake: ['lake', 'hour', 'lake', 'Озеро чи ставок', 'Де всі можуть купатися', 'Озеро', 20],
   hall: ['hall', 'hour', 'hall', 'Зал', 'Танці, свята, події', 'Зал', 20], studio: ['studio', 'hour', 'studio', 'Студія', 'Фото, звук, творчість', 'Студія', 6],
   office: ['office', 'hour', 'door', 'Кабінет', 'Прийом, зустрічі, робота', 'Кабінет', 3], court: ['court', 'hour', 'court', 'Корт', 'Теніс, падел, майданчик', 'Корт', 4],
   other: ['other', 'night', 'home', 'Інше', 'Усе, що здаєш в оренду', 'Обʼєкт', 2],
+  spot: ['spot', 'hour', 'spot', 'Цікавинка', 'Тварини, ягоди, краєвид', 'Цікавинка', 20],
 };
 export const kindOf = u => KINDS[u.kind] ? u.kind : 'other';
-export const iconOf = u => KINDS[kindOf(u)][2];
-export const keysBy = by => Object.keys(KINDS).filter(k => KINDS[k][1] === by);
+export const iconOf = u => u.icon || KINDS[kindOf(u)][2];
+/** Цікавинки: чим позначити на карті. [іконка, підказка, вона ж назва] */
+export const SPOTS = [['deer', 'Олені'], ['horse', 'Коні'], ['paw', 'Тварини'], ['berry', 'Ягоди'], ['mushroom', 'Гриби'], ['tree', 'Ліс'], ['view', 'Краєвид'], ['fish', 'Риболовля'], ['boat', 'Човни'], ['kid', 'Дитячий майданчик'], ['flame', 'Вогнище'], ['sight', 'Визначне місце'], ['heart', 'Гарне місце'], ['star', 'Особливе']];
+export const SpotIcons = ({ value, onPick }) => <div class="pl-am" role="group" aria-label="Позначка">{SPOTS.map(([i, t]) => <button type="button" key={i} aria-pressed={value === i} onClick={() => onPick(i, t)}><Icon n={i} s={24} /><span class="xs">{t}</span></button>)}</div>;
+/** Назву, яку підставили ми самі, міняємо разом із позначкою; свою не чіпаємо */
+export const spotName = (name, t) => !name.trim() || name.startsWith('Цікавинка') || SPOTS.some(x => x[1] === name.trim()) ? t : name;
+export const keysBy = by => Object.keys(KINDS).filter(k => KINDS[k][1] === by && !['lake', 'spot'].includes(k));
 export const TONE = ['var(--lil)', 'var(--blu)', 'var(--lem)'];
 export const toneOf = u => TONE[Object.keys(KINDS).indexOf(kindOf(u)) % 3];
 export const PER = { night: 'за ніч', hour: 'за годину' };
@@ -24,12 +31,14 @@ export const BY = { night: 'Подобово', hour: 'Погодинно' };
 
 export const AMENITIES = [['net', 'Wi-Fi'], ['parking', 'Парковка'], ['pot', 'Кухня'], ['shower', 'Душ'], ['flame', 'Камін'], ['grill', 'Мангал'], ['snow', 'Кондиціонер'], ['tv', 'Телевізор'], ['washer', 'Пральна'], ['view', 'Краєвид'], ['pool', 'Басейн'], ['tree', 'Зелений двір'], ['heat', 'Підігрів'], ['lounger', 'Лежаки'], ['towel', 'Рушники'], ['cup', 'Чай і кава'], ['music', 'Музика'], ['wc', 'Туалет']];
 const HOME = ['net', 'parking', 'pot', 'shower', 'wc', 'flame', 'grill', 'snow', 'tv', 'washer', 'view', 'pool', 'tree'], ROOM = ['net', 'parking', 'wc', 'snow', 'heat', 'tv', 'music', 'shower', 'cup'];
-const HAS = { tent: ['parking', 'shower', 'wc', 'grill', 'flame', 'net', 'view', 'pot', 'pool', 'tree'], pool: ['heat', 'lounger', 'shower', 'towel', 'wc', 'cup', 'music', 'parking', 'view'], sauna: ['shower', 'towel', 'wc', 'cup', 'flame', 'pool', 'music', 'net', 'parking'], tub: ['heat', 'towel', 'shower', 'wc', 'cup', 'view', 'music', 'tree', 'parking'], gazebo: ['grill', 'flame', 'wc', 'parking', 'music', 'net', 'pot', 'view', 'tree'], hall: ROOM, studio: ROOM, office: ROOM, court: ROOM };
+const HAS = { tent: ['parking', 'shower', 'wc', 'grill', 'flame', 'net', 'view', 'pot', 'pool', 'tree'], pool: ['heat', 'lounger', 'shower', 'towel', 'wc', 'cup', 'music', 'parking', 'view'], lake: ['lounger', 'shower', 'wc', 'grill', 'flame', 'parking', 'cup', 'music', 'view', 'tree'], sauna: ['shower', 'towel', 'wc', 'cup', 'flame', 'pool', 'music', 'net', 'parking'], tub: ['heat', 'towel', 'shower', 'wc', 'cup', 'view', 'music', 'tree', 'parking'], gazebo: ['grill', 'flame', 'wc', 'parking', 'music', 'net', 'pot', 'view', 'tree'], hall: ROOM, studio: ROOM, office: ROOM, court: ROOM };
 /** Що може бути в обʼєкті цього виду: басейну не пропонуємо басейн. Уже позначене лишаємо на видноті */
 export const amenitiesOf = (k, on = []) => { const l = HAS[k] || HOME; return AMENITIES.filter(([x]) => l.includes(x) || on.includes(x)).sort((a, b) => (l.indexOf(a[0]) + 99) % 99 - (l.indexOf(b[0]) + 99) % 99); };
 /** Види, які бувають спільними: приходять різні люди, кожен по квитку */
-export const SHARE = ['pool', 'sauna', 'other'];
-export const MANY = { cabin: 'Будиночки', flat: 'Квартири', bed: 'Номери', bunk: 'Ліжка', dome: 'Куполи', tent: 'Намети', sauna: 'Сауни', tub: 'Чани', gazebo: 'Альтанки', pool: 'Басейни', hall: 'Зали', studio: 'Студії', office: 'Кабінети', court: 'Корти', other: 'Інше' };
+export const SHARE = ['pool', 'lake', 'gazebo', 'sauna', 'court', 'other'];
+/** Озером зазвичай не торгують: одразу спільне й без запису */
+export const OPEN = ['lake', 'spot'];
+export const MANY = { cabin: 'Будиночки', flat: 'Квартири', bed: 'Номери', bunk: 'Ліжка', dome: 'Куполи', tent: 'Намети', sauna: 'Сауни', tub: 'Чани', gazebo: 'Альтанки', pool: 'Басейни', lake: 'Озера', hall: 'Зали', studio: 'Студії', office: 'Кабінети', court: 'Корти', other: 'Інше', spot: 'Цікавинки' };
 /** Обʼєкти за видами, у тому порядку, у якому вони стоять */
 export const byKind = l => { const m = new Map(); l.forEach(u => { const k = kindOf(u); m.has(k) ? m.get(k).push(u) : m.set(k, [u]); }); return [...m]; };
 export const RULES = [['pets', 'paw', 'З тваринами'], ['kids', 'kid', 'З дітьми'], ['smoking', 'smoke', 'Курити'], ['party', 'music', 'Вечірки'], ['drinks', 'cup', 'Алкоголь']];

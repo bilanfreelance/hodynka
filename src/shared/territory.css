@@ -28,3 +28,5 @@
 @media(prefers-reduced-motion:reduce){.tr *,.tr *::before{animation:none!important}}
 .tr-sh{position:absolute;z-index:5;left:12px;top:12px;right:12px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:none}.tr-sh>button{pointer-events:auto;flex:none;height:36px;padding:0 14px;border-radius:99px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600;box-shadow:0 4px 14px rgba(31,29,38,.12)}.tr-sh>button[aria-pressed=true]{background:var(--ink);color:var(--inv)}
 .tr-osm{position:absolute;right:12px;bottom:6px;z-index:1;font-size:10px;line-height:12px;color:var(--ink2);opacity:.75;pointer-events:none}
+.tr-tag b:has(svg){display:flex;align-items:center;justify-content:center;gap:4px}.tr-tag b svg{flex:none;color:var(--vio)}.tr-pin.on .tr-tag b svg{color:inherit}
+.tr-pin.done:not(.on) .tr-dot{background:var(--lil);color:var(--ti)}.tr-bd.done{background:var(--lem);color:var(--ti)}
