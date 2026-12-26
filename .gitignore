@@ -10,3 +10,4 @@ android/assets
 .env*
 .pgdata*
 dev/.pgdata*
+android/.gradle/
