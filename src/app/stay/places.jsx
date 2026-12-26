@@ -30,7 +30,7 @@ export const Places = withCfg('Що здаю в оренду', ({ a }) => {
   };
   if (sort) return <Order a={a} onDone={() => setSort(false)} />;
   const night = all.some(u => u.by === 'night'), hour = all.some(u => u.by === 'hour' || u.hour), groups = byKind(all), shown = groups.length > 1 && groups.some(g => g[0] === tab) ? tab : null, now = byKind(list).filter(g => !shown || g[0] === shown);
-  return <Screen title="Що здаю в оренду" back class="ln pl" right={all.length > 0 && <AddBtn aria-label="Додати обʼєкт" onClick={() => a.go('place')} />}>
+  return <Screen title="Що здаю" back class="ln pl" right={all.length > 0 && <AddBtn aria-label="Додати обʼєкт" onClick={() => a.go('place')} />}>
     {!all.length ? <Empty icon="cabin" title="Поки порожньо" text="Додай будиночок, кімнату чи сауну, і гості зможуть бронювати самі"><Btn icon="plus" onClick={() => a.go('place')}>Додати обʼєкт</Btn></Empty> : <>
       {all.length > FIND && <label class="pl-find"><Icon n="search" s={20} /><input type="search" value={find} placeholder={`Знайти серед ${all.length}`} aria-label="Знайти обʼєкт" onInput={e => setFind(e.currentTarget.value)} /></label>}
       {groups.length > 1 && <div class="pl-tabs scroll-x" role="group" aria-label="Показати"><button type="button" class="chip" aria-pressed={!shown} onClick={() => setTab(null)}>Усі {all.length}</button>{groups.map(([k, l]) => <button type="button" class="chip" key={k} aria-pressed={shown === k} onClick={() => setTab(k)}>{MANY[k]} {l.length}</button>)}</div>}
