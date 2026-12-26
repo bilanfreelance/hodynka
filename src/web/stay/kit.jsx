@@ -31,7 +31,10 @@ export function Photos({ u }) {
     {u.link && <a class="chip" href={u.link} {...outside}>{n ? 'Більше фото' : 'Фото'}{ig ? ' в Instagram' : ' на сайті'}<Icon n="arrow" s={18} /></a>}
     {on && <Viewer all={u.photos} at={0} word="Фото" close={() => set(false)} />}</div>;
 }
-export const Feats = ({ u, few, line }) => <span class="su-f" role="img" aria-label={[...u.amenities.map(a => AMEN[a]), ...(u.rules?.pets ? ['можна з тваринами'] : ['без тварин'])].filter(Boolean).join(', ')}>{u.amenities.slice(0, few || 6).map(a => <Icon key={a} n={a} s={20} />)}{line && u.amenities.length > 0 && <i />}{u.rules?.pets ? <Icon n="paw" s={20} /> : <span class="no"><Icon n="paw" s={20} />без тварин</span>}</span>;
+/** Іконки зручностей. pets: писати про тварин (коли в усіх однаково, кажемо це один раз під списком) */
+export const Feats = ({ u, few, pets }) => <span class="su-f" role="img" aria-label={[...u.amenities.map(a => AMEN[a]), pets && (u.rules?.pets ? 'можна з тваринами' : 'без тварин')].filter(Boolean).join(', ') || undefined}>{u.amenities.slice(0, few || 6).map(a => <Icon key={a} n={a} s={20} />)}{pets && <span class="pe"><Icon n="paw" s={20} />{u.rules?.pets ? 'можна' : 'без тварин'}</span>}</span>;
+export const samePets = l => { const p = l.map(u => !!u.rules?.pets); return p.length > 0 && p.every(x => x === p[0]) ? p[0] : null; };
+export const KINDS = { cabin: 'Будиночки', flat: 'Квартири', bed: 'Номери', bunk: 'Ліжка', dome: 'Куполи', tent: 'Намети', sauna: 'Сауни', tub: 'Чани', gazebo: 'Альтанки', pool: 'Басейни', other: 'Інше' };
 
 export const Count = ({ label, sub, value, min = 0, max, set, icon }) => <div class="su-c">{icon && <span class="su-ci"><Icon n={icon} s={20} /></span>}<span class="grow"><span class="t2" style="display:block">{label}</span>{sub && <span class="sm dim">{sub}</span>}</span><Round icon="minus" label={label + ': менше'} disabled={value <= min} onClick={() => set(value - 1)} /><span class="t1" aria-live="polite">{value}</span><Round icon="plus" label={label + ': більше'} disabled={value >= max} onClick={() => set(value + 1)} /></div>;
 /** Дорослі й діти. max: скільки людей узагалі; noKids: тут лише дорослі */

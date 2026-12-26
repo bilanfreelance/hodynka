@@ -7,7 +7,7 @@
 .tr-card{fill:var(--card)}.tr-ink{fill:none;stroke:var(--ink);stroke-width:.8;stroke-linecap:round;stroke-linejoin:round}.tr-wood{fill:var(--tr-wood)}.tr-plank{fill:none;stroke:var(--tr-plank);stroke-width:.4}.tr-fire{fill:var(--tr-fire)}
 .tr-pin{position:absolute;transform:translate(-50%,-22px);display:flex;flex-direction:column;align-items:center;gap:4px;min-width:44px;z-index:1}
 .tr-dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);box-shadow:0 4px 14px rgba(31,29,38,.12);transition:background .15s,color .15s}
-.tr-tag{padding:3px 9px;border-radius:12px;background:var(--card);color:var(--ink);font-size:12px;line-height:16px;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.tr-tag{padding:3px 9px;border-radius:12px;background:var(--card);color:var(--ink);font-size:12px;line-height:16px;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis;text-align:center;font-weight:600}.tr-tag>small{display:block;font-size:12px;line-height:15px;font-weight:500;opacity:.8}.tr-pin.hot{z-index:2}.tr-pin.hot .tr-dot{box-shadow:0 0 0 2.5px var(--vio)}
 .tr-pin.on{z-index:3}.tr-pin.on .tr-dot{background:var(--ink);color:var(--lem);box-shadow:0 0 0 4px var(--lem)}.tr-pin.on .tr-tag{background:var(--ink);color:var(--inv);margin-top:4px}
 .tr-pin.busy .tr-dot{background:var(--mut);color:var(--ink2);box-shadow:none}.tr-pin.busy .tr-tag{background:var(--mut);color:var(--ink2)}
 .tr-pin:focus-visible .tr-dot{outline:3px solid var(--acc,#6D50E0);outline-offset:3px}

@@ -46,5 +46,5 @@ export const Territory = ({ t, photo, gProps, children, class: cls = '', svg, ..
   <svg viewBox="0 0 100 125" aria-hidden={gProps ? undefined : 'true'} {...svg}>{layers(t?.items || []).map(([i, n]) => <Piece key={n} i={i} g={gProps?.(n)} />)}</svg>
   {children}
 </div>;
-/** Місце на карті: at = unit.map {x,y}; busy сіре; sel обране; label під кружечком (ціна або назва) */
-export const Pin = ({ at, icon, label, name, sel, busy, onClick, ...p }) => <button type="button" class={`tr-pin${sel ? ' on' : ''}${busy ? ' busy' : ''}`} style={{ left: at.x + '%', top: at.y + '%' }} aria-pressed={!!sel} aria-label={[name, label].filter(Boolean).join(', ')} onClick={onClick} {...p}><span class="tr-dot"><Icon n={icon} s={22} /></span>{label && <span class="tr-tag">{label}</span>}</button>;
+/** Обʼєкт на карті: at = unit.map {x,y}; busy сіре; sel обране; hot підсвічене з картки; label назва, sub ціна */
+export const Pin = ({ at, icon, label, sub, name, sel, busy, hot, onClick, ...p }) => <button type="button" class={`tr-pin${sel ? ' on' : ''}${busy ? ' busy' : ''}${hot ? ' hot' : ''}`} style={{ left: at.x + '%', top: at.y + '%' }} aria-pressed={!!sel} aria-label={[name, sub].filter(Boolean).join(', ')} onClick={onClick} {...p}><span class="tr-dot"><Icon n={icon} s={22} /></span>{label && <span class="tr-tag">{label}{sub && <small>{sub}</small>}</span>}</button>;

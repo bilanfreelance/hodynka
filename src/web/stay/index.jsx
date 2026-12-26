@@ -41,7 +41,7 @@ function StayFlow({ biz, slug, off, reload, night, hour, back, toHour }) {
   const now = useNow(biz.tz), today = now.slice(0, 10), last = addDays(today, biz.max_advance_days || 90), cur = biz.currency, wide = useWide('(min-width:900px)');
   const start = useMemo(() => { const q = query(), k = keep.get(biz.id), a = q.get('from') || k.from, b = q.get('to') || k.to, ok = DATE.test(a) && a >= today && a <= last, n = v => Math.min(50, Math.max(0, parseInt(v) || 0)); return { from: ok ? a : null, to: ok && DATE.test(b) && b > a && diffDays(a, b) < 91 ? b : null, g: { a: Math.max(1, n(q.get('g')) || k.g?.a || 2), k: n(q.get('k')) || k.g?.k || 0 }, uid: night.find(u => u.id === q.get('u'))?.id }; }, []);
   const [step, setStep] = useState(1), [dir, setDir] = useState('first'), [{ from, to }, setD] = useState({ from: start.from, to: start.to }), [g, setG] = useState(start.g), [uid, setUid] = useState(start.uid || (night.length === 1 ? night[0].id : null)), [lock, setLock] = useState(!!start.uid || night.length === 1);
-  const [pkg, setPkg] = useState(null), [adds, setAdds] = useState({}), [hrs, setHrs] = useState([]), [note, setNote] = useState(null), [done, setDone] = useState(null), [view, setView] = useState('map'), [sel, setSel] = useState(null), [sheet, setSheet] = useState(null), [over, setOver] = useState(null), [f, setF] = useContacts(biz), hints = useHints(biz), friend = useFriend(biz);
+  const [pkg, setPkg] = useState(null), [adds, setAdds] = useState({}), [hrs, setHrs] = useState([]), [note, setNote] = useState(null), [done, setDone] = useState(null), [view, setView] = useState('map'), [sel, setSel] = useState(null), [hot, hov] = useState(null), [sheet, setSheet] = useState(null), [over, setOver] = useState(null), [f, setF] = useContacts(biz), hints = useHints(biz), friend = useFriend(biz);
   const u = night.find(x => x.id === uid) || null, n = from && to ? diffDays(from, to) : 0, max = lock && u ? u.guests : Math.max(...night.map(x => x.guests)), noKids = lock && u ? u.rules?.kids === false : night.every(x => x.rules?.kids === false);
   useEffect(() => { keep.set(biz.id, { from, to, g }); }, [from, to, g]);
   useEffect(() => { if (g.a + g.k > max || noKids && g.k) setG({ a: Math.min(g.a, max), k: noKids ? 0 : Math.max(0, Math.min(g.k, max - Math.min(g.a, max))) }); }, [max, noKids]);
@@ -63,8 +63,8 @@ function StayFlow({ biz, slug, off, reload, night, hour, back, toHour }) {
   usePop(() => { if (location.hash) return; const x = document.querySelector('.sheet .hd button'); if (x && step > 1) { x.click(); history.pushState({ g: 'stay', s: step }, ''); return; } const k = Math.min(history.state?.s || 1, limit), z = k === 2 && lock ? 1 : k; if (z !== step) { setDir(z < step ? 'back' : 'go'); setStep(z); setSheet(null); window.scrollTo(0, 0); } });
 
   const open = x => { setUid(x.id); setNote(null); to_(3); }, near = (x, d) => { setD({ from: d.from, to: d.to }); setNote(null); if (x && step === 2) { setUid(x.id); to_(3); } };
-  const list = listOf(s, night, g), hrsMap = hour.filter(h => h.map), map = step === 2 && hasMap(biz, night);
-  useEffect(() => { if (step === 2 && !wide && s.d && !list.some(x => x.u.id === sel) && !hour.some(h => h.id === sel)) setSel(list.find(x => x.r.free && x.u.map)?.u.id || null); }, [s.d, step]);
+  const list = listOf(s, night, g), hrsMap = hour.filter(h => h.map), map = step === 2 && hasMap(biz, biz.units);
+  useEffect(() => { if (step === 2 && s.d && sel && !list.some(x => x.u.id === sel) && !hour.some(h => h.id === sel)) setSel(null); }, [s.d, step]);
 
   if (done) return <Done visit={done.visit} token={done.token} biz={biz} again={() => { setDone(null); setUid(night.length === 1 ? uid : null); setHrs([]); setAdds({}); setPkg(null); setD({ from: null, to: null }); setStep(1); }} />;
   const finish = v => { dropDays(); const here = settle(v, slug); setF(x => ({ ...x, comment: '', cert: '', agree: false })); setD({ from: null, to: null }); keep.set(biz.id, { g }); if (here) setDone({ visit: v, token: v.manage_token }); };
@@ -82,7 +82,7 @@ function StayFlow({ biz, slug, off, reload, night, hour, back, toHour }) {
   const sum = q.d && u && <Sum biz={biz} u={u} q={q.d} total={total} g={g} dir={dir} busy={!q.fresh} />;
 
   return <div class={cx('lay stay', 's' + (step === 1 ? 1 : step === 4 ? 3 : 2), step === 1 && 'st1', coverClass(biz.cover))} key={step}>
-    <div class="side">{step === 4 ? sum : step === 3 && wide && sum ? sum : map && wide ? <div class="su-side"><MapView biz={biz} list={list.length ? list : night.map(x => ({ u: x }))} hours={hrsMap.map(x => ({ u: x }))} sel={sel} pick={id => hour.some(h => h.id === id) ? toHour(hour.find(h => h.id === id)) : setSel(id)} cur={cur} /><p class="sm dim">Натисніть місце на карті, і воно підсвітиться у списку</p></div> : <BizHero biz={biz} off={off} />}</div>
+    <div class="side">{step === 4 ? sum : step === 3 && wide && sum ? sum : map && wide ? <div class="su-side"><MapView biz={biz} list={list.length ? list : night.map(x => ({ u: x }))} hours={hrsMap.map(x => ({ u: x }))} sel={sel} hot={hot} hov={hov} pick={setSel} cur={cur} /><p class="sm dim">Обирайте на карті або у списку</p></div> : <BizHero biz={biz} off={off} />}</div>
     <div class="main">
       {step === 1 && <><div class={cx('body', dir)}><Mine slug={slug} />
         <div class="sech" style={back && 'align-items:center'}>{back && <button type="button" class="rb" aria-label="Назад" onClick={back}><Icon n="back" /></button>}<Title class="h2 grow">Коли приїдете?</Title><span class="sm dim">{count}</span></div>
@@ -93,10 +93,10 @@ function StayFlow({ biz, slug, off, reload, night, hour, back, toHour }) {
         <About biz={biz} /></div>
         <div class="bar"><div class="line"><div class="grow" aria-live="polite" style="padding-left:4px"><div class="t1 cut">{n ? span(from, to) : from ? 'Оберіть виїзд' : 'Оберіть дати'}</div><div class="sm dim cut" style="margin-top:2px">{[n && nights(n), people(g.a + g.k, g.k)].filter(Boolean).join(', ')}</div></div><Btn disabled={!n} style="padding:0 20px 0 26px" onClick={() => { setNote(null); to_(lock ? 3 : 2); }}>{lock ? 'Далі' : 'Показати місця'}<Icon n="next" s={20} /></Btn></div></div></>}
 
-      {step === 2 && <><Head back={backTo} title="Оберіть місце" count={count} focus />
+      {step === 2 && <><Head back={backTo} title="Що вам підходить?" count={count} focus />
         <div class={cx('body', dir)}><Fields {...fields} />{note && <p class="note warn" role="alert" style="margin-bottom:12px"><Icon n="bell" s={20} /><span>{note}</span></p>}
-          <Places {...{ biz, s, units: night, hours: hour, g, wide, view, setView, sel, setSel, open, near, toHour }} nightsN={n} /></div>
-        {map && !wide && view !== 'list' && s.d && <div class="bar su-bar" aria-live="polite"><Picked {...{ list, hours: hour, sel, n, cur, open, near, toHour }} /></div>}</>}
+          <Places {...{ biz, s, units: night, hours: hour, g, wide, view, setView, sel, setSel, near, toHour, hov, hot }} nightsN={n} /></div>
+        {s.d && <div class="bar"><Picked {...{ list, hours: hour, sel, n, cur, near, toHour, map }} next={open} /></div>}</>}
 
       {step === 3 && u && <><Head back={backTo} title={u.name} count={count} focus />
         <div class={cx('body', dir)}><Place {...{ biz, u, q, now, note, fields }} st={{ from, to, pack, adds, hrs: live, all: hrs, lost: hrs.length - live.length }} near={d => near(null, d)} all={lock ? night.length > 1 ? () => { setLock(false); setNote(null); to_(2, true); } : null : backTo}
