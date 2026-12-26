@@ -10,11 +10,11 @@ const short = r => r.free ? '' : { DATES_TAKEN: 'Зайнято', MIN_NIGHTS: '�
 
 export const hasMap = (biz, list) => !!biz.territory && list.some(u => u.map);
 /** «Вільний з 28 грудня» для тих, де зараз живуть; дат ще не обрано, тож сірим не робимо */
-const later = (x, today) => x && (x.slice(0, 10) === today ? `вільно з ${x.slice(11, 16)}` : `вільно з ${dm(x)}`);
+const later = (x, today, u) => x && (x.slice(0, 10) === today ? u.by === 'hour' && `вільно з ${x.slice(11, 16)}` : `вільно з ${dm(x)}`);
 export function MapView({ biz, list, hours, sel, pick, cur, hot, hov, soon, today, fit = () => true, fill }) {
   const all = [...list, ...hours.filter(({ u }) => !list.some(x => x.u.id === u.pair))].filter(({ u }) => u.map && !u.map.m);
-  return <Territory t={biz.territory} live fill={fill} point={biz.extra?.point} many={all.length} keep={all.map(({ u }) => [u.map.x, u.map.y])} photo={biz.territory.photo && photoUrl(biz.territory.photo)} role="group" aria-label="Карта території. Натисніть обʼєкт, щоб обрати його">
-    {all.map(({ u, r }) => <Pin key={u.id} at={u.map} kind={u.kind} icon={kindIcon(u.kind)} name={u.name} label={u.name} class={fit(u) ? '' : 'dimmed'} sub={r ? r.free ? nb(money(r.total, cur)) : short(r) : later(soon?.[u.id], today) || nb(money(u.price, cur)) + (u.by === 'hour' ? '/год' : '')} sel={typeof sel === 'function' ? sel(u) : sel === u.id} hot={hot === u.id} busy={r && !r.free} onMouseEnter={() => hov?.(u.id)} onMouseLeave={() => hov?.(null)} onClick={() => typeof sel === 'function' ? pick(u) : pick(sel === u.id ? null : u.id)} />)}
+  return <Territory t={biz.territory} live fill={fill} many={all.length} keep={all.map(({ u }) => [u.map.x, u.map.y])} photo={biz.territory.photo && photoUrl(biz.territory.photo)} role="group" aria-label="Карта території. Натисніть обʼєкт, щоб обрати його">
+    {all.map(({ u, r }) => <Pin key={u.id} at={u.map} icon={kindIcon(u.kind)} name={u.name} label={u.name} class={fit(u) ? '' : 'dimmed'} sub={r ? r.free ? nb(money(r.total, cur)) : short(r) : u.access === 'free' ? 'Безкоштовно' : later(soon?.[u.id], today, u) || nb(money(u.price, cur)) + (u.by === 'hour' ? '/год' : '')} sel={typeof sel === 'function' ? sel(u) : sel === u.id} hot={hot === u.id} busy={r && !r.free} puff={!(r && !r.free) && { tub: 'steam', sauna: 'smoke' }[u.kind]} onMouseEnter={() => hov?.(u.id)} onMouseLeave={() => hov?.(null)} onClick={() => typeof sel === 'function' ? pick(u) : pick(sel === u.id ? null : u.id)} />)}
   </Territory>;
 }
 const Price = ({ r, n, cur }) => <span class="grow"><span class="su-t" style="display:block">{money(r.total, cur)}</span><span class="xs dim" style="display:block">{brief(r, n, cur)}{r.deposit > 0 && `. Застава ${nb(money(r.deposit, cur))} окремо`}</span></span>;
