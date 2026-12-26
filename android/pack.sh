@@ -24,7 +24,7 @@ $A link -I $SDK --manifest $B/AndroidManifest.xml --java $B/gen --proguard $B/aa
 $JB/javac -encoding UTF-8 -nowarn --release 8 -Xlint:-options -cp "$SDK:$(echo $CP | tr ' ' ':')" -d $B/c $(find src $B/gen -name '*.java')
 (cd $B/c && $JB/jar cf ../app.jar .); mkdir -p $B/dex
 $JB/java -Xmx3g -cp $L/r8/*.jar com.android.tools.r8.R8 --release --min-api 24 --lib ${JB%/bin} --lib $SDK $PRO --pg-conf $B/aapt.pro --output $B/dex $B/app.jar $CP >$B/r8.log 2>&1 || { tail -30 $B/r8.log; exit 1; }
-for x in MainActivity NewsJob Push; do grep -q "Lsite/bilandesign/hodynka/$x;" $B/dex/classes.dex || { echo "немає класу $x"; exit 1; }; done
+for x in MainActivity NewsJob Push Cleaned; do grep -q "Lsite/bilandesign/hodynka/$x;" $B/dex/classes.dex || { echo "немає класу $x"; exit 1; }; done
 (cd $B/dex && zip -q -X ../u.apk classes*.dex)
 zipalign -f 4 $B/u.apk $B/a.apk
 apksigner sign --ks "$KEYS"/hodynka.p12 --ks-pass file:"$KEYS"/hodynka.pass --min-sdk-version 24 --out ../Hodynka.apk $B/a.apk

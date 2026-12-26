@@ -35,7 +35,7 @@ export function AppProvider({ children }) {
   const reload = useCallback(() => biz && cached('cfg.' + biz.id, () => net(rpc('app_config', { p_business_id: biz.id })), (v, m) => { setCfg(tidy(v)); setCfgErr(null); if (!m.stale) setOff(false); }).catch(e => { setCfgErr(e); }), [biz?.id]);
   useEffect(() => { if (cfg && cfg.business.id !== biz?.id) setCfg(undefined); reload(); }, [reload]);
   const cur = stack[stack.length - 1];
-  const wide = useMedia(WIDE), draft = useRef(0), leave = useRef(null);
+  const wide = useMedia(WIDE) && cfg?.me.role !== 'cleaner' && biz?.role !== 'cleaner', draft = useRef(0), leave = useRef(null);
   const go = useCallback((name, p = {}, o = {}) => { dir.current = 'fwd'; const s = { ...real(name, p), k: key.current++ }; setStack(x => step(x, s, o)); }, []);
   /** Перехід з екрана на компʼютері, під яким уже може бути відкрита панель: вона змінюється, а розпочатий новий запис чекає під нею */
   const goFrom = useCallback((k, n0, p0 = {}, o = {}) => { dir.current = 'fwd'; const s = { ...real(n0, p0), k: key.current++ }, { name, p } = s; setStack(x => {

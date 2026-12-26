@@ -153,6 +153,7 @@ public class NewsJob extends JobService {
         }
         if (!token.equals(p.getString("token", ""))) return;
         JSONObject o = new JSONObject(text);
+        if (!o.optString("lang").equals(p.getString("lang", ""))) p.edit().putString("lang", o.optString("lang")).apply();
         JSONArray a = o.getJSONArray("items");
         List<String> seen = new ArrayList<String>(Arrays.asList(p.getString("seen", "").split("\n")));
         int shown = 0;
@@ -182,16 +183,27 @@ public class NewsJob extends JobService {
 
     private static final String[] MONTHS = {"січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"};
 
-    static String title(String kind) {
+    private static final String[] MONTHS_EN = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
+
+    /** Мову людина обирає в застосунку, а база нагадує її з кожною відповіддю. */
+    static boolean en(Context c) { return "en".equals(prefs(c).getString("lang", "")); }
+
+    /** «Прибрано» просто зі сповіщення. true, якщо база записала. */
+    static boolean cleaned(Context c, String unit) {
+        try { synchronized (ONE) { return call("news_clean", new JSONObject().put("p_token", prefs(c).getString("token", "")).put("p_unit_id", unit))[0].charAt(0) == '2'; } } catch (Exception e) { return false; }
+    }
+
+    static String title(String kind, boolean en) {
+        if (en) return "new".equals(kind) ? "New booking" : "cancelled".equals(kind) ? "Booking cancelled" : "cancel_request".equals(kind) ? "Cancellation requested" : "Booking moved";
         if ("new".equals(kind)) return "Новий запис";
         if ("cancelled".equals(kind)) return "Запис скасовано";
         if ("cancel_request".equals(kind)) return "Просять скасувати запис";
         return "Запис перенесено";
     }
-    static String text(String start, String client, String service) {
+    static String text(String start, String client, String service, boolean en) {
         String s = "";
         if (start != null && start.length() >= 16)
-            s = Integer.parseInt(start.substring(8, 10)) + " " + MONTHS[Integer.parseInt(start.substring(5, 7)) - 1] + ", " + start.substring(11, 16);
+            s = Integer.parseInt(start.substring(8, 10)) + " " + (en ? MONTHS_EN : MONTHS)[Integer.parseInt(start.substring(5, 7)) - 1] + ", " + start.substring(11, 16);
         if (client != null && client.length() > 0) s += (s.length() > 0 ? " · " : "") + client;
         if (service != null && service.length() > 0) s += (s.length() > 0 ? " · " : "") + service;
         return s;
@@ -209,11 +221,11 @@ public class NewsJob extends JobService {
     private static void blank(Context c) {
         NotificationManager m = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
         Notification.Builder b;
-        if (Build.VERSION.SDK_INT >= 26) { channel(c, m, "booked", "Нові записи й перенесення", "hodynka"); b = new Notification.Builder(c, "booked"); }
+        if (Build.VERSION.SDK_INT >= 26) { channel(c, m, "booked", en(c) ? "New and moved bookings" : "Нові записи й перенесення", "hodynka"); b = new Notification.Builder(c, "booked"); }
         else b = new Notification.Builder(c).setSound(Uri.parse("android.resource://" + c.getPackageName() + "/raw/hodynka")).setDefaults(Notification.DEFAULT_VIBRATE | Notification.DEFAULT_LIGHTS).setPriority(Notification.PRIORITY_HIGH);
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("hodynka://go/news"), c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         b.setSmallIcon(R.drawable.ic_note).setColor(0xFF6D50E0).setAutoCancel(true).setShowWhen(true)
-                .setContentTitle("Є новини в Hodynka").setContentText("Натисни, щоб подивитися")
+                .setContentTitle(en(c) ? "News in Hodynka" : "Є новини в Hodynka").setContentText(en(c) ? "Tap to see it" : "Натисни, щоб подивитися")
                 .setContentIntent(PendingIntent.getActivity(c, 7, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         m.notify("blank", 1, b.build());
     }
@@ -221,16 +233,24 @@ public class NewsJob extends JobService {
     /** Підсумок тижня й підказки: тихіший канал, який можна вимкнути окремо від записів. */
     private static void info(Context c, NotificationManager m, JSONObject n) {
         Notification.Builder b;
+        String news = n.optString("news"), unit = n.isNull("unit_id") ? "" : n.optString("unit_id");
+        boolean clean = "clean".equals(news) || "late".equals(news), move = "come".equals(news) || "gone".equals(news) || "done".equals(news), en = en(c);
         if (Build.VERSION.SDK_INT >= 26) {
-            m.createNotificationChannel(new NotificationChannel("info", "Підсумки й підказки", NotificationManager.IMPORTANCE_DEFAULT));
-            b = new Notification.Builder(c, "info");
+            if (clean) channel(c, m, "clean", en ? "Cleaning" : "Прибирання", "hodynka");
+            else if (move) m.createNotificationChannel(new NotificationChannel("move", en ? "Arrivals and departures" : "Заїзди й виїзди", NotificationManager.IMPORTANCE_DEFAULT));
+            else m.createNotificationChannel(new NotificationChannel("info", en ? "Summaries and tips" : "Підсумки й підказки", NotificationManager.IMPORTANCE_DEFAULT));
+            b = new Notification.Builder(c, clean ? "clean" : move ? "move" : "info");
         } else b = new Notification.Builder(c).setDefaults(Notification.DEFAULT_LIGHTS);
         String id = n.optString("visit_id"), body = n.isNull("body") ? "" : n.optString("body"), go = n.isNull("go") ? "news" : n.optString("go");
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("hodynka://go/" + Uri.encode(go) + "?b=" + Uri.encode(n.optString("business_id"))), c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(go.startsWith("visit:") ? "hodynka://visit/" + Uri.encode(go.substring(6)) : "hodynka://go/" + Uri.encode(go) + "?b=" + Uri.encode(n.optString("business_id"))), c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         b.setSmallIcon(R.drawable.ic_note).setColor(0xFF6D50E0).setAutoCancel(true).setShowWhen(true)
                 .setContentTitle(n.optString("title")).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body))
                 .setSubText(n.optString("business")).setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setContentIntent(PendingIntent.getActivity(c, id.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        if ("clean".equals(news) && unit.length() > 0 && n.optBoolean("dirty")) {
+            Intent d = new Intent(c, Cleaned.class).putExtra("unit", unit).putExtra("id", id);
+            b.addAction(new Notification.Action.Builder(null, en ? "Cleaned" : "Прибрано", PendingIntent.getBroadcast(c, id.hashCode(), d, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build());
+        }
         m.notify(id, 1, b.build());
     }
 
@@ -243,15 +263,15 @@ public class NewsJob extends JobService {
         if (Build.VERSION.SDK_INT >= 26) {
             // Звук наявного каналу Android змінити не дає, тому з новим звуком і канал новий, а старі прибираємо.
             // Два канали створюємо разом: у налаштуваннях телефона кожен можна вимкнути окремо.
-            channel(c, m, "booked", "Нові записи й перенесення", "hodynka");
-            channel(c, m, "cancelled", "Скасовані записи", "hodynka_off");
+            channel(c, m, "booked", en(c) ? "New and moved bookings" : "Нові записи й перенесення", "hodynka");
+            channel(c, m, "cancelled", en(c) ? "Cancelled bookings" : "Скасовані записи", "hodynka_off");
             for (String old : new String[]{"visits", "new"}) m.deleteNotificationChannel(old);
             b = new Notification.Builder(c, off ? "cancelled" : "booked");
         } else b = new Notification.Builder(c).setSound(sound).setDefaults(Notification.DEFAULT_VIBRATE | Notification.DEFAULT_LIGHTS).setPriority(Notification.PRIORITY_HIGH);
-        String id = n.optString("visit_id"), text = text(n.optString("local_start"), n.isNull("client_name") ? "" : n.optString("client_name"), n.isNull("service") ? "" : n.optString("service"));
+        String id = n.optString("visit_id"), text = text(n.optString("local_start"), n.isNull("client_name") ? "" : n.optString("client_name"), n.isNull("service") ? "" : n.optString("service"), en(c));
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("hodynka://visit/" + Uri.encode(id)), c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         b.setSmallIcon(R.drawable.ic_note).setColor(0xFF6D50E0).setAutoCancel(true).setShowWhen(true)
-                .setContentTitle(title(n.optString("kind"))).setContentText(text)
+                .setContentTitle(title(n.optString("kind"), en(c))).setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setSubText(n.optString("business")).setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setContentIntent(PendingIntent.getActivity(c, id.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));

@@ -186,7 +186,7 @@ begin
   for r in select s.visit_id, u.id, u.name, s.business_id, v.starts_at at time zone internal.unit_tz(s.business_id) t from public.stays s join public.visits v on v.id = s.visit_id and v.status in ('confirmed', 'cancel_requested') join public.units u on u.id = s.unit_id
       where s.state = 'booked' and not s.clean_warned and v.starts_at > now() and v.starts_at <= now() + interval '1 hour' and u.dirty order by v.starts_at limit 200 for update of s skip locked loop
     update public.stays set clean_warned = true where visit_id = r.visit_id;
-    perform internal.tell_kind(r.business_id, 'late', null, r.id, 'alert', 'Ще не прибрано: ' || r.name, 'Гості заїжджають о ' || to_char(r.t, 'HH24:MI'), 'clean');
+    perform internal.tell_kind(r.business_id, 'late', null, r.id, 'clock', 'Ще не прибрано: ' || r.name, 'Гості заїжджають о ' || to_char(r.t, 'HH24:MI'), 'clean');
   end loop;
 end $$;
 

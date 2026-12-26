@@ -34,7 +34,7 @@ export async function turnOff(keep) {
 }
 /** Один раз на запуск: адреса могла змінитися; натискання на сповіщення відкриває потрібний екран */
 export function useWebPush(on) {
-  useEffect(() => { if (!can()) return; const f = e => e.data?.open && window.__open(e.data.open); navigator.serviceWorker.addEventListener('message', f); return () => navigator.serviceWorker.removeEventListener('message', f); }, []);
+  useEffect(() => { if (!can()) return; const f = e => e.data?.open ? window.__open(e.data.open) : e.data?.news && window.__news?.(); navigator.serviceWorker.addEventListener('message', f); return () => navigator.serviceWorker.removeEventListener('message', f); }, []);
   useEffect(() => { if (on && pushState() === 'on') link().catch(e => console.warn(e)); }, [on]);
 }
 
@@ -51,7 +51,7 @@ export function WebNews({ Switch }) {
   const flip = async v => { if (busy) return; setBusy(true); await (v ? turnOn() : turnOff()); setBusy(false); see(); };
   return <div class="card" style="padding:4px 16px">{s === 'add' ? <button type="button" class="b-line" onClick={() => setHow(true)}><span class="grow"><span class="t2" style="display:block;font-weight:500">Сповіщення на iPhone</span><span class="sm dim" style="display:block;margin-top:2px">Додай Hodynka на початковий екран, і вони приходитимуть</span></span><Icon n="next" s={18} /></button>
     : s === 'old' || s === 'no' ? <p class="sm dim" style="padding:14px 0;line-height:20px">{s === 'old' ? 'Сповіщення працюють на iOS 16.4 або новішій. Онови iPhone у Параметрах.' : 'Цей браузер не вміє показувати сповіщення. Спробуй Chrome, Edge або Safari.'}</p>
-    : <><Switch label="Нові записи та скасування" sub={busy ? 'Хвилинку…' : s === 'on' ? 'Приходять, навіть коли Hodynka закрита' : 'Цей пристрій підкаже, коли хтось записався'} checked={s === 'on'} disabled={busy || s === 'denied'} onChange={flip} />{s === 'denied' && <p class="sm dim" style="padding:0 0 14px;line-height:20px">{isIos ? 'Сповіщення вимкнено. Увімкни: Параметри, Сповіщення, Hodynka.' : 'Сповіщення заборонено в браузері. Дозволь їх у налаштуваннях сайту, біля адреси.'}</p>}</>}
+    : <><Switch label={isIos ? 'Сповіщення на iPhone' : 'Сповіщення на цьому пристрої'} sub={busy ? 'Хвилинку…' : s === 'on' ? 'Приходять, навіть коли Hodynka закрита' : 'Зараз вимкнено'} checked={s === 'on'} disabled={busy || s === 'denied'} onChange={flip} />{s === 'denied' && <p class="sm dim" style="padding:0 0 14px;line-height:20px">{isIos ? 'Сповіщення вимкнено. Увімкни: Параметри, Сповіщення, Hodynka.' : 'Сповіщення заборонено в браузері. Дозволь їх у налаштуваннях сайту, біля адреси.'}</p>}</>}
     {how && <AddIcon onClose={() => setHow(false)} />}</div>;
 }
 /** Підказка на «Сьогодні» лише для iPhone: зникає назавжди, щойно закрили або ввімкнули */

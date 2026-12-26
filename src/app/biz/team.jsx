@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useMaps } from '../store.jsx'; import { BizTabs, Screen } from '../frame.jsx';
 import { Avatar, Btn, Empty, Field, Icon, Round, Segmented, Sheet, Skeleton, cx, tint, toast, useLoad } from '../../shared/ui.jsx';
-import { FacePick } from './face.jsx'; import { onlyRent } from '../stay/tidy.js'; import { ApiError, cached } from '../../shared/api.js'; import { inviteUrl } from '../../shared/config.js';
+import { FacePick } from './face.jsx'; import { onlyRent, unitsOf } from '../stay/tidy.js'; import { ApiError, cached } from '../../shared/api.js'; import { inviteUrl } from '../../shared/config.js';
 import { addDays, cnt, diffDays, dm, dur, hm, mins, money, time } from '../../shared/dates.js';
 import { AddBtn, Confirm, Fail, Go, Sec, Switch, Tick, attempt, axisOf, blockSpans, copy, dayHours, local, offText, ownWeek, priceOf, rpc, say, share, useAuto, visitSpans, withCfg } from './lib.jsx';
 
@@ -36,22 +36,22 @@ function Day({ s, a, cal, ax, i, level, invited }) {
   </>;
 }
 
-export const Team = withCfg('Команда', ({ a }) => {
-  const { cfg } = a, m = useMaps(), [cal, err, retry] = useCal(a, a.today), [add, setAdd] = useState(false), [drop, setDrop] = useState(null), [link, setLink] = useState(null);
+export const Team = withCfg('Команда', ({ a, p }) => {
+  const { cfg } = a, m = useMaps(), [cal, err, retry] = useCal(a, a.today), [add, setAdd] = useState(p?.add || false), [drop, setDrop] = useState(null), [link, setLink] = useState(null);
   const team = cfg.staff.filter(s => s.active), gone = cfg.staff.filter(s => !s.active), invites = cfg.invites || [], pend = s => !s.member && invites.find(i => i.resource_id ? i.resource_id === s.id : i.name === s.name), rest = invites.filter(i => !team.some(s => pend(s)?.id === i.id));
   const ax = axisOf(team.flatMap(s => [...dayHours(cfg, s.id, a.today), ...visitSpans(cal, s.id, a.today, a.tz)]));
-  const desk = (cfg.members || []).filter(x => !x.resource_id), ROLE = { owner: 'Власник', admin: 'Керівник', receptionist: 'Адміністратор' }, [who, setWho] = useState(null), offAcc = async () => { if (await attempt(async () => { await rpc('remove_member', { p_business_id: a.biz.id, p_user_id: who.user_id }); await a.reload(); }, 'Доступ забрано')) setWho(null); };
+  const desk = (cfg.members || []).filter(x => !x.resource_id), ROLE = { cleaner: 'Прибирання: бачить лише, що й до котрої прибрати', owner: 'Власник', admin: 'Керівник', receptionist: 'Адміністратор' }, [who, setWho] = useState(null), offAcc = async () => { if (await attempt(async () => { await rpc('remove_member', { p_business_id: a.biz.id, p_user_id: who.user_id }); await a.reload(); }, 'Доступ забрано')) setWho(null); };
   const can = s => a.isDesk || cfg.me.resource_id === s.id;
   const revoke = async () => { if (await attempt(async () => { await rpc('revoke_invite', { p_invite_id: drop.id }); await a.reload(); }, 'Запрошення скасовано')) setDrop(null); };
   return <Screen title="Команда" back nav class="b-scr" right={a.isAdmin && <AddBtn aria-label="Додати в команду" onClick={() => setAdd(true)} />}><BizTabs />
     {team.length > 0 && <div class="b-sec" style="margin-top:0"><h2 class="t1">Хто сьогодні зайнятий</h2><Now now={a.now} /></div>}
     {err && !cal && <div class="card" style="margin-bottom:8px"><Fail e={err} retry={retry} /></div>}
     <div class="col g8">{!cal && !err ? <Skeleton h={138} n={Math.max(1, team.length)} /> : team.map(s => { const p = { s, a, cal, ax, i: m.staffIndex(s.id), level: s.title || m.levels[s.level_id]?.name, invited: !!pend(s) }; return can(s) ? <button type="button" class="card press" key={s.id} style="display:block;width:100%" onClick={() => a.go('member', { id: s.id })}><Day {...p} /></button> : <article class="card" key={s.id}><Day {...p} /></article>; })}
-      {!team.length && <Empty icon="users" title="У команді ще нікого" text={!a.isAdmin ? null : onlyRent(cfg) ? 'Додай тих, хто приймає гостей або прибирає' : 'Додай себе або майстра, щоб відкрити запис'}>{a.isAdmin && <Btn icon="plus" onClick={() => setAdd(true)}>Додати в команду</Btn>}</Empty>}
-      {desk.map(x => <article class="card row g12" key={x.user_id}><Avatar name={x.name} bg="var(--lem)" /><span class="grow"><span class="t2" style="display:block;overflow-wrap:anywhere">{x.name}</span><span class="dim" style="display:block;margin-top:2px;font-size:13px;line-height:16px;font-weight:500">{ROLE[x.role] || 'Має вхід'}, без свого календаря</span></span>{x.role !== 'owner' && x.user_id !== a.uid && <button type="button" class="b-lnk" aria-label={`Забрати доступ: ${x.name}`} onClick={() => setWho(x)}>Забрати</button>}</article>)}
-      {rest.map(i => { const old = local(i.expires_at, a.tz) <= a.now; return <article class="b-dash" key={i.id}><Avatar name={i.name} bg="var(--mut)" fg="var(--ink2)" /><span class="grow"><span class="t2" style="display:block;overflow-wrap:anywhere">{i.name}</span><span class="dim" style="display:block;margin-top:2px;font-size:13px;line-height:16px;font-weight:500">{old ? 'Запрошення вже не діє' : `${i.role === 'receptionist' ? 'Адміністратор, запрошено' : 'Запрошено'} до ${dm(local(i.expires_at, a.tz))}`}</span></span><button type="button" class="b-lnk" aria-label={`Скасувати запрошення: ${i.name}`} onClick={() => setDrop(i)}>{old ? 'Прибрати' : 'Скасувати'}</button></article>; })}
+      {!team.length && !(cfg.members || []).some(m => m.role !== 'owner') && !(cfg.invites || []).length && <Empty icon="users" title="У команді ще нікого" text={!a.isAdmin ? null : onlyRent(cfg) ? 'Додай тих, хто приймає гостей або прибирає' : 'Додай себе або майстра, щоб відкрити запис'}>{a.isAdmin && <Btn icon="plus" onClick={() => setAdd(true)}>Додати в команду</Btn>}</Empty>}
+      {desk.map(x => <article class="card row g12" key={x.user_id}><Avatar name={x.name} bg="var(--lem)" /><span class="grow"><span class="t2" style="display:block;overflow-wrap:anywhere">{x.name}</span><span class="dim" style="display:block;margin-top:2px;font-size:13px;line-height:16px;font-weight:500">{x.cleaner ? ROLE.cleaner : `${ROLE[x.role] || 'Має вхід'}, без свого календаря`}</span></span>{x.role !== 'owner' && x.user_id !== a.uid && <button type="button" class="b-lnk" aria-label={`Забрати доступ: ${x.name}`} onClick={() => setWho(x)}>Забрати</button>}</article>)}
+      {rest.map(i => { const old = local(i.expires_at, a.tz) <= a.now; return <article class="b-dash" key={i.id}><Avatar name={i.name} bg="var(--mut)" fg="var(--ink2)" /><span class="grow"><span class="t2" style="display:block;overflow-wrap:anywhere">{i.name}</span><span class="dim" style="display:block;margin-top:2px;font-size:13px;line-height:16px;font-weight:500">{old ? 'Запрошення вже не діє' : `${i.cleaner ? 'Прибирання, запрошено' : i.role === 'receptionist' ? 'Адміністратор, запрошено' : 'Запрошено'} до ${dm(local(i.expires_at, a.tz))}`}</span></span><button type="button" class="b-lnk" aria-label={`Скасувати запрошення: ${i.name}`} onClick={() => setDrop(i)}>{old ? 'Прибрати' : 'Скасувати'}</button></article>; })}
       {a.isAdmin && gone.length > 0 && <Back a={a} list={gone} />}</div>
-    {add && <Add a={a} onClose={() => setAdd(false)} onLink={x => { setAdd(false); setLink(x); }} />}
+    {add && <Add a={a} first={add} onClose={() => setAdd(false)} onLink={x => { setAdd(false); setLink(x); }} />}
     {link && <InviteLink a={a} {...link} onClose={() => { const id = link.id; setLink(null); if (id) a.go('member', { id }); }} />}
     {who && <Confirm title="Забрати доступ?" text={`${who.name} більше не зайде в застосунок цього бізнесу.`} yes="Забрати" onYes={offAcc} onClose={() => setWho(null)} />}
     {drop && <Confirm title="Скасувати запрошення?" text={`Посилання для ${drop.name} перестане працювати.`} yes="Скасувати" onYes={revoke} onClose={() => setDrop(null)} />}
@@ -64,12 +64,12 @@ function Back({ a, list }) {
   return <><Btn kind="sec" size="xs" style="margin:8px auto 0" onClick={() => set(true)}>{`Колишні майстри: ${list.length}`}</Btn>{open && <Sheet title="Колишні майстри" sub="Їхні записи збереглися в календарі" onClose={() => set(false)}><div class="card b-list" style="padding:4px 16px">{list.map(s => <div class="b-line" key={s.id}><span class="grow t2">{s.name}</span><Btn kind="sec" size="xs" onClick={() => back(s)}>Повернути</Btn></div>)}</div></Sheet>}</>;
 }
 
-function Add({ a, onClose, onLink }) {
-  const { cfg } = a, [name, setN] = useState(''), [level, setL] = useState(cfg.levels[Math.floor((cfg.levels.length - 1) / 2)]?.id || null), [how, setHow] = useState('none'), [made, setMade] = useState(null), [title, setTitle] = useState(''), nm = name.trim().replace(/\s+/g, ' '), ok = nm.length > 1;
-  const desk = how === 'desk', app = how !== 'none', run = async () => {
+function Add({ a, first, onClose, onLink }) {
+  const { cfg } = a, [name, setN] = useState(''), [level, setL] = useState(cfg.levels[Math.floor((cfg.levels.length - 1) / 2)]?.id || null), [how, setHow] = useState(first === 'clean' ? 'clean' : 'none'), [made, setMade] = useState(null), [title, setTitle] = useState(''), nm = name.trim().replace(/\s+/g, ' '), ok = nm.length > 1;
+  const clean = how === 'clean', desk = how === 'desk' || clean, app = how !== 'none', run = async () => {
     let id = made;
     try {
-      if (desk) { const r = await rpc('invite_staff', { p_business_id: a.biz.id, p_name: nm, p_role: 'receptionist' }); await a.reload(); return onLink({ token: r.token, name: nm }); }
+      if (desk) { const r = clean ? await rpc('invite_cleaner', { p_business_id: a.biz.id, p_name: nm }) : await rpc('invite_staff', { p_business_id: a.biz.id, p_name: nm, p_role: 'receptionist' }); await a.reload(); return onLink({ token: r.token, name: nm, clean }); }
       if (!id) { id = (await rpc('save_staff', { p_business_id: a.biz.id, p: { name: nm, title: neat(title) || null, level_id: level, active: true, online: true, service_ids: cfg.services.filter(s => s.active && s.needs_staff).map(s => s.id) } })).id; setMade(id); }
       const inv = app && await rpc('invite_staff', { p_business_id: a.biz.id, p_name: nm, p_role: 'staff', p_level_id: level, p_resource_id: id });
       await a.reload(); if (inv) onLink({ id, token: inv.token, name: nm }); else { toast(`${firstName(nm)} у команді. Перевір послуги й графік`); onClose(); a.go('member', { id }); }
@@ -80,13 +80,13 @@ function Add({ a, onClose, onLink }) {
     {!desk && !made && <Post a={a} value={title} onInput={setTitle} />}
     {!desk && cfg.levels.length > 1 && <p class="sm dim" style="margin:8px 4px 0">Рівень майстра, від нього залежить ціна</p>}
     {!desk && cfg.levels.length > 1 && (cfg.levels.length < 4 ? <div class="b-fit"><Segmented label="Рівень майстра" value={level} options={cfg.levels.map(l => [l.id, l.name])} onChange={setL} /></div> : <div class="b-chips" role="group" aria-label="Рівень майстра">{cfg.levels.map(l => <button type="button" class="chip" key={l.id} aria-pressed={l.id === level} onClick={() => setL(l.id)}>{l.name}</button>)}</div>)}
-    <div class="card b-list" role="radiogroup" aria-label="Як додати" style="padding:4px 16px">{[['none', 'Майстер без входу', 'Його записи ведеш ти'], ['app', 'Майстер зі своїм входом', 'Бачитиме свій календар у телефоні'], ...(made ? [] : [['desk', 'Адміністратор', 'Веде записи всіх, сам не приймає']])].map(([v, t, s]) => <button type="button" role="radio" class="b-line" key={t} aria-checked={how === v} style="min-height:64px" onClick={() => setHow(v)}><Tick /><span class="grow"><span class="t2" style="display:block">{t}</span><span class="sm dim" style="display:block;margin-top:2px">{s}</span></span></button>)}</div>
+    <div class="card b-list" role="radiogroup" aria-label="Як додати" style="padding:4px 16px">{[['none', 'Майстер без входу', 'Його записи ведеш ти'], ['app', 'Майстер зі своїм входом', 'Бачитиме свій календар у телефоні'], ...(made ? [] : [['desk', 'Адміністратор', 'Веде записи всіх, сам не приймає'], ...(unitsOf(cfg).some(u => u.by === 'night') ? [['clean', 'Прибирання', 'Бачить лише, що й до котрої прибрати. Без грошей і телефонів гостей']] : [])])].map(([v, t, s]) => <button type="button" role="radio" class="b-line" key={t} aria-checked={how === v} style="min-height:64px" onClick={() => setHow(v)}><Tick /><span class="grow"><span class="t2" style="display:block">{t}</span><span class="sm dim" style="display:block;margin-top:2px">{s}</span></span></button>)}</div>
   </div></Sheet>;
 }
 
-function InviteLink({ a, token, name, onClose }) {
+function InviteLink({ a, token, name, clean, onClose }) {
   const url = inviteUrl(token);
-  return <Sheet title="Запрошення готове" sub={`Надішли це посилання, ${firstName(name)} увійде зі свого телефона`} onClose={onClose} footer={<><Btn kind="sec" class="grow" icon="copy" onClick={() => copy(url, 'Посилання скопійовано')}>Копіювати</Btn><Btn class="grow" icon="share" onClick={() => share({ title: 'Запрошення в Hodynka', text: `${a.cfg.business.name} запрошує тебе в команду. Відкрий посилання, щоб бачити свої записи:`, url })}>Поділитися</Btn></>}><p class="b-code">{url}</p><p class="sm dim" style="padding:12px 4px 0;line-height:20px">Спрацює один раз протягом 7 днів. Більше його не покажемо: якщо загубиться, скасуй запрошення і створи нове.</p></Sheet>;
+  return <Sheet title="Запрошення готове" sub={`Надішли це посилання, ${firstName(name)} увійде зі свого телефона`} onClose={onClose} footer={<><Btn kind="sec" class="grow" icon="copy" onClick={() => copy(url, 'Посилання скопійовано')}>Копіювати</Btn><Btn class="grow" icon="share" onClick={() => share({ title: 'Запрошення в Hodynka', text: `${a.cfg.business.name} запрошує тебе в команду. Відкрий посилання, щоб бачити ${clean ? 'список прибирання' : 'свої записи'}:`, url })}>Поділитися</Btn></>}><p class="b-code">{url}</p><p class="sm dim" style="padding:12px 4px 0;line-height:20px">Спрацює один раз протягом 7 днів. Більше його не покажемо: якщо загубиться, скасуй запрошення і створи нове.</p></Sheet>;
 }
 
 // ---------- посада ----------
