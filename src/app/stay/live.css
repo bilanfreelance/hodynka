@@ -12,3 +12,4 @@
 .lv-n{background:var(--card);border-radius:20px;padding:14px}.lv-n .scroll-x{margin-top:10px}.lv-f .sy-c{margin-top:8px}.lv-cal .cday-g{padding-left:16px;padding-right:16px;padding-top:12px}.lv-cal .lv-m.fill,.lv-cal .lv.fill .lv-sk{height:clamp(420px,calc(100vh - 290px),900px)}
 @media(hover:hover) and (pointer:fine){.lv-d>button:not([aria-pressed=true]):hover,.lv-w button:hover{box-shadow:inset 0 0 0 1.5px var(--vio)}}
 .lv-off{align-self:flex-start;display:flex;align-items:center;gap:6px;min-height:36px;padding:0 4px;font-size:14px;font-weight:600;color:var(--ink2)}
+.lv-st{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--mut);color:var(--ti)}.lv-st.s-free{background:#BFE8C6}.lv-st:is(.s-in,.s-busy,.s-booked){background:var(--lil)}.lv-st:is(.s-today,.s-out){background:var(--lem)}.lv-st.s-clean{background:var(--blu)}.lv-st.s-closed{background:var(--line);color:var(--ink)}

@@ -1,7 +1,7 @@
 // Спільне для сторінки оренди: назви, картинка місця, правила, рядки ціни, запити
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ICONS } from '../../shared/icons.js'; import { photoUrl } from '../../shared/photo.jsx'; import { Icon, Round, cx } from '../../shared/ui.jsx'; import { addDays, cnt, diffDays, dm, mins, money, WDF, wd } from '../../shared/dates.js';
-import { call, errVy, nb, outside, span } from '../lib.js'; import { Viewer } from '../parts.jsx';
+import { call, errVy, nb, outside, span } from '../lib.js'; import { Viewer } from '../parts.jsx'; import { isSole, isWhole } from '../../shared/territory-groups.js';
 
 const TONE = { cabin: 'lil', flat: 'blu', bed: 'lem', bunk: 'lil', dome: 'blu', tent: 'lem', sauna: 'lil', tub: 'blu', gazebo: 'lem', pool: 'lil', lake: 'blu', hall: 'blu', studio: 'lem', office: 'lil', court: 'blu', other: 'lil', spot: 'lem' };
 export const kindIcon = k => k?.kind ? ICONS[k.icon] ? k.icon : kindIcon(k.kind) : ICONS[k] ? k : 'home';
@@ -14,7 +14,7 @@ export const fits = n => n === 1 ? 'Для 1 гостя' : `До ${n} ${n % 10 =
 export const room = u => u.shared ? u.crowd ? `Спільний, до ${cnt(u.crowd, 'людини', 'людей', 'людей')} водночас` : 'Спільний, місця вистачить усім' : fits(u.guests);
 export const isDay = u => !!u.shared && u.ticket === 'day';
 /** «100 ₴ з людини за годину». Безкоштовний і без запису: так і кажемо */
-export const rate = (u, cur) => u.access === 'free' ? 'Безкоштовно, без запису' : `${nb(money(u.price, cur))} ${u.shared ? isDay(u) ? 'з людини на весь день' : 'з людини за годину' : 'за годину'}`;
+export const rate = (u, cur) => u.access === 'free' ? 'Безкоштовно, без запису' : isSole(u) ? 'Входить у ціну проживання' : isWhole(u) ? `${nb(money(u.price, cur))} за добу` : `${nb(money(u.price, cur))} ${u.shared ? isDay(u) ? 'з людини на весь день' : 'з людини за годину' : 'за годину'}`;
 /** Чи може гість житла stay додати це до проживання і чи заходить він безкоштовно */
 const SLEEP = ['cabin', 'flat', 'bed', 'bunk', 'dome', 'tent'];   // інше житло здають і погодинно, але додатком до будиночка воно не буває
 export const forStay = (h, stay) => !SLEEP.includes(h.kind) && h.access !== 'free' && (h.access !== 'stay' || !h.for_units?.length || h.for_units.includes(stay.id)), freeFor = (h, stay) => !!h.guest_free && (!h.for_units?.length || h.for_units.includes(stay.id));

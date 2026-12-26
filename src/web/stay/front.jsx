@@ -4,7 +4,7 @@ import { Btn, Icon } from '../../shared/ui.jsx'; import { addDays, dm, money, no
 import { call, nb, weekRows } from '../lib.js'; import { Photos, Pic, fits, isDay, rate, room } from './kit.jsx'; import { MapView } from './places.jsx';
 
 /** on(u): обрано, pick(u): торкнулися. Обрати можна й кілька: тоді on каже «так» про кожен */
-export const TopMap = ({ biz, units, on, pick, title = 'Оберіть на карті або у списку нижче' }) => { const off = units.filter(u => !u.map); return <section class="su-fr" aria-label="Карта території"><p class="sm dim">{title}</p><div class="su-m"><MapView biz={biz} list={units.map(u => ({ u }))} hours={[]} sel={on} pick={pick} cur={biz.currency} /></div>{off.length > 0 && <p class="sm dim" style="margin:10px 4px 0">Не на карті, але є в списку: {off.map(u => u.name).join(', ')}.</p>}</section>; };
+export const TopMap = ({ biz, units, on, pick, title = 'Оберіть на карті або у списку нижче' }) => { const off = units.filter(u => !(biz.houses?.find(h => h.id === u.house_id) || u).map); return <section class="su-fr" aria-label="Карта території"><p class="sm dim">{title}</p><div class="su-m"><MapView biz={biz} list={units.map(u => ({ u }))} hours={[]} sel={on} pick={pick} cur={biz.currency} /></div>{off.length > 0 && <p class="sm dim" style="margin:10px 4px 0">Не на карті, але є в списку: {off.map(u => u.name).join(', ')}.</p>}</section>; };
 
 /** «Найближче вільно: сьогодні о 14:00» */
 export function Soon({ biz, u }) {

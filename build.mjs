@@ -9,11 +9,11 @@ const favicon = `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;
 const PWA = '<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-title" content="Hodynka">';
 // Оренда на сторінці клієнта: окремий файл stay-<відбиток>.js. Спільне (preact, ui, lib…) він бере зі сторінки через globalThis.__hdk,
 // тож закладам без оренди додається лише короткий перелік. Перелік збираємо самі: дивимося, що саме просять файли src/web/stay
-const HOST = /^(preact(\/.*)?|\.\.\/(?!stay\/|\.\.\/shared\/territory).*|\.\/ui\.jsx)$/, opts = { bundle: true, minify: true, write: false, outdir: 'x', target: ['chrome87', 'safari14'], charset: 'utf8', jsx: 'automatic', jsxImportSource: 'preact', loader: { '.css': 'css' }, define: { 'process.env.NODE_ENV': '"production"' } };
+const HOST = /^(preact(\/.*)?|\.\.\/(?!stay\/|\.\.\/shared\/territory).*|\.\/(ui\.jsx|dates\.js))$/, opts = { bundle: true, minify: true, write: false, outdir: 'x', target: ['chrome87', 'safari14'], charset: 'utf8', jsx: 'automatic', jsxImportSource: 'preact', loader: { '.css': 'css' }, define: { 'process.env.NODE_ENV': '"production"' } };
 async function stay() {
   const need = {}, key = (from, dir) => from.startsWith('.') ? relative('src', resolve(dir, from)) : from;
   const put = (k, n) => { (need[k] ||= new Set()).add(n); };
-  const files = [...readdirSync('src/web/stay').filter(f => f.endsWith('.jsx') && f !== 'load.jsx').map(f => 'src/web/stay/' + f), 'src/shared/territory.jsx', 'src/shared/territory-live.js'];
+  const files = [...readdirSync('src/web/stay').filter(f => f.endsWith('.jsx') && f !== 'load.jsx').map(f => 'src/web/stay/' + f), 'src/shared/territory.jsx', 'src/shared/territory-live.js', 'src/shared/territory-view.js', 'src/shared/territory-spread.js', 'src/shared/territory-groups.js'];
   ['jsx', 'jsxs', 'Fragment'].forEach(n => put('preact/jsx-runtime', n));
   for (const f of files) for (const [, names, from] of readFileSync(f, 'utf8').matchAll(/(?:import|export)\s*\{([^}]*)\}\s*from\s*'([^']+)'/g)) if (HOST.test(from)) names.split(',').map(x => x.trim().split(' as ')[0]).filter(Boolean).forEach(n => put(key(from, dirname(f)), n));
   const plug = { name: 'host', setup(b) {
