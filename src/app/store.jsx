@@ -11,12 +11,14 @@ export const SUB = ['services', 'team', 'schedule', 'rooms'];
 /** Від цієї ширини застосунок малюється для компʼютера: постійне меню ліворуч, записи й клієнти в панелі праворуч */
 export const WIDE = '(min-width:1100px)';
 /** Ці екрани на компʼютері відкриваються в панелі поруч, а не замість поточного */
-export const PANEL = ['visit', 'new', 'client'];
+export const PANEL = ['visit', 'new', 'client', 'session'];
 export function useMedia(q) { const [m, set] = useState(() => matchMedia(q).matches); useEffect(() => { const l = matchMedia(q), f = () => set(l.matches); f(); if (l.addEventListener) l.addEventListener('change', f); else l.addListener(f); return () => l.removeEventListener ? l.removeEventListener('change', f) : l.removeListener(f); }, [q]); return m; }
 /** Скільки екранів унизу стосу до головного включно: решта лежить у панелі */
 export const mainAt = x => { let i = x.length - 1; while (i > 0 && PANEL.includes(x[i].name)) i--; return i; };
 const T0 = { name: 'today', p: {}, k: 0 }, B0 = { name: 'biz', p: {}, k: 0 };
 /** Новий стос після переходу name з верхнього екрана x */
+/** Групове заняття в календарі виглядає як запис (cls), але відкриває свій екран */
+const real = (name, p) => name === 'visit' && p?.visit?.cls ? { name: 'session', p: { id: p.visit.cls.id } } : { name, p };
 const step = (x, s, o) => { const { name } = s, top = x[x.length - 1].name; return o.root ? [s] : SUB.includes(name) && (SUB.includes(top) || top === 'biz') ? [T0, B0, s] : o.replace || (TABS.includes(name) && [...TABS, ...SUB].includes(top)) ? [...(TABS.includes(name) && name !== 'today' ? [T0] : x.slice(0, -1).filter(y => !TABS.includes(name) || y.name !== name)), s] : [...x, s]; };
 export function AppProvider({ children }) {
   const [session, setS] = useState(getSession()), [me, setMe] = useState(), [meErr, setMeErr] = useState(), [bizId, setBiz] = useState(store.get('hdk.biz')), [cfg, setCfg] = useState(), [cfgErr, setCfgErr] = useState(), [offline, setOff] = useState(false);
@@ -34,9 +36,9 @@ export function AppProvider({ children }) {
   useEffect(() => { if (cfg && cfg.business.id !== biz?.id) setCfg(undefined); reload(); }, [reload]);
   const cur = stack[stack.length - 1];
   const wide = useMedia(WIDE), draft = useRef(0), leave = useRef(null);
-  const go = useCallback((name, p = {}, o = {}) => { dir.current = 'fwd'; const s = { name, p, k: key.current++ }; setStack(x => step(x, s, o)); }, []);
+  const go = useCallback((name, p = {}, o = {}) => { dir.current = 'fwd'; const s = { ...real(name, p), k: key.current++ }; setStack(x => step(x, s, o)); }, []);
   /** Перехід з екрана на компʼютері, під яким уже може бути відкрита панель: вона змінюється, а розпочатий новий запис чекає під нею */
-  const goFrom = useCallback((k, name, p = {}, o = {}) => { dir.current = 'fwd'; const s = { name, p, k: key.current++ }; setStack(x => {
+  const goFrom = useCallback((k, n0, p0 = {}, o = {}) => { dir.current = 'fwd'; const s = { ...real(n0, p0), k: key.current++ }, { name, p } = s; setStack(x => {
     const i = x.map(e => e.k).lastIndexOf(k); if (i < 0) return step(x, s, o); const base = x.slice(0, i + 1), over = x.slice(i + 1), kept = over.find(e => e.name === 'new' && e.k === draft.current), top = over[over.length - 1];
     if (i === mainAt(x) && PANEL.includes(name)) { const form = top?.name === 'new' ? top : kept; if (name === 'new' && form && !p.client) return [...base, { ...form, p: { ...p, turn: s.k } }]; if (kept && name !== 'new') return [...base, kept, s]; }
     return step(base, s, o); }); }, []);

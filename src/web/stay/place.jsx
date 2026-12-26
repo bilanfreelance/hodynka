@@ -55,7 +55,7 @@ export function Place({ biz, u, st, q, now, note, fields, near, set, openHour, a
     <Photos u={u} />
     <Fields {...fields} />
     {q.e && !r && <p class="note warn" role="alert"><Icon n="wifi" s={20} /><span>{errVy(q.e)}. <button type="button" class="lnk" onClick={q.again}>Спробувати ще</button></span></p>}
-    {r?.why && !bad && <div class="su-bad" role="alert"><p class="t2">{why(r, u)}</p><Near list={r.near} cur={cur} pick={near} />{!r.near?.length && r.why === 'DATES_TAKEN' && <p class="sm">Найближчим часом вільних дат немає</p>}{all && <Btn kind="sec" class="s" style="margin-top:10px" onClick={all}>Подивитися інші місця</Btn>}</div>}
+    {r?.why && !bad && <div class="su-bad" role="alert"><p class="t2">{why(r, u)}</p><Near list={r.near} cur={cur} pick={near} />{!r.near?.length && r.why === 'DATES_TAKEN' && <p class="sm">Найближчим часом вільних дат немає</p>}{all && <Btn kind="sec" class="s" style="margin-top:10px" onClick={all}>Подивитися інші варіанти</Btn>}</div>}
     <section aria-label="Умови" class="card su-box"><Terms u={u} q={r} now={now} cur={cur} /></section>
     {u.amenities.length > 0 && <section aria-label="Зручності"><div class="sech"><h2 class="h2">Зручності</h2></div><ul class="su-r">{u.amenities.map(a => <li key={a}><Icon n={a} s={20} />{AMEN[a] || a}</li>)}</ul></section>}
     <section aria-label="Правила"><div class="sech"><h2 class="h2">Правила</h2></div><Rules u={u} /></section>

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ICONS } from '../../shared/icons.js'; import { photoUrl } from '../../shared/photo.jsx'; import { Icon, Round, cx } from '../../shared/ui.jsx'; import { addDays, cnt, diffDays, dm, mins, money, WDF, wd } from '../../shared/dates.js';
 import { call, errVy, nb, outside, span } from '../lib.js'; import { Viewer } from '../parts.jsx';
 
-const TONE = { cabin: 'lil', flat: 'blu', bed: 'lem', bunk: 'lil', dome: 'blu', tent: 'lem', sauna: 'lil', tub: 'blu', gazebo: 'lem', pool: 'lil', other: 'blu' };
+const TONE = { cabin: 'lil', flat: 'blu', bed: 'lem', bunk: 'lil', dome: 'blu', tent: 'lem', sauna: 'lil', tub: 'blu', gazebo: 'lem', pool: 'lil', hall: 'blu', studio: 'lem', office: 'lil', court: 'blu', other: 'lil' };
 export const kindIcon = k => ICONS[k] ? k : 'home';
 export const NIGHTS = ['ніч', 'ночі', 'ночей'], GUESTS = ['гість', 'гості', 'гостей'];
 export const nights = n => cnt(n, ...NIGHTS);
@@ -34,7 +34,7 @@ export function Photos({ u }) {
 /** Іконки зручностей. pets: писати про тварин (коли в усіх однаково, кажемо це один раз під списком) */
 export const Feats = ({ u, few, pets }) => <span class="su-f" role="img" aria-label={[...u.amenities.map(a => AMEN[a]), pets && (u.rules?.pets ? 'можна з тваринами' : 'без тварин')].filter(Boolean).join(', ') || undefined}>{u.amenities.slice(0, few || 6).map(a => <Icon key={a} n={a} s={20} />)}{pets && <span class="pe"><Icon n="paw" s={20} />{u.rules?.pets ? 'можна' : 'без тварин'}</span>}</span>;
 export const samePets = l => { const p = l.map(u => !!u.rules?.pets); return p.length > 0 && p.every(x => x === p[0]) ? p[0] : null; };
-export const KINDS = { cabin: 'Будиночки', flat: 'Квартири', bed: 'Номери', bunk: 'Ліжка', dome: 'Куполи', tent: 'Намети', sauna: 'Сауни', tub: 'Чани', gazebo: 'Альтанки', pool: 'Басейни', other: 'Інше' };
+export const KINDS = { cabin: 'Будиночки', flat: 'Квартири', bed: 'Номери', bunk: 'Ліжка', dome: 'Куполи', tent: 'Намети', sauna: 'Сауни', tub: 'Чани', gazebo: 'Альтанки', pool: 'Басейни', hall: 'Зали', studio: 'Студії', office: 'Кабінети', court: 'Корти', other: 'Інше' };
 
 export const Count = ({ label, sub, value, min = 0, max, set, icon }) => <div class="su-c">{icon && <span class="su-ci"><Icon n={icon} s={20} /></span>}<span class="grow"><span class="t2" style="display:block">{label}</span>{sub && <span class="sm dim">{sub}</span>}</span><Round icon="minus" label={label + ': менше'} disabled={value <= min} onClick={() => set(value - 1)} /><span class="t1" aria-live="polite">{value}</span><Round icon="plus" label={label + ': більше'} disabled={value >= max} onClick={() => set(value + 1)} /></div>;
 /** Дорослі й діти. max: скільки людей узагалі; noKids: тут лише дорослі */
@@ -54,7 +54,7 @@ export const brief = (r, n, cur) => { const c = r.lines?.find(l => l.kind === 'c
 
 const WHY = { DATES_TAKEN: 'На ці дати вже зайнято', TOO_SOON: 'До заїзду лишилося замало часу', TOO_FAR: 'Так далеко бронювання ще не відкрито', KIDS_NOT_ALLOWED: 'Тут приймають лише дорослих', SLOT_TAKEN: 'Обраний час уже зайняли', OUTSIDE_HOURS: 'У цей час тут не приймають', OUTSIDE_STAY: 'Обраний час не потрапляє в дати проживання' };
 export const why = (r, u) => r.why === 'MIN_NIGHTS' ? `На ці дати потрібно щонайменше ${nights(+(r.hint || r.min_nights))}` : r.why === 'TOO_MANY_GUESTS' ? `Тут уміщується не більше ніж ${r.hint || u?.guests}` : r.why === 'PACKAGE_NIGHTS' ? `Цей пакет діє від ${r.hint} ${+r.hint === 1 ? 'ночі' : 'ночей'}` : WHY[r.why] || 'Ці дати недоступні';
-const ERR = { ...WHY, UNKNOWN_UNIT: 'Цього місця вже немає', ADDON_UNFIT: 'Перелік додаткових послуг щойно змінився', PACKAGE_UNFIT: 'Цей пакет більше не діє', AGREE_REQUIRED: 'Потрібна ваша згода з правилами', VISIT_PAID: 'Бронювання вже оплачено, тому змінити його може лише заклад', WAITS_PREPAY: 'Спершу завершіть оплату', PREPAID_MORE: 'Ви вже сплатили більше за нову суму. Зменшити бронювання може лише заклад', TOO_LATE: 'Самостійно змінити бронювання вже не можна', WRONG_STATUS: 'Це бронювання вже змінено', VERSION_CONFLICT: 'Бронювання щойно змінили. Показуємо свіжі дані' };
+const ERR = { ...WHY, UNKNOWN_UNIT: 'Цього обʼєкта вже немає', ADDON_UNFIT: 'Перелік додаткових послуг щойно змінився', PACKAGE_UNFIT: 'Цей пакет більше не діє', AGREE_REQUIRED: 'Потрібна ваша згода з правилами', VISIT_PAID: 'Бронювання вже оплачено, тому змінити його може лише заклад', WAITS_PREPAY: 'Спершу завершіть оплату', PREPAID_MORE: 'Ви вже сплатили більше за нову суму. Зменшити бронювання може лише заклад', TOO_LATE: 'Самостійно змінити бронювання вже не можна', WRONG_STATUS: 'Це бронювання вже змінено', VERSION_CONFLICT: 'Бронювання щойно змінили. Показуємо свіжі дані' };
 export const errStay = e => ERR[e?.code] || errVy(e);
 /** Найближчі вільні дати одним дотиком */
 export const Near = ({ list, cur, pick }) => list?.length > 0 && <div class="su-n"><span class="sm">Найближчі вільні дати</span><div>{list.map(n => <button type="button" key={n.from} onClick={() => pick(n)}><span class="t2">{span(n.from, n.to)}</span><span class="sm">{nights(diffDays(n.from, n.to))}, {money(n.total, cur)}</span></button>)}</div></div>;

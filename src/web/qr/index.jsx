@@ -32,7 +32,7 @@ export function Qr({ code }) {
   if (!d && e) return <div class="lay" style="justify-content:center">{e.code === 'QR_OLD' ? <div class="none" style="align-items:center;text-align:center;padding:32px 24px"><Lily size={72} core="none" stamen={null} /><h1 class="h2" style="margin-top:20px">Цей код уже не діє</h1><p class="p dim" style="margin-top:8px">Його замінили на новий. Скажіть, будь ласка, власнику, що тут висить старий.</p></div> : <Fail e={e} retry={load} />}</div>;
   if (!d) return <div class="lay s4" aria-busy="true"><div class="side"><div class="sk hero" style="background:var(--mut)" /></div><div class="main"><div class="body" style="padding-top:8px"><Skeleton h={120} n={3} /></div></div></div>;
   const { unit: u, business: b, me } = d, r = u.rules, link = me && saved().find(x => x.v === me.visit_id), pass = me && passes().find(x => x.v === me.visit_id), t = (link || pass)?.t, ph = u.photo || isPhoto(b.cover) && b.cover;
-  return <div class={'lay s4 qr ' + coverClass(b.cover)}><div class="side"><Hero title={u.name} sub={b.name} photo={ph && photoUrl(ph)} pill={me?.here && me.stay ? 'Ваше місце' : null} foot={u.note && <p class="p">{u.note}</p>} /></div>
+  return <div class={'lay s4 qr ' + coverClass(b.cover)}><div class="side"><Hero title={u.name} sub={b.name} photo={ph && photoUrl(ph)} pill={me?.here && me.stay ? 'Ви тут' : null} foot={u.note && <p class="p">{u.note}</p>} /></div>
     <div class="main"><div class="body">
       {me?.wifi && <Wifi w={me.wifi} />}{!me && (d.over ? <p class="note soft" style="margin-top:8px"><Icon n="heart" s={20} /><span>Ваше проживання завершилося. Дякуємо, що були з нами.</span></p> : <Prove code={code} done={load} />)}
       {me?.stay && <StayMore id={me.visit_id} token={t} changed={() => {}} />}
@@ -41,6 +41,6 @@ export function Qr({ code }) {
       <div class="sech"><h2 class="h2">Правила</h2></div><ul class="qr-ru">
         {u.check_in && <Rule icon="clock">Заїзд з {u.check_in}, виїзд до {u.check_out}</Rule>}{r.quiet && <Rule icon="moon">Після {r.quiet} тиша</Rule>}<Rule icon="smoke" no={!r.smoking}>{r.smoking ? 'Курити можна' : 'Усередині не курять'}</Rule><Rule icon="paw" no={!r.pets}>{r.pets ? 'Можна з тваринами' : 'Без тварин'}</Rule><Rule icon="music" no={!r.party}>{r.party ? 'Можна святкувати' : 'Без вечірок'}</Rule>{!r.kids && <Rule icon="kid" no>Лише для дорослих</Rule>}</ul>
       <div class="sech"><h2 class="h2">Потрібна допомога?</h2></div><div class="qr-co">{b.phone && <a class="btn pri full" href={'tel:' + b.phone}><Icon n="phone" s={20} />{showPhone(b.phone)}</a>}
-        <div class="two">{(b.point || b.address) && <a class="btn sec m" href={b.point ? routeUrl(b.point) : mapUrl(b.name, b.address)} {...outside}><Icon n="pin" s={20} />На карті</a>}<a class="btn sec m" {...href(bookUrl(b.slug))}><Icon n="store" s={20} />Усі місця</a></div></div>
+        <div class="two">{(b.point || b.address) && <a class="btn sec m" href={b.point ? routeUrl(b.point) : mapUrl(b.name, b.address)} {...outside}><Icon n="pin" s={20} />На карті</a>}<a class="btn sec m" {...href(bookUrl(b.slug))}><Icon n="store" s={20} />До закладу</a></div></div>
     </div></div></div>;
 }

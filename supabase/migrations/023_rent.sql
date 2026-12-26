@@ -100,8 +100,8 @@ end $$;
 create function public.save_unit(p_business_id uuid, p jsonb) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
 -- pair: {price, …} = здаю також інакше (ночі ↔ години) з цими умовами; null = більше не здаю. drop: true = лишити тільки pair, а цей рядок прибрати.
--- Немає pair = не чіпати. Спільні поля завжди однакові в обох.
-declare r jsonb := internal.save_unit_core(p_business_id, p - '{pair,drop}'::text[]); x uuid; w uuid; u public.units;
+-- week: власні години роботи обʼєкта або null (як у закладу); немає week = не чіпати. Немає pair = не чіпати. Спільні поля завжди однакові в обох.
+declare r jsonb := internal.save_unit_core(p_business_id, p - '{pair,drop,week}'::text[]); x uuid; w uuid; u public.units;
 begin
   for x in select e::uuid from jsonb_array_elements_text(r -> 'ids') e loop
     select * into u from public.units where id = x;
@@ -112,6 +112,7 @@ begin
       else perform internal.put_pair(x, p -> 'pair'); end if;
     end if;
     perform internal.sync_pair(x);
+    if p ? 'week' then r := r || public.save_hours(p_business_id, u.resource_id, p -> 'week'); end if;
     if internal.jbool(p, 'drop', false) then
       if internal.pair_of(u) is null then perform internal.fail('BAD_INPUT', 'drop'); end if;
       perform internal.drop_mode(x);
@@ -199,12 +200,18 @@ begin
 end $$;
 
 -- ---------- Місця для 2.1: додати до налаштувань, сторінки запису й візиту -
+-- setup: перші кроки нового закладу, що вже перевірено, наприклад {"prices": true}; null = кроки пройдено
+alter table public.businesses add column setup jsonb check (setup is null or jsonb_typeof(setup) = 'object' and length(setup::text) < 300);
 create function internal.cfg_more(p_business uuid, p_admin boolean) returns jsonb language sql stable as $$
-  select jsonb_build_object('daily_limit', b.trial_daily_limit) from public.businesses b where b.id = p_business $$;
+  select jsonb_build_object('daily_limit', b.trial_daily_limit, 'setup', b.setup) from public.businesses b where b.id = p_business $$;
 create function internal.pub_more(p_business uuid) returns jsonb language sql stable as $$ select '{}'::jsonb $$;
 create function internal.save_more(p_business uuid, p jsonb) returns void language plpgsql volatile as $$
 begin
   if p ? 'daily_limit' then update public.businesses set trial_daily_limit = internal.jint(p, 'daily_limit', 1, 100000, null) where id = p_business; end if;
+  if p ? 'setup' then
+    if jsonb_typeof(p -> 'setup') not in ('object', 'null') or length(p ->> 'setup') > 299 then perform internal.fail('BAD_INPUT', 'setup'); end if;
+    update public.businesses set setup = nullif(p -> 'setup', 'null') where id = p_business;
+  end if;
 end $$;
 select internal.patch('public.app_config(uuid)', $p$|| internal.cfg_cash(p_business_id, adm)$p$, $p$|| internal.cfg_cash(p_business_id, adm) || internal.cfg_more(p_business_id, adm)$p$);
 select internal.patch('public.get_public_business(text)', $p$|| internal.pub_cash(b)$p$, $p$|| internal.pub_cash(b) || internal.pub_more(b)$p$);

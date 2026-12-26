@@ -29,7 +29,8 @@ export const relDay = (s, today) => { const n = diffDays(today, s); return n ===
 export const plural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
 export const cnt = (n, ...f) => `${n} ${plural(n, ...f)}`;
 export const money = (n, cur = 'UAH') => `${Math.round(n).toLocaleString('uk-UA').replace(/\s/g, '\u00a0')}\u00a0${{ UAH: '₴', PLN: 'zł', EUR: '€', USD: '$' }[cur] || cur}`;
-export const initials = s => (s || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+/** Перші літери одного-двох слів. Лапки й інші знаки пропускаємо: «Березняк» → Б */
+export const initials = s => (String(s || '').match(/[\p{L}\p{N}]+(?:['’ʼ-][\p{L}\p{N}]+)*/gu) || ['?']).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 /** +380 67 123 45 67 */
 export const phoneFmt = s => { const d = (s || '').replace(/\D/g, ''); return d.length === 12 && d.startsWith('380') ? `+380 ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}` : s || ''; };
 /** Приймає 067…, 380…, +48…; повертає E.164 або null */

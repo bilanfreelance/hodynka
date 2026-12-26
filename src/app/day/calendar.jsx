@@ -2,12 +2,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { rpc } from '../../shared/api.js'; import { MONG, MONS, WD, addDays, addMonths, cnt, dayNum, daysInMonth, diffDays, dm, dur, full, hm, initials, mins, monday, money, monthTitle, time, toUtc, wd } from '../../shared/dates.js';
 import { Btn, Field, Icon, Round, Segmented, Sheet, Skeleton, cx, tint, toast } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Nav } from '../frame.jsx'; import { WideMonth, WideWeek } from './wide.jsx'; import { Places } from '../stay/grid.jsx'; import { hasVisits, nights, unitsOf } from '../stay/dates.jsx';
-import { Ava, Menu, MonthSheet, Pill, Retry, act, blocks, cash, columns, dayTitle, lowTitle, first, inWords, isOver, lanes, mem, minsLeft, openAt, paidSum, services, span, swipe, tintOf, useCal, who } from './util.jsx';
+import { Ava, Menu, MonthSheet, Pill, Retry, act, blocks, cash, columns, dayTitle, lowTitle, first, inWords, got, isOver, lanes, mem, minsLeft, openAt, paidSum, services, span, swipe, tintOf, useCal, who } from './util.jsx';
 
 const VIEWS = [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць']];
 const KIND = { timeoff: ['sun', 'Не працює'], block: ['clock', 'Заблоковано'], break: ['clock', 'Перерва'] };
 /** Записи для показу. Сауна чи чан разом із проживанням приходять у blocks (kind 'stay'): тут вони стають звичайними записами, що відкривають бронювання */
-export const live = d => [...(d?.visits || []).filter(v => v.status !== 'waitlisted'), ...stayHours(d)];
+export const live = (d, cfg) => [...(d?.visits || []).filter(v => v.status !== 'waitlisted'), ...stayHours(d), ...classVisits(d, cfg)];
+/** Групове заняття = один блок «Йога 7/12», навіть коли ще ніхто не записаний. Гроші в ньому це сума всіх людей */
+export const classVisits = (d, cfg) => (d?.classes || []).map(c => { const ok = c.people.filter(p => p.status !== 'waitlisted'), z = f => ok.reduce((n, p) => n + f(p), 0), name = (l, id) => (l || []).find(x => x.id === id)?.name || '', total = z(p => p.status === 'no_show' ? got(p) : p.total || 0), have = z(got), t = [c.local_start + ':00Z', c.local_end + ':00Z'];
+  return { cls: c, part: true, visit_id: 'c' + c.id, status: 'confirmed', client_name: c.name, local_start: c.local_start, local_end: c.local_end, starts_at: t[0], ends_at: t[1], total, taken: have, paid: total > 0 && have >= total, items: [{ item_id: c.id, service_id: c.service_id, service: `${c.taken} з ${c.capacity}`, starts_at: t[0], ends_at: t[1], resources: [...c.staff_ids.map(id => ({ id, kind: 'staff', name: name(cfg?.staff, id) })), ...c.room_ids.map(id => ({ id, kind: 'room', name: name((cfg?.all || cfg)?.rooms, id) }))] }] }; });
 const stayHours = d => { const by = new Map(); for (const b of d?.blocks || []) if (b.kind === 'stay') { const k = b.visit_id + b.local_start.slice(0, 10), i = { item_id: b.id, service: 'Разом із проживанням', starts_at: b.local_start + ':00Z', ends_at: b.local_end + ':00Z', resources: [{ id: b.resource_id, kind: 'room', name: '' }] }, v = by.get(k); if (v) { v.items.push(i); if (b.local_end > v.local_end) v.local_end = b.local_end; } else by.set(k, { part: true, visit_id: b.visit_id, status: 'confirmed', client_name: b.reason || 'Проживання', local_start: b.local_start, local_end: b.local_end, starts_at: i.starts_at, ends_at: i.ends_at, total: 0, items: [i] }); } return [...by.values()]; };
 export function Calendar() {
   const { cur, cfg, today, wide } = useApp(), def = nights(cfg).length ? 'places' : 'day', [s, setS] = useState(() => cur.p.date && mem.cal?.from !== cur.k ? { view: cur.p.view || def, date: cur.p.date } : mem.cal || { view: def, date: today });
@@ -15,8 +18,8 @@ export function Calendar() {
   useEffect(() => { mem.cal = { ...mem.cal, ...s, from: cur.k }; mem.onCal?.(); }, [s.view, s.date]);
   const V = { places: unitsOf(cfg).length ? Places : Day, day: Day, week: wide ? WideWeek : Week, month: wide ? WideMonth : Month }[s.view] || Day; return <V s={s} set={set} />;
 }
-/** Види календаря для цього закладу: з орендою першими «Місця», а коли є лише ночі, інших видів немає */
-const viewsOf = cfg => !unitsOf(cfg).length ? VIEWS : hasVisits(cfg) ? [['places', 'Місця'], ...VIEWS] : [];
+/** Види календаря для цього закладу: з орендою першою «Оренда», а коли є лише ночі, інших видів немає */
+const viewsOf = cfg => !unitsOf(cfg).length ? VIEWS : hasVisits(cfg) ? [['places', 'Оренда'], ...VIEWS] : [];
 /** Шапка календаря: назва періоду зі стрілками, під нею День / Тиждень / Місяць. Однакова в усіх видах, тому перемикач не рухається.
  *  На компʼютері все в один рядок; short: назва, коли поруч відкрита панель і місця мало. pick(дата): назва відкриває вибір дня */
 export function Head({ title, short, what, on, s, set, pick, home, class: c }) {
@@ -37,7 +40,7 @@ function Day({ s, set }) {
   const { cfg, seesAll, today, now, go, isDesk, isAdmin, wide: big, shown } = useApp(), date = s.date, mon = monday(date), [d, e, reload] = useCal(mon, addDays(mon, 6));
   const [sheet, open] = useState(), box = useRef(), [[W, H], setW] = useState([0, 0]), press = useRef();
   useLayoutEffect(() => { const f = () => { const b = box.current; if (!b) return; const c = getComputedStyle(b); setW([b.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), b.clientHeight]); }; f(); const o = new ResizeObserver(f); o.observe(box.current); return () => o.disconnect(); }, []);
-  const vis = useMemo(() => live(d).filter(v => v.local_start.slice(0, 10) === date), [d, date]), cols = useMemo(() => { const c = columns(cfg, seesAll, vis); return c.length ? c : [{ id: 'none', kind: 'none', name: 'Записи', sub: '', ti: 0 }]; }, [cfg, seesAll, vis]), bl = useMemo(() => blocks(vis, cfg), [vis, cfg]);
+  const vis = useMemo(() => live(d, cfg).filter(v => v.local_start.slice(0, 10) === date), [d, date, cfg]), cols = useMemo(() => { const c = columns(cfg, seesAll, vis); return c.length ? c : [{ id: 'none', kind: 'none', name: 'Записи', sub: '', ti: 0 }]; }, [cfg, seesAll, vis]), bl = useMemo(() => blocks(vis, cfg), [vis, cfg]);
   const off = useMemo(() => cutBlocks(d?.blocks, date), [d, date]), [A, B] = useMemo(() => bounds(cfg, cols, [date], bl), [cfg, cols, date, bl]);
   // На компʼютері година розтягується, щоб день зайняв екран, але не ставав надто рідким
   const HH = big ? Math.max(68, Math.min(92, Math.floor((H - 100) / ((B - A) / 60)))) : 68, cw = Math.max(big ? 128 : cols.length <= 3 ? 92 : 100, Math.floor((W - 76 + 6) / cols.length)), wide = cw * cols.length + 70 > W + 1, top = m => (m - A) / 60 * HH, m0 = mins(now), isNow = date === today && m0 >= A && m0 <= B, shut = !openAt(cfg, null, date).length && cols.every(c => !openAt(cfg, c.id === 'none' ? null : c.id, date).length);
@@ -94,7 +97,7 @@ function OffSheet({ b, cols, may, onClose }) { const { touch, today } = useApp()
 // ---------- тиждень ----------
 function Week({ s, set }) {
   const { cfg, seesAll, today, now, go } = useApp(), mon = monday(s.date), dates = WD.map((_, i) => addDays(mon, i)), [d, e, reload] = useCal(mon, addDays(mon, 6)), [sel, pickV] = useState(s.v), box = useRef();
-  const vis = useMemo(() => live(d), [d]), cols = useMemo(() => columns(cfg, seesAll, vis), [cfg, seesAll, vis]), me = cols.some(c => c.id === s.who) ? s.who : null, bl = useMemo(() => blocks(vis, cfg).filter(x => !me || x.col === me), [vis, cfg, me]);
+  const vis = useMemo(() => live(d, cfg), [d, cfg]), cols = useMemo(() => columns(cfg, seesAll, vis), [cfg, seesAll, vis]), me = cols.some(c => c.id === s.who) ? s.who : null, bl = useMemo(() => blocks(vis, cfg).filter(x => !me || x.col === me), [vis, cfg, me]);
   const shownCols = me ? cols.filter(c => c.id === me) : cols, [A, B] = bounds(cfg, shownCols, dates, bl), hh = Math.max(24, Math.min(36, 330 / ((B - A) / 60))), y = m => (m - A) / 60 * hh, all = !me && cols.length > 1;
   const day = s.date, inDay = bl.filter(x => x.date === day), list = [...new Map(inDay.map(x => [x.v.visit_id, x.v])).values()], chosen = list.find(v => v.visit_id === sel) || (sel === undefined ? list.find(v => !isOver(v, now)) : null);
   const shift = n => { const x = addDays(mon, 7 * n); set({ date: monday(today) === x ? today : x, move: n, v: undefined }); pickV(undefined); }, choose = (date, v) => { pickV(v ? v.visit_id : null); set({ date, v: v ? v.visit_id : null }); };
@@ -122,7 +125,7 @@ function DaySum({ list, date, closed, onOpen }) { const { today, seesAll, go } =
 const C = 2 * Math.PI * 21.5;
 function Month({ s, set }) {
   const { cfg, seesAll, today, now, go, theme } = useApp(), m = s.date.slice(0, 7) + '-01', n = daysInMonth(m), [d, e, reload] = useCal(m, addDays(m, n - 1)), lead = wd(m) - 1, sel = s.date;
-  const info = useMemo(() => { const vis = live(d), cols = columns(cfg, seesAll), out = {}; for (let i = 0; i < n; i++) { const x = addDays(m, i), l = vis.filter(v => v.local_start.slice(0, 10) === x), bl = blocks(l, cfg), ids = cols.length ? cols.map(c => c.id) : [null], room = ids.reduce((q, id) => q + openAt(cfg, id, x).reduce((a, r) => a + r[1] - r[0], 0), 0) - cutBlocks(d?.blocks, x).filter(b => ids.includes(b.resource_id)).reduce((q, b) => q + cross(b, openAt(cfg, b.resource_id, x)), 0), used = bl.reduce((q, b) => q + b.b - b.a, 0), load = room > 0 ? Math.min(1, used / (room * .8)) : l.length ? 1 : 0; out[x] = { l: l.sort((a, b) => a.local_start < b.local_start ? -1 : 1), bl, closed: room <= 0 && !l.length, load: load > .93 ? 1 : load }; } return out; }, [d, cfg, m]);
+  const info = useMemo(() => { const vis = live(d, cfg), cols = columns(cfg, seesAll), out = {}; for (let i = 0; i < n; i++) { const x = addDays(m, i), l = vis.filter(v => v.local_start.slice(0, 10) === x), bl = blocks(l, cfg), ids = cols.length ? cols.map(c => c.id) : [null], room = ids.reduce((q, id) => q + openAt(cfg, id, x).reduce((a, r) => a + r[1] - r[0], 0), 0) - cutBlocks(d?.blocks, x).filter(b => ids.includes(b.resource_id)).reduce((q, b) => q + cross(b, openAt(cfg, b.resource_id, x)), 0), used = bl.reduce((q, b) => q + b.b - b.a, 0), load = room > 0 ? Math.min(1, used / (room * .8)) : l.length ? 1 : 0; out[x] = { l: l.sort((a, b) => a.local_start < b.local_start ? -1 : 1), bl, closed: room <= 0 && !l.length, load: load > .93 ? 1 : load }; } return out; }, [d, cfg, m]);
   const shift = k => { const x = addMonths(m, k); set({ date: x === today.slice(0, 7) + '-01' ? today : x, move: k }); }, day = info[sel], left = day.l.filter(v => !isOver(v, now)), rows = (sel === today && left.length ? left : day.l).slice(0, 3);
   return <div class="scr has-nav"><div class="scr-b"><Head title={<>{monthTitle(m)} <span class="dim">{m.slice(0, 4)}</span></>} what="місяць" on={shift} s={s} set={set} />
     <div key={m} class={s.move ? 'sl' + s.move : undefined} style="margin-top:16px" {...swipe(shift)}><div aria-hidden="true" class="xs dim" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center">{WD.map(x => <span key={x}>{x}</span>)}</div>

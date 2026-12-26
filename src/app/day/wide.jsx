@@ -12,7 +12,7 @@ const People = ({ cols, me, set }) => cols.length > 1 && <div class="wf" role="g
 
 export function WideWeek({ s, set }) {
   const { cfg, seesAll, today, now, go, isDesk, shown } = useApp(), mon = monday(s.date), last = addDays(mon, 6), dates = WD.map((_, i) => addDays(mon, i)), [d, e, reload] = useCal(mon, last), [box, [W, H]] = useBox();
-  const vis = useMemo(() => live(d), [d]), cols = useMemo(() => columns(cfg, seesAll, vis), [cfg, seesAll, vis]), me = cols.some(c => c.id === s.who) ? s.who : null, mine = me ? cols.filter(c => c.id === me) : cols, bl = useMemo(() => blocks(vis, cfg).filter(x => !me || x.col === me), [vis, cfg, me]);
+  const vis = useMemo(() => live(d, cfg), [d, cfg]), cols = useMemo(() => columns(cfg, seesAll, vis), [cfg, seesAll, vis]), me = cols.some(c => c.id === s.who) ? s.who : null, mine = me ? cols.filter(c => c.id === me) : cols, bl = useMemo(() => blocks(vis, cfg).filter(x => !me || x.col === me), [vis, cfg, me]);
   const [A, B] = bounds(cfg, mine, dates, bl), hh = Math.max(56, Math.min(92, Math.floor((H - 90) / ((B - A) / 60)))), y = m => (m - A) / 60 * hh, m0 = mins(now), here = today >= mon && today <= last, cw = Math.max(0, (W - 76) / 7 - 6);
   useLayoutEffect(() => { const b = box.current; if (!H) return; b.scrollTop = here && m0 > A && m0 < B ? Math.max(0, y(m0) - H / 2) : 0; }, [mon, H > 0]);
   const shift = n => { const x = addDays(mon, 7 * n); set({ date: monday(today) === x ? today : x, move: n }); }, day = date => set({ view: 'day', date, scroll: undefined });
@@ -35,7 +35,7 @@ export function WideWeek({ s, set }) {
 
 export function WideMonth({ s, set }) {
   const { cfg, seesAll, today, now, go, isDesk, shown } = useApp(), m = s.date.slice(0, 7) + '-01', n = daysInMonth(m), lead = wd(m) - 1, rows = Math.ceil((lead + n) / 7), [d, e, reload] = useCal(m, addDays(m, n - 1)), [box, [W, H]] = useBox();
-  const vis = useMemo(() => live(d), [d]), cols = useMemo(() => columns(cfg, seesAll, vis), [cfg, seesAll, vis]), me = cols.some(c => c.id === s.who) ? s.who : null;
+  const vis = useMemo(() => live(d, cfg), [d, cfg]), cols = useMemo(() => columns(cfg, seesAll, vis), [cfg, seesAll, vis]), me = cols.some(c => c.id === s.who) ? s.who : null;
   const by = useMemo(() => { const o = {}; for (const v of vis) if (!me || v.items.some(i => i.resources.some(r => r.id === me)) || blocks([v], cfg).some(b => b.col === me)) (o[v.local_start.slice(0, 10)] ||= []).push(v); for (const k in o) o[k].sort((a, b) => a.local_start < b.local_start ? -1 : 1); return o; }, [vis, cfg, me]);
   const shift = k => { const x = addMonths(m, k); set({ date: x === today.slice(0, 7) + '-01' ? today : x, move: k }); }, day = date => set({ view: 'day', date, scroll: undefined }), ch = Math.max(112, Math.floor((H - 40 - 24) / rows) - 6), fit = Math.max(1, Math.floor((ch - 44) / 26)), narrow = W / 7 < 104, may = isDesk || !!cfg.me.resource_id;
   return <div class="scr"><div class="cday"><Head title={<>{monthTitle(m)} <span class="dim">{m.slice(0, 4)}</span></>} what="місяць" on={shift} s={s} set={set} pick={x => set({ date: x })} home={m !== today.slice(0, 7) + '-01' && (() => set({ date: today, move: today > m ? 1 : -1 }))} /><People {...{ cols, me, set }} />

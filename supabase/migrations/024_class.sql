@@ -507,7 +507,7 @@ select internal.patch('public.save_hours(uuid,uuid,jsonb)', $p$if p_resource_id 
   $p$if p_resource_id is not null then update public.resources set own_hours = p_week is not null, cycle = null where id = p_resource_id and (own_hours <> (p_week is not null) or cycle is not null); end if;$p$);
 
 create or replace function internal.cfg_more(p_business uuid, p_admin boolean) returns jsonb language sql stable as $$
-  select jsonb_build_object('daily_limit', b.trial_daily_limit, 'cycles', (select coalesce(jsonb_object_agg(r.id, r.cycle), '{}') from public.resources r where r.business_id = b.id and r.cycle is not null),
+  select jsonb_build_object('daily_limit', b.trial_daily_limit, 'setup', b.setup, 'cycles', (select coalesce(jsonb_object_agg(r.id, r.cycle), '{}') from public.resources r where r.business_id = b.id and r.cycle is not null),
       'classes', (select coalesce(jsonb_object_agg(s.id, jsonb_build_object('seats', s.seats, 'min_people', s.min_people)), '{}') from public.services s where s.business_id = b.id and s.is_class))
   from public.businesses b where b.id = p_business $$;
 

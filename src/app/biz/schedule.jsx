@@ -7,9 +7,9 @@ import { firstName } from './team.jsx';
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
 const gapsOf = h => h.slice(1).map((x, i) => [h[i][1], x[0]]);
-const dayText = h => h.length ? rng(h[0][0], h[h.length - 1][1]) + (h.length > 1 ? `, ${h.length > 2 ? 'перерви' : 'перерва'} ${gapsOf(h).map(g => rng(...g)).join(', ')}` : '') : 'вихідний';
+export const dayText = h => h.length ? rng(h[0][0], h[h.length - 1][1]) + (h.length > 1 ? `, ${h.length > 2 ? 'перерви' : 'перерва'} ${gapsOf(h).map(g => rng(...g)).join(', ')}` : '') : 'вихідний';
 
-function Week({ week, today, onDay }) {
+export function Week({ week, today, onDay }) {
   const all = DAYS.map(n => weekDay(week, n)), ax = axisOf(all.flat(), 8), T = onDay ? 'button' : 'div', shown = Math.max(ax.b - ax.a, 1);
   return <section class="card" aria-label="Робочий тиждень" style="padding:12px 16px 6px">
     <div aria-hidden="true" class="xs dim" style="position:relative;height:16px;margin:0 0 2px 36px">{ax.ticks.map((h, i) => <span key={h} style={{ position: 'absolute', left: ax.x(h * 60) + '%', transform: `translateX(${i === 0 ? 0 : i === ax.ticks.length - 1 ? -100 : -50}%)` }}>{String(h % 24).padStart(2, '0')}</span>)}</div>
@@ -37,7 +37,7 @@ function Hours({ f, set, onText, offText }) {
       {f.br.map((g, i) => <div class="row g8" key={i} style="align-items:flex-start"><div class="grow"><Times fields={[['x' + i, 'Перерва з', g[0]], ['y' + i, 'до', g[1]]]} open={open} setOpen={setOpen} onChange={(k, v) => up({ br: f.br.map((z, j) => j === i ? (k[0] === 'x' ? [v, v >= z[1] ? Math.min(v + z[1] - z[0], 1425) : z[1]] : [z[0], v]) : z) })} /></div><Round icon="x" s={20} label="Прибрати перерву" style="background:var(--mut);margin-top:9px" onClick={() => { setOpen(null); up({ br: f.br.filter((_, j) => j !== i) }); }} /></div>)}
       <Btn kind="sec" size="s" icon="plus" onClick={() => { const last = f.br.length ? f.br[f.br.length - 1][1] : 0, x = Math.max(last + 60, f.a < 780 ? 780 : f.a + 120) % 1440; up({ br: [...f.br, [x, (x + 60) % 1440]] }); }}>Додати перерву</Btn></>}</div>;
 }
-function DaySheet({ n, week, onSave, onClose }) {
+export function DaySheet({ n, week, onSave, onClose }) {
   const [f, set] = useState(() => toForm(weekDay(week, n))), [also, setAlso] = useState([]), r = build(f);
   return <Sheet title={WDF[n - 1]} onClose={onClose} footer={<Btn class="grow" disabled={!!r.e} onClick={() => onSave({ ...week, ...Object.fromEntries([n, ...also].map(d => [d, r.v])) })}>{also.length ? `Зберегти для ${cnt(also.length + 1, 'дня', 'днів', 'днів')}` : 'Зберегти'}</Btn>}>
     <Hours f={f} set={set} onText="Робочий день" offText="Запису немає" />{r.e && <div class="bad-t" role="alert">{r.e}</div>}

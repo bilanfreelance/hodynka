@@ -9,7 +9,7 @@ const nights = n => cnt(n, 'ніч', 'ночі', 'ночей'), TONE = ['var(--l
 const PER = { once: '', night: ' за ніч', guest: ' з гостя', guest_night: ' з гостя за ніч' };
 const STATE = {
   extend: { new: ['Чекаємо на відповідь', 'Дати поки не тримаємо за вами. Щойно заклад підтвердить, вони ваші.'], yes: ['Підтверджено', 'Проживання продовжено, доплата вже в бронюванні.'], no: ['Не вийде', 'Ваше бронювання лишилося без змін.'], gone: ['Уже зайнято', 'Поки чекали на відповідь, ці дати забронювали. Ваше бронювання без змін.'] },
-  late: { new: ['Чекаємо на відповідь', 'Поки заклад не підтвердив, діє звичайний час виїзду.'], yes: ['Підтверджено', 'Можна не поспішати, доплата вже в бронюванні.'], no: ['Не вийде', 'Час виїзду лишився той самий.'], gone: ['Уже не вийде', 'Поки чекали на відповідь, місце зайняли. Час виїзду той самий.'] },
+  late: { new: ['Чекаємо на відповідь', 'Поки заклад не підтвердив, діє звичайний час виїзду.'], yes: ['Підтверджено', 'Можна не поспішати, доплата вже в бронюванні.'], no: ['Не вийде', 'Час виїзду лишився той самий.'], gone: ['Уже не вийде', 'Поки чекали на відповідь, час зайняли. Час виїзду той самий.'] },
   addon: { new: ['Замовлено', 'Заклад уже бачить замовлення.'], yes: ['Виконано'], no: ['Скасовано закладом', 'З бронювання прибрано, платити не потрібно.'], gone: ['Скасовано'] },
 };
 const stateOf = a => { const [t, x] = (STATE[a.kind] || STATE.addon)[a.state] || ['']; return a.state === 'gone' && a.why && !['DATES_TAKEN', 'SLOT_TAKEN'].includes(a.why) && STATE[a.kind] ? ['Уже не діє', 'Умови змінилися, поки чекали на відповідь. Надішліть новий запит.'] : [t, x]; };
@@ -58,7 +58,7 @@ function Late({ d, args, done, close }) {
   const free = d.late.options.filter(z => z.free), [at, set] = useState(free[0].at), x = free.find(z => z.at === at) || free[0], send = useAsk(d, args, done), c = d.currency;
   return <Sheet title="Пізній виїзд" sub={`${full(d.stay.to)}. Зараз виїзд до ${d.late.from}`} onClose={close} footer={<Btn class="grow" onClick={async () => { if (await send({ kind: 'late', at: x.at }, x.sum)) close(); }}>Надіслати запит, {money(x.sum, c)}</Btn>}>
     <div class="qm-o" role="group" aria-label="До котрої години">{free.map(z => <button type="button" key={z.at} aria-pressed={z.at === x.at} onClick={() => set(z.at)}><i><Icon n="check" s={14} w={2.4} /></i><b class="grow">До {z.at}</b><b>{money(z.sum, c)}</b></button>)}</div>
-    {free.length < d.late.options.length && <p class="sm dim" style="margin:12px 4px 0;line-height:20px">Пізніше не вийде: треба підготувати місце до наступних гостей.</p>}<p class="sm dim" style="margin:12px 4px 0;line-height:20px">Заклад має підтвердити. Оплата на місці.</p></Sheet>;
+    {free.length < d.late.options.length && <p class="sm dim" style="margin:12px 4px 0;line-height:20px">Пізніше не вийде: треба підготувати все до наступних гостей.</p>}<p class="sm dim" style="margin:12px 4px 0;line-height:20px">Заклад має підтвердити. Оплата на місці.</p></Sheet>;
 }
 const Item = ({ icon, tone, title, sub, right, ...p }) => <button type="button" class="qm-i" {...p}><span class="av" style={{ width: 44, height: 44, background: tone }}><Icon n={icon} s={21} /></span><span class="grow"><b>{title}</b>{sub && <span class="sm dim">{sub}</span>}</span>{right || <Icon n="next" s={20} />}</button>;
 
