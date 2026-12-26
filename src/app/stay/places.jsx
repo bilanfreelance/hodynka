@@ -71,7 +71,7 @@ function Order({ a, onDone }) {
 
 // ---------- вид ----------
 export const KindGrid = ({ on, onPick, from = 0, keys = Object.keys(KINDS) }) => <div class="pl-kinds">{keys.map((k, i) => { const x = KINDS[k]; return <button type="button" key={k} class="pl-k" aria-pressed={on ? on === k : undefined} style={{ animationDelay: (from + i) * 20 + 'ms' }} onClick={() => onPick(k)}><span class="av" style={{ width: 56, height: 56, background: TONE[(from + i) % 3] }}><Icon n={x[2]} s={26} /></span><span class="t2">{x[3]}</span><span class="xs dim">{x[4]}</span></button>; })}</div>;
-const Kinds = ({ onPick, back }) => <Screen title="Що додаємо?" back={back} class="ln pl"><p class="sm dim scr-s">Здавати можна подобово, погодинно або і так, і так. Обереш на наступному кроці.</p><Sec>Пожити</Sec><KindGrid keys={keysBy('night').filter(k => k !== 'other')} onPick={onPick} /><Sec>Відпочити чи попрацювати</Sec><KindGrid keys={[...keysBy('hour'), 'other']} from={6} onPick={onPick} /></Screen>;
+const Kinds = ({ onPick, back }) => <Screen title="Що додаємо?" back={back} class="ln pl"><p class="sm dim scr-s">Здавати можна подобово, погодинно або і так, і так. Обереш на наступному кроці.</p><Sec>Житло</Sec><KindGrid keys={keysBy('night').filter(k => k !== 'other')} onPick={onPick} /><Sec>Відпочинок і зали</Sec><KindGrid keys={[...keysBy('hour'), 'other']} from={6} onPick={onPick} /></Screen>;
 
 // ---------- форма ----------
 const S = v => v == null ? '' : String(v), N = v => v === '' || v == null ? null : +v, Z = v => v ? String(v) : '';

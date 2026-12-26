@@ -1,7 +1,7 @@
 // Крок «Що вам підходить?»: карта території й список, ціна за весь час одразу
 import { useEffect, useRef } from 'preact/hooks';
 import { Territory, Pin } from '../../shared/territory.jsx';
-import { photoUrl } from '../../shared/photo.jsx'; import { Btn, Icon, Segmented, Skeleton, cx } from '../../shared/ui.jsx'; import { diffDays, money } from '../../shared/dates.js';
+import { photoUrl } from '../../shared/photo.jsx'; import { Btn, Icon, Segmented, Skeleton, cx } from '../../shared/ui.jsx'; import { diffDays, dm, money } from '../../shared/dates.js';
 import { nb } from '../lib.js'; import { Fail } from '../parts.jsx'; import { Feats, KINDS, Near, Pic, brief, fits, kidsNo, kindIcon, samePets, why } from './kit.jsx';
 
 /** Те саме, що відповіла база, плюс діти: пошук за датами про них не знає */
@@ -9,9 +9,12 @@ export const look = (u, r, g) => { const kid = kidsNo(u, g); return { ...r, free
 const short = r => r.free ? '' : { DATES_TAKEN: 'Зайнято', MIN_NIGHTS: 'Від ' + r.min_nights + ' ночей', TOO_MANY_GUESTS: 'Замале', KIDS_NOT_ALLOWED: 'Без дітей' }[r.why] || 'Недоступно';
 
 export const hasMap = (biz, list) => !!biz.territory && list.some(u => u.map);
-export function MapView({ biz, list, hours, sel, pick, cur, hot, hov }) {
-  return <Territory t={biz.territory} photo={biz.territory.photo && photoUrl(biz.territory.photo)} role="group" aria-label="Карта території. Натисніть обʼєкт, щоб обрати його">
-    {[...list, ...hours.filter(({ u }) => !list.some(x => x.u.id === u.pair))].filter(({ u }) => u.map).map(({ u, r }) => <Pin key={u.id} at={u.map} icon={kindIcon(u.kind)} name={u.name} label={u.name} sub={r ? r.free ? nb(money(r.total, cur)) : short(r) : nb(money(u.price, cur)) + (u.by === 'hour' ? '/год' : '')} sel={typeof sel === 'function' ? sel(u) : sel === u.id} hot={hot === u.id} busy={r && !r.free} onMouseEnter={() => hov?.(u.id)} onMouseLeave={() => hov?.(null)} onClick={() => typeof sel === 'function' ? pick(u) : pick(sel === u.id ? null : u.id)} />)}
+/** «Вільний з 28 грудня» для тих, де зараз живуть; дат ще не обрано, тож сірим не робимо */
+const later = (x, today) => x && (x.slice(0, 10) === today ? `вільно з ${x.slice(11, 16)}` : `вільно з ${dm(x)}`);
+export function MapView({ biz, list, hours, sel, pick, cur, hot, hov, soon, today, fit = () => true, fill }) {
+  const all = [...list, ...hours.filter(({ u }) => !list.some(x => x.u.id === u.pair))].filter(({ u }) => u.map && !u.map.m);
+  return <Territory t={biz.territory} live fill={fill} point={biz.extra?.point} many={all.length} keep={all.map(({ u }) => [u.map.x, u.map.y])} photo={biz.territory.photo && photoUrl(biz.territory.photo)} role="group" aria-label="Карта території. Натисніть обʼєкт, щоб обрати його">
+    {all.map(({ u, r }) => <Pin key={u.id} at={u.map} kind={u.kind} icon={kindIcon(u.kind)} name={u.name} label={u.name} class={fit(u) ? '' : 'dimmed'} sub={r ? r.free ? nb(money(r.total, cur)) : short(r) : later(soon?.[u.id], today) || nb(money(u.price, cur)) + (u.by === 'hour' ? '/год' : '')} sel={typeof sel === 'function' ? sel(u) : sel === u.id} hot={hot === u.id} busy={r && !r.free} onMouseEnter={() => hov?.(u.id)} onMouseLeave={() => hov?.(null)} onClick={() => typeof sel === 'function' ? pick(u) : pick(sel === u.id ? null : u.id)} />)}
   </Territory>;
 }
 const Price = ({ r, n, cur }) => <span class="grow"><span class="su-t" style="display:block">{money(r.total, cur)}</span><span class="xs dim" style="display:block">{brief(r, n, cur)}{r.deposit > 0 && `. Застава ${nb(money(r.deposit, cur))} окремо`}</span></span>;
@@ -26,8 +29,8 @@ function Card({ u, r, n, cur, on, hot, pick, near, pets, hov }) {
 const Groups = ({ list, card }) => { const by = []; list.forEach(x => { const k = x.u.kind, g = by.find(q => q[0] === k); g ? g[1].push(x) : by.push([k, [x]]); }); return by.map(([k, l]) => <section key={k} class="su-gr">{by.length > 1 && <h2 class="t1">{KINDS[k]}</h2>}<div class="su-ks">{l.map(card)}</div></section>); };
 
 /** s = відповідь stay_search. wide: карта стоїть збоку, тут лише список */
-export function Places({ biz, s, nightsN, units, hours, g, wide, view, setView, sel, setSel, near, toHour, hov, hot }) {
-  const cur = biz.currency, map = hasMap(biz, [...units, ...hours]), list = listOf(s, units, g);
+export function Places({ biz, s, nightsN, units, hours, g, wide, view, setView, sel, setSel, near, toHour, hov, hot, good = () => true, mapNode }) {
+  const cur = biz.currency, map = hasMap(biz, [...units, ...hours]), list = listOf(s, units, g).filter(x => good(x.u));
   const free = list.filter(x => x.r.free), gap = x => Math.min(...(x.r.near || []).map(q => Math.abs(diffDays(s.d.from, q.from))), 999), busy = list.filter(x => !x.r.free).sort((a, b) => gap(a) - gap(b));
   const asMap = map && !wide && view !== 'list', off = list.filter(x => !x.u.map), wait = !s.d || s.busy, pets = samePets(units);
   const first = useRef(null); useEffect(() => { if (wide && sel && first.current !== sel) document.getElementById('u-' + sel)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); first.current = sel; }, [sel]);
@@ -37,7 +40,7 @@ export function Places({ biz, s, nightsN, units, hours, g, wide, view, setView, 
     {!s.d ? <Skeleton h={148} n={3} /> : <div style={{ opacity: wait ? .55 : 1, transition: 'opacity .2s' }} aria-busy={wait}>
       <p class="sr" role="status">{free.length ? `Вільно: ${free.length}` : 'На ці дати вільного немає'}</p>
       {!free.length && <p class="note warn" style="margin-bottom:12px"><Icon n="calendar" s={20} /><span>{list.some(x => x.r.near?.length) ? 'На ці дати все зайнято. Нижче найближчі вільні: натисніть, і дати зміняться.' : list.every(x => ['TOO_MANY_GUESTS', 'KIDS_NOT_ALLOWED'].includes(x.r.why)) ? 'Одного обʼєкта на таку компанію немає. Змініть кількість гостей або забронюйте кілька по черзі.' : 'На ці дати вільного немає. Спробуйте інші.'}</span></p>}
-      {asMap ? <><div class="su-m"><MapView biz={biz} list={list} hours={hours.map(u => ({ u }))} sel={sel} pick={setSel} cur={cur} /></div>{off.length > 0 && <div style="margin-top:20px"><h2 class="t1" style="margin:0 4px 12px">Ще є, але не на карті</h2><div class="su-ks">{off.map(card)}</div></div>}</>
+      {asMap ? <><div class="su-m">{mapNode}</div>{off.length > 0 && <div style="margin-top:20px"><h2 class="t1" style="margin:0 4px 12px">Ще є, але не на карті</h2><div class="su-ks">{off.map(card)}</div></div>}</>
         : <><Groups list={free} card={card} />{busy.length > 0 && <section class="su-gr">{free.length > 0 && <h2 class="t1">Зайняті на ці дати</h2>}<div class="su-ks">{busy.map(card)}</div></section>}</>}
       {pets != null && <p class="su-all-p"><Icon n="paw" s={20} />{pets ? 'Можна з тваринами в усіх обʼєктах' : 'З тваринами не приймають'}</p>}
       {hours.length > 0 && (!asMap || wide) && <p class="sm dim" style="margin:12px 4px 0">{hours.map(u => u.name).join(', ')}: час можна додати на наступному кроці. <button type="button" class="lnk" onClick={() => toHour()}>Лише на години, без ночівлі</button></p>}

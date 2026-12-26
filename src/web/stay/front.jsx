@@ -7,7 +7,7 @@ import { call, nb, weekRows } from '../lib.js'; import { Photos, Pic, fits } fro
 export const TopMap = ({ biz, units, on, pick, title = 'Оберіть на карті або у списку нижче' }) => { const off = units.filter(u => !u.map); return <section class="su-fr" aria-label="Карта території"><p class="sm dim">{title}</p><div class="su-m"><MapView biz={biz} list={units.map(u => ({ u }))} hours={[]} sel={on} pick={pick} cur={biz.currency} /></div>{off.length > 0 && <p class="sm dim" style="margin:10px 4px 0">Не на карті, але є в списку: {off.map(u => u.name).join(', ')}.</p>}</section>; };
 
 /** «Найближче вільно: сьогодні о 14:00» */
-function Soon({ biz, u }) {
+export function Soon({ biz, u }) {
   const [t, set] = useState();
   useEffect(() => { let on = true; set(undefined); const d = nowIn(biz.tz).slice(0, 10), last = addDays(d, Math.min(6, biz.max_advance_days || 90)); call('get_free_slots', { p_business_id: biz.id, p_items: [{ service_id: u.service_id, duration_min: u.min_hours * 60 }], p_from: d, p_to: last }).then(l => { if (!on) return; const s = l[0]?.local_start; set(s ? `Найближче вільно ${s.slice(0, 10) === d ? 'сьогодні' : s.slice(0, 10) === addDays(d, 1) ? 'завтра' : dm(s)} о ${s.slice(11, 16)}` : 'На найближчий тиждень вільного часу немає'); }, () => on && set('')); return () => { on = false; }; }, [u.id]);
   return t !== '' && <span class="sm" style="display:block">{t || 'Шукаємо вільний час'}</span>;

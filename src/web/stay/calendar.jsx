@@ -61,10 +61,11 @@ export const weekends = (days, today) => { const f = addDays(today, (5 - wd(toda
 
 /** Приїзд, виїзд і календар */
 export function Dates({ biz, unit, guests, today, last, from, to, set, visit }) {
-  const days = useDays(biz, unit?.id || null, guests, today, visit), ws = !from && !visit ? weekends(days, today) : [], B = ({ t, d, on, h }) => <div class={cx('su-io', on && 'on')}><span class="xs dim">{t}</span><span class="t2">{d ? dm(d) : 'Оберіть'}</span><span class="xs dim">{d ? full(d).split(',')[0].toLowerCase() + (h ? ', ' + h : '') : h || '\u00a0'}</span></div>;
+  const days = useDays(biz, unit?.id || null, guests, today, visit), ws = !from && !visit ? weekends(days, today) : [], tonight = !from && !visit && days.day(today)?.free && (days.day(today).min || 1) < 2, B = ({ t, d, on, h }) => <div class={cx('su-io', on && 'on')}><span class="xs dim">{t}</span><span class="t2">{d ? dm(d) : 'Оберіть'}</span><span class="xs dim">{d ? full(d).split(',')[0].toLowerCase() + (h ? ', ' + h : '') : h || '\u00a0'}</span></div>;
   return <div class="card su-box"><div class="su-q2"><B t="Приїзд" d={from} on={!from} h={unit && 'з ' + unit.check_in} /><Icon n="next" s={20} /><B t="Виїзд" d={to} on={from && !to} h={from && !to && days.day(from)?.min > 1 ? `від ${days.day(from).min} ночей` : unit && 'до ' + unit.check_out} /></div>
     <RangeCal {...{ days, from, to, set, today, last }} cur={biz.currency} any={!unit} />
-    {ws.length > 0 && <div class="su-w2">{ws.map(([a, b], i) => <button type="button" class="chip" key={a} onClick={() => set(a, b)}>{i || diffDays(today, a) > 6 ? 'Наступні' : 'Найближчі'} вихідні, {span(a, b)}</button>)}</div>}</div>;
+    <p class="su-lg xs"><span><i class="f" />Вільно</span><span><i class="b" />Зайнято</span><span><i class="c" />Ваші дати</span></p>
+    {(ws.length > 0 || tonight) && <div class="su-w2">{tonight && <button type="button" class="chip" onClick={() => set(today, addDays(today, 1))}>Сьогодні на ніч</button>}{ws.map(([a, b], i) => <button type="button" class="chip" key={a} onClick={() => set(a, b)}>{i || diffDays(today, a) > 6 ? 'Наступні' : 'Найближчі'} вихідні, {span(a, b)}</button>)}</div>}</div>;
 }
 export function DatesSheet({ onPick, onClose, from, to, ...p }) {
   const [d, set] = useState({ from, to }), n = d.from && d.to ? diffDays(d.from, d.to) : 0;
