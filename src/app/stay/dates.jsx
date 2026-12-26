@@ -86,7 +86,7 @@ export function useQuote(q) {
 }
 /** Сауна чи чан під час проживання: день, година, тривалість. hours = [{unit_id, start, duration_min}] */
 /** Що можна додати до проживання саме в цьому будиночку: безкоштовне без запису й чуже не пропонуємо */
-export const addable = (cfg, unit) => hourly(cfg).filter(x => x.access !== 'free' && x.id !== unit && !(unit && x.for_units?.length && !x.for_units.includes(unit)));
+export const addable = (cfg, unit) => hourly(cfg).filter(x => !['cabin', 'flat', 'bed', 'bunk', 'dome', 'tent'].includes(x.kind) && x.access !== 'free' && x.id !== unit && !(unit && x.for_units?.length && !x.for_units.includes(unit)));
 export function HourAdd({ hours, from, to, pack, left, onChange, visit_id, unit, guests = 1 }) {
   const { biz, cfg, today } = useApp(), us = addable(cfg, unit), [ppl, setPpl] = useState(guests), [beds, setBeds] = useState(0), [open, set] = useState(false), [uid, setU] = useState(pack?.hour_unit_id || us[0]?.id), u = us.find(x => x.id === uid) || us[0], inPack = u && pack?.hour_unit_id === u.id && pack.hours, [len, setLen] = useState(), many = u?.shared, whole = many && u.ticket === 'day', mins = len || (inPack ? pack.hours : u?.min_hours || 1) * 60, [day, setDay] = useState(from), [l, setL] = useState(), [e, setE] = useState(), n = useRef(0), days = Array.from({ length: Math.min(60, diffDays(from, to) + 1) }, (_, i) => addDays(from, i));
   useEffect(() => { if (pack?.hour_unit_id) setU(pack.hour_unit_id); setLen(null); }, [pack?.id]); useEffect(() => { setDay(from); }, [from, to]);

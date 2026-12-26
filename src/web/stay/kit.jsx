@@ -16,7 +16,8 @@ export const isDay = u => !!u.shared && u.ticket === 'day';
 /** «100 ₴ з людини за годину». Безкоштовний і без запису: так і кажемо */
 export const rate = (u, cur) => u.access === 'free' ? 'Безкоштовно, без запису' : `${nb(money(u.price, cur))} ${u.shared ? isDay(u) ? 'з людини на весь день' : 'з людини за годину' : 'за годину'}`;
 /** Чи може гість житла stay додати це до проживання і чи заходить він безкоштовно */
-export const forStay = (h, stay) => h.access !== 'free' && (h.access !== 'stay' || !h.for_units?.length || h.for_units.includes(stay.id)), freeFor = (h, stay) => !!h.guest_free && (!h.for_units?.length || h.for_units.includes(stay.id));
+const SLEEP = ['cabin', 'flat', 'bed', 'bunk', 'dome', 'tent'];   // інше житло здають і погодинно, але додатком до будиночка воно не буває
+export const forStay = (h, stay) => !SLEEP.includes(h.kind) && h.access !== 'free' && (h.access !== 'stay' || !h.for_units?.length || h.for_units.includes(stay.id)), freeFor = (h, stay) => !!h.guest_free && (!h.for_units?.length || h.for_units.includes(stay.id));
 /** Скільки це коштує: люди × час + лежаки. m = {p: людей, b: лежаків} */
 export const crowdSum = (u, min, m) => Math.round(u.price * (isDay(u) ? 1 : min / 60) * (m?.p || 1)) + (m?.b || 0) * (u.lounger_price || 0);
 export const crowdText = (p, b) => [p && cnt(p, 'людина', 'людини', 'людей'), b > 0 && cnt(b, 'лежак', 'лежаки', 'лежаків')].filter(Boolean).join(', ');
