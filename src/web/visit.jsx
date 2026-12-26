@@ -2,7 +2,7 @@ import { coverClass, isPhoto, photoUrl } from '../shared/photo.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import { rpc, getSession, store } from '../shared/api.js';
 import { Btn, Empty, Icon, Lily, Round, Skeleton, cx, toast } from '../shared/ui.jsx';
-import { addDays, dm, full, mins, money, dur as len, nowIn, time } from '../shared/dates.js';
+import { addDays, cnt, dm, full, mins, money, dur as len, nowIn, time } from '../shared/dates.js';
 import { AFTER, BASE, bookUrl, call, copy, EMBED, endLocal, errVy, FRAMED, gcal, go, href, levelName, mapUrl, onDay, outside, range, remember, forget, saved, saveIcs, useBiz, useData, useSlots, visitUrl } from './lib.js';
 import { Clock, Fail, Head, Hero, TimePick, useNow, Who } from './parts.jsx';
 import { seo } from './seo.js';
@@ -30,7 +30,7 @@ export function Details({ v, biz, token }) {
   return <section class="det" aria-label="Деталі запису"><p class="sm dim">{full(v.local_start)}</p><p class="hr">{time(v.local_start)}–{endLocal(v)}</p>
     {lead && <div class="r"><Who name={lead} photo={biz.staff[at]?.photo} sub={biz.staff[at]?.title || 'Веде заняття'} i={Math.max(at, 0)} /></div>}
     {who.map(w => <div class="r" key={w.id}>{w.room ? <><Icon n="door" style="color:var(--ink2);flex:none" /><span>{w.name}</span></> : <Who name={w.name} photo={w.photo} sub={w.sub} i={w.i} />}</div>)}
-    <div class="r" style="align-items:flex-start;justify-content:space-between"><div style="line-height:22px">{v.items.map(i => <div key={i.item_id}>{v.course?.name || i.service}{v.seats > 1 && `, ${seatsT(v.seats)}`}</div>)}{v.place?.cleaning > 0 && <div class="sm dim">Прибирання {money(v.place.cleaning, v.currency)} уже в ціні</div>}</div><div style="text-align:right;white-space:nowrap"><div class="t2">{money(v.total + (v.discount || 0) + (v.covered || 0), v.currency)}</div>{!(v.discount || v.covered || v.prepaid || v.taken) && <div class="sm dim">{payLine(v)}</div>}</div></div>
+    <div class="r" style="align-items:flex-start;justify-content:space-between"><div style="line-height:22px">{v.items.map(i => <div key={i.item_id}>{v.course?.name || i.service}{i.people > 0 && `, ${[cnt(i.people, 'людина', 'людини', 'людей'), i.beds > 0 && cnt(i.beds, 'лежак', 'лежаки', 'лежаків')].filter(Boolean).join(', ')}`}{v.seats > 1 && `, ${seatsT(v.seats)}`}</div>)}{v.place?.cleaning > 0 && <div class="sm dim">Прибирання {money(v.place.cleaning, v.currency)} уже в ціні</div>}</div><div style="text-align:right;white-space:nowrap"><div class="t2">{money(v.total + (v.discount || 0) + (v.covered || 0), v.currency)}</div>{!(v.discount || v.covered || v.prepaid || v.taken) && <div class="sm dim">{payLine(v)}</div>}</div></div>
     {v.course && <div class="r" style="display:block"><div class="t2" style="margin-bottom:4px">Заняття курсу</div><ol class="cl-ds" style="padding:0">{v.course.lessons.map(l => <li key={l.local_start} class={l.status === 'cancelled' ? 'off' : undefined}><span>{full(l.local_start)}</span><b class="t2">{time(l.local_start)}</b></li>)}</ol></div>}
     <Pay v={v} token={token} />
     {v.address && <a class="r" href={biz?.extra?.point ? routeUrl(biz.extra.point) : mapUrl(v.business, v.address)} target="_blank" rel="noopener"><Icon n="pin" style="color:var(--ink2);flex:none" /><span class="grow"><span class="t2" style="display:block">{v.business}</span><span class="dim">{v.address}</span></span><Icon n="arrow" s={18} /></a>}
@@ -46,7 +46,7 @@ const holdTitle = pay => pay.s?.state === 'pending' ? <>Чекаємо<br />на
 /** Успіх усередині віджета: керування лише в новій вкладці, щоб чужий сайт не міг підсунути кнопку «Скасувати» */
 export function Done({ visit, token, biz, again }) {
   const [v, setV] = useState(visit), url = token && visitUrl(v.visit_id, token), pay = usePay(v, token, async () => { try { setV(await call('get_booking', { p_visit_id: v.visit_id, p_token: token })); } catch { /* спитаємо ще раз за мить */ } });
-  const { K, Arrival } = useKit(v, biz), Det = K?.Details || Details;
+  const { K, Arrival, Spot } = useKit(v, biz), Det = K?.Details || Details;
   if (v.status === 'cancelled') return <div class={cx('lay s4', skin(biz))}><div class="main"><div class="body"><PayGone s={pay.s} phone={biz?.phone} /></div><div class="bar"><Btn class="full" onClick={again}>Записатися знову</Btn></div></div></div>;
   if (v.pay_until) return <div class={cx('lay s4', skin(biz))}><div class="side"><Hero class="done" live photo={shot(biz)} title={holdTitle(pay)} lily={{ turn: 0 }} sub={null} /></div><div class="main"><div class="body"><PayGate v={v} token={token} pay={pay} /><Det v={v} biz={biz} /></div></div></div>;
   return <div class={cx('lay s4', skin(biz))}><div class="side"><Hero class="done" live photo={shot(biz)} title={v.status === 'waitlisted' ? <>Ви<br />в черзі</> : K ? K.title.new : v.place ? <>Час<br />заброньовано</> : <>Ви<br />записані</>} lily={{ turn: 0, check: true, bloom: true }} sub={null} /></div><div class="main"><div class="body"><VisitPlus v={v} biz={biz} token={token} only><Det v={v} biz={biz} /></VisitPlus>{Arrival && <Arrival v={v} biz={biz} token={token} />}<Links v={v} url={url} /><div style="display:flex;justify-content:center"><button type="button" class="quiet" onClick={again}><Icon n="plus" s={18} />{K || v.place ? 'Забронювати ще' : 'Записатися ще'}</button></div></div>
@@ -57,7 +57,7 @@ const NotFound = ({ text }) => <div class="lay" style="justify-content:center"><
 export const BadLink = () => { useEffect(() => seo({ title: 'Запис не знайдено' }), []); return <NotFound />; };
 
 /** Проживання: деталі, памʼятку й зміну дат малює частина оренди. K = null: звичайний запис; wait: ще вантажиться. Окремому запису в сауну потрібна лише памʼятка */
-function useKit(v, biz) { const hour = !v?.stay && !!v && biz?.units?.some(u => v.items.some(i => i.service_id === u.service_id)), m = useStay(!!v?.stay || !!hour); return { K: v?.stay && m?.StayVisit || null, wait: !!v?.stay && m === undefined, Arrival: m?.StayVisit?.Arrival }; }
+function useKit(v, biz) { const hour = !v?.stay && !!v && biz?.units?.some(u => v.items.some(i => i.service_id === u.service_id)), m = useStay(!!v?.stay || !!hour); return { K: v?.stay && m?.StayVisit || null, wait: !!v?.stay && m === undefined, Arrival: m?.StayVisit?.Arrival, Spot: m?.StayVisit?.Spot }; }
 
 /** Керування записом: за посиланням (token) або через кабінет (token = null) */
 export function Visit({ id, token, move, yes }) {
@@ -70,7 +70,7 @@ export function Visit({ id, token, move, yes }) {
   useEffect(() => { if (!yes) return; history.replaceState(null, '', visitUrl(id, token)); call('visit_yes', { p_visit_id: id, p_token: token }).then(r => { set({ ...r, yes: true }); reload(); toast('Дякуємо! Заклад знає, що ви будете'); }, x => { if (x.code !== 'WRONG_STATUS') toast(errVy(x)); }); }, []);
   useEffect(() => { if (v0 && token) remember(v0, token); }, [v0?.version, v0?.status, token]);
   const pay = usePay(v, mine, x => { if (x.status !== 'cancelled') setBloom('new'); reload(); });
-  const { K, wait, Arrival } = useKit(v, biz), Det = K?.Details || Details, Mov = K?.Change || (v?.class_session_id ? ClassMove : Move), course = !!v?.course, queue = v?.status === 'waitlisted', when = v && (K ? K.when(v) : `${full(v.local_start)}, ${time(v.local_start)}`);
+  const { K, wait, Arrival, Spot } = useKit(v, biz), Det = K?.Details || Details, Mov = K?.Change || (v?.class_session_id ? ClassMove : Move), course = !!v?.course, queue = v?.status === 'waitlisted', when = v && (K ? K.when(v) : `${full(v.local_start)}, ${time(v.local_start)}`);
   if (e && !v) return e.code === 'NOT_FOUND' ? <NotFound text={token ? undefined : 'Можливо, ви увійшли з іншою поштою.'} /> : e.code === 'LOGIN_REQUIRED' ? <NotFound text="Увійдіть у кабінет, щоб побачити цей запис." /> : <div class="lay" style="justify-content:center"><Fail e={e} retry={reload} /></div>;
   if (!v || wait) return <div class="lay s4" aria-busy="true"><div class="side"><div class="sk hero done" style="background:var(--mut)" /></div><div class="main"><div class="body" style="padding-top:8px"><Skeleton h={320} n={1} /></div></div></div>;
 
@@ -102,6 +102,7 @@ export function Visit({ id, token, move, yes }) {
       {v.yes && !past && !asked && !hold && !queue && <p class="note" style="margin-bottom:12px;background:var(--lem);color:var(--ti)"><Icon n="check" s={20} /><span>Ви підтвердили, що будете. Заклад це бачить.</span></p>}
       {Arrival && !asked && !hold && <Arrival v={v} biz={biz} token={mine} over={past} />}
       <VisitPlus v={v} biz={biz} token={mine} only={hold || asked}><Det v={v} biz={biz} token={mine} />{!past && !asked && !hold && <Links v={v} url={token && visitUrl(id, token)} />}</VisitPlus>
+      {Spot && !past && !hold && !asked && <Spot v={v} biz={biz} />}
       {token && !past && !hold && (claimed ? getSession() && <a class="row-b" style="margin-top:8px;background:var(--blu2);color:var(--ink)" {...href(BASE + '#me')}><Icon n="check" /><span class="grow t2">Запис у вашому кабінеті</span><Icon n="next" s={20} /></a> : <Btn kind="card" class="full" style="margin-top:8px;justify-content:flex-start;height:64px;border-radius:20px;padding:0 16px" onClick={claim}><Icon n="user" /><span class="grow">Зберегти в мій кабінет</span><Icon n="next" s={20} /></Btn>)}
       {!past && <div style="display:flex;justify-content:center;margin-top:8px"><a class="quiet" {...href(services)}><Icon n="plus" s={18} />{K || v.place ? 'Забронювати ще' : 'Записатися ще'}</a></div>}
       {K && !past && !hold && !asked && <StayMore id={id} token={mine} changed={reload} />}

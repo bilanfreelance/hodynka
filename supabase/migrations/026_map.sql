@@ -436,6 +436,10 @@ begin
   return public.get_wait(p_token);
 end $$;
 
+-- Під час проживання: спільне місце питає людей і лежаки, чуже (лише для іншого будиночка) і безкоштовне без запису не пропонуємо
+select internal.patch('public.stay_more(uuid, text)', '''max_hours'', h.max_hours, ''photo'', h.photos[1])', '''max_hours'', h.max_hours, ''photo'', h.photos[1], ''shared'', h.shared, ''crowd'', h.crowd, ''loungers'', h.loungers, ''lounger_price'', h.lounger_price, ''ticket'', h.ticket, ''guest_free'', h.guest_free and (h.for_units = ''{}'' or s.unit_id = any (h.for_units)))');
+select internal.patch('public.stay_more(uuid, text)', 'and not h.hidden and internal.pair_of(h) is null', 'and not h.hidden and h.access <> ''free'' and (h.access = ''all'' or h.for_units = ''{}'' or s.unit_id = any (h.for_units)) and internal.pair_of(h) is null');
+
 do $$ declare f record; begin
   for f in select p.oid::regprocedure s, p.proname::text n from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('join_stay_wait', 'get_wait', 'leave_waitlist') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.s); execute format('grant execute on function %s to anon, authenticated, service_role', f.s);

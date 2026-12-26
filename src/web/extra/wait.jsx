@@ -92,7 +92,7 @@ export function LeaveWait({ token }) {
   useEffect(() => { if (done) drop(token); }, [done]);
   if (e?.code === 'NOT_FOUND') return <Letter icon="hourglass" title="Очікування вже завершено"><p class="p dim">Листів про вільний час більше не буде.</p><a class="btn sec" {...href(BASE)}>На головну Hodynka</a></Letter>;
   if (!d) return <LetterBusy e={e} retry={reload} />;
-  const back = <a class="btn sec" {...href(bookUrl(d.slug))}>Записатися</a>;
-  return d.active ? <Letter key="ask" icon="hourglass" title="Більше не чекати?"><p class="p dim"><b class="wt-b">{d.business}</b><br />{d.services}, {span(d.from, d.to)}, {PART[d.part]}</p><Btn disabled={busy} onClick={run}>{busy ? 'Хвилинку' : 'Так, більше не чекаю'}</Btn>{back}</Letter>
-    : <Letter key="done" icon="check" title={done ? 'Готово, ви більше не чекаєте' : 'Очікування вже завершено'}><p class="p dim">Листів про вільний час від «{d.business}» більше не буде. Записатися можна будь-коли.</p>{back}</Letter>;
+  const back = <a class="btn sec" {...href(bookUrl(d.slug))}>{d.stay ? 'Забронювати' : 'Записатися'}</a>;
+  return d.active ? <Letter key="ask" icon="hourglass" title="Більше не чекати?"><p class="p dim"><b class="wt-b">{d.business}</b><br />{d.services || 'Будь-яке житло'}, {span(d.from, d.to)}{!d.stay && `, ${PART[d.part]}`}</p><Btn disabled={busy} onClick={run}>{busy ? 'Хвилинку' : 'Так, більше не чекаю'}</Btn>{back}</Letter>
+    : <Letter key="done" icon="check" title={done ? 'Готово, ви більше не чекаєте' : 'Очікування вже завершено'}><p class="p dim">Листів про вільний час від «{d.business}» більше не буде. {d.stay ? 'Забронювати' : 'Записатися'} можна будь-коли.</p>{back}</Letter>;
 }

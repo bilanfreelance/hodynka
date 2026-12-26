@@ -1,7 +1,7 @@
 // Карта території: одна картинка для власника й гостя. Поле завжди 4:5, координати у відсотках, тож карта однакова на всіх екранах.
 // Шари знизу вгору: земля й вода (один нерухомий SVG) → живе (дерева, хвилі, вогонь: маленькі окремі шари, рухаємо лише transform і opacity) → обʼєкти.
 // Одна спокійна зелена карта цілий рік: без пір року, погоди й ночі.
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { spread } from './territory-spread.js'; import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Icon } from './ui.jsx';
 import { DRAW, SIZE, Tree, r1, seeded } from './territory-art.jsx'; import { useCalm } from './territory-live.js';
 import './territory.css';
@@ -81,18 +81,20 @@ const ripples = items => {
  * t: business.territory, photo: адреса фото тла, gProps(n): властивості елемента в редакторі, children: обʼєкти поверх (<Pin>).
  * live: легкі рухи; fill: карта займає весь блок будь-якої форми; keep: де стоять обʼєкти (у лісі там галявина).
  */
-export function Territory({ t, photo, gProps, children, class: cls = '', svg, live, fill, many = 0, keep, ...p }) {
+export function Territory({ t, photo, gProps, children, class: cls = '', svg, live, fill, many = 0, keep, pins, ...p }) {
   const el = useRef(), [f, setF] = useState(null), on = !!live && t?.live !== false, calm = useCalm(el, on), src = t?.items || [], items = useMemo(() => gProps ? src : joined(src), [src, !gProps]), move = on && !gProps && !photo;
   useLayoutEffect(() => { if (!fill) return setF(null); const e = el.current, g = () => { const w = e.clientWidth, h = e.clientHeight, a = Math.min(w, h * .8); setF({ width: a, height: a * H, left: (w - a) / 2, top: (h - a * H) / 2 }); }; g(); const o = new ResizeObserver(g); o.observe(e); return () => o.disconnect(); }, [fill]);
+  const [size, setSize] = useState(null), key = pins && JSON.stringify(pins); useLayoutEffect(() => { if (!key) return; const e = el.current.querySelector('.tr-f'), g = () => setSize(s => s?.[0] === e.clientWidth && s[1] === e.clientHeight ? s : [e.clientWidth, e.clientHeight]); g(); const o = new ResizeObserver(g); o.observe(e); return () => o.disconnect(); }, [!key]);
+  const tight = many > 24 ? 'm3' : many > 12 || size?.[0] < 420 && many > 7 ? 'm2' : '', at = useMemo(() => pins && size?.[0] ? spread(pins, size[0], size[1], { m3: 32, m2: 38 }[tight] || 44) : {}, [key, size, tight]);
   const side = useMemo(() => fill && !photo && items.length ? around(items) : [], [fill, items, photo]), rip = useMemo(() => move ? ripples(items) : [], [move, items]);
-  return <div class={['tr', cls, fill && 'fill', calm && 'calm', many > 24 ? 'm3' : many > 12 ? 'm2' : ''].filter(Boolean).join(' ')} ref={el} {...p}>
+  return <div class={['tr', cls, fill && 'fill', calm && 'calm', tight].filter(Boolean).join(' ')} ref={el} {...p}>
     {photo && fill && <img src={photo} alt="" class="tr-bg blur" draggable={false} />}
     {move && <i class="tr-shade" aria-hidden="true" />}
     <div class="tr-f" style={f || undefined}>
       {photo && <img src={photo} alt="" class="tr-bg" draggable={false} />}
       <svg viewBox="0 0 100 125" aria-hidden={gProps ? undefined : 'true'} {...svg}>{side.map(([x, y, s, l], n) => <Tree key={'s' + n} {...{ x, y, s }} leafy={l} tone={n % 2 === 0} />)}{layers(items).filter(([i]) => !move || !MOVE.includes(i.k)).map(([i, n]) => <Piece key={n} i={i} g={gProps?.(n)} far={!!fill} keep={keep} />)}</svg>
       {move && <div class="tr-live" aria-hidden="true">{rip.map(([x, y, s, a], n) => <span key={n} class={a ? 'tr-rip flow' : 'tr-rip'} style={{ left: x + '%', top: y + '%', width: 7 * s + '%', transform: a ? `rotate(${Math.round(a)}deg)` : undefined }}><svg viewBox="0 0 14 4" style={{ animationDelay: -n * 1.3 + 's' }}><path d="M1 2q1.500-1.500 3 0t3 0t3 0t3 0" class="tr-wave" /></svg></span>)}{items.filter(i => MOVE.includes(i.k)).sort((a, b) => a.y - b.y).map((i, n) => { const [w, h] = SIZE[i.k]; return <svg key={n} class={'tr-el ' + i.k} viewBox={`${-w} ${-h} ${w * 2} ${h * 2}`} style={{ ...box(i), animationDelay: -(n * 1.7 % 6) + 's' }}>{DRAW[i.k]()}</svg>; })}</div>}
-      {children}
+      {typeof children === 'function' ? children(u => at[u.id] || u.map) : children}
     </div>
   </div>;
 }
@@ -109,3 +111,10 @@ export const Pin = ({ at, icon, label, sub, name, sel, busy, hot, st, lit, puff,
     <span class="tr-b" key={pop} data-pop={pop > 0 || undefined}>{puff && <span class={'tr-puff ' + puff}><i /><i /><i /></span>}<span class="tr-dot"><Icon n={icon} s={22} /></span>{broom ? <span class="tr-bd broom"><Icon n="broom" s={14} /></span> : gift ? <span class="tr-bd gift"><Icon n="gift" s={14} /></span> : st && <span class="tr-bd"><Icon n={STATES[st][1]} s={12} w={2.4} /></span>}</span>
     {label && <span class="tr-tag"><b>{label}</b>{sub && <small>{sub}</small>}</span>}</button>;
 };
+
+/** Кілька територій: яку показуємо. Обрали обʼєкт з іншої, то перемикаємось самі. → [карта, її код або null, перемикач] */
+export function useSheets(T, units, sel) {
+  const [m, set] = useState(null), list = T?.more?.length ? [{ id: null, name: T.name || 'Головна', items: T.items, photo: T.photo }, ...T.more].filter(x => units.some(u => u.map && (u.map.m || null) === x.id)) : [], s = typeof sel === 'string' && units.find(u => u.id === sel), cur = list.find(x => x.id === m) || list[0];
+  useEffect(() => { if (s?.map && list.length > 1) set(s.map.m || null); }, [sel]);
+  return [cur ? { ...T, items: cur.items, photo: cur.photo } : T, cur?.id || null, list.length > 1 && <div class="tr-sh" role="group" aria-label="Територія">{list.map(x => <button type="button" key={x.id} aria-pressed={x === cur} onClick={() => set(x.id)}>{x.name}</button>)}</div>];
+}

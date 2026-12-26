@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { store } from '../../shared/api.js'; import { Btn, Icon, Skeleton, toast } from '../../shared/ui.jsx'; import { addDays, diffDays, dm, dur as len, full, money, plural } from '../../shared/dates.js'; import { routeUrl } from '../../shared/map.jsx';
 import { bookUrl, call, copy, mapUrl, nb, outside, span, useData } from '../lib.js'; import { Head, Hero } from '../parts.jsx'; import { Pay } from '../visit.jsx'; import { payLine } from '../extra/pay.jsx';
-import { Guests, Lines, Near, at, errStay, kindIcon, nights, people, useAsk, why } from './kit.jsx'; import { Dates, dropDays } from './calendar.jsx'; import { inside } from './place.jsx';
+import { Guests, Lines, crowdText, Near, at, errStay, kindIcon, nights, people, useAsk, why } from './kit.jsx'; import { Dates, dropDays } from './calendar.jsx'; import { inside } from './place.jsx'; import { Here } from './here.jsx';
 
 const route = (v, biz) => biz?.extra?.point ? routeUrl(biz.extra.point) : v.address ? mapUrl(v.business, v.address) : null;
 
@@ -11,7 +11,7 @@ function Details({ v, biz, token }) {
   return <section class="det" aria-label="Деталі бронювання"><p class="sm dim">{nights(s.nights)}, {people(s.guests, s.kids)}</p><p class="hr">{span(s.from, s.to)}</p>
     <div class="r"><Icon n={kindIcon(s.kind)} style="color:var(--ink2);flex:none" /><span class="t2">{s.unit}</span></div>
     <div class="r su-in"><div><span class="xs dim">Заїзд</span><span class="t2">{dm(s.from)}</span><span class="xs dim">{full(s.from).split(',')[0].toLowerCase()}, з {s.check_in}</span></div><div><span class="xs dim">Виїзд</span><span class="t2">{dm(s.to)}</span><span class="xs dim">{full(s.to).split(',')[0].toLowerCase()}, до {s.late_out || s.check_out}</span></div></div>
-    {s.hours.map(h => <div class="r" key={h.unit_id + h.start}><Icon n="clock" style="color:var(--ink2);flex:none" /><span><span class="t2" style="display:block">{h.unit}</span>{at(h.local_start)}, {len(h.duration_min)}</span></div>)}
+    {s.hours.map(h => <div class="r" key={h.unit_id + h.start}><Icon n="clock" style="color:var(--ink2);flex:none" /><span><span class="t2" style="display:block">{h.unit}</span>{at(h.local_start)}, {len(h.duration_min)}{h.people > 0 && `, ${crowdText(h.people, h.beds)}`}</span></div>)}
     {s.pack_left && s.state !== 'out' && v.status === 'confirmed' && <div class="r"><Icon n="gift" style="color:var(--ink2);flex:none" /><span class="grow"><span class="t2" style="display:block">{s.pack_left.unit}, {nb(len(s.pack_left.min))} з пакета</span>Час ще не обрано</span><Btn class="dark s" onClick={() => { const b = document.getElementById('qm-left'); b ? b.click() : toast('Щоб обрати час, зателефонуйте в заклад'); }}>Обрати</Btn></div>}
     <div class="r su-ls" style="display:block"><Lines lines={s.lines} cur={v.currency} /><div class="su-l su-all"><span>Разом{!(v.discount || v.covered || v.prepaid) && <small>{payLine(v)}</small>}</span><span>{money(all, v.currency)}</span></div></div>
     <Pay v={v} token={token} />
@@ -21,6 +21,8 @@ function Details({ v, biz, token }) {
   </section>;
 }
 
+/** Карта: де саме ваше місце. Також для окремого запису в сауну чи басейн */
+const Spot = ({ v, biz }) => { const us = biz?.units || [], ids = v.stay ? [v.stay.unit_id, ...v.stay.hours.map(h => h.unit_id)] : us.filter(u => v.items?.some(i => i.service_id === u.service_id)).map(u => u.id); return biz && <Here biz={biz} ids={ids} title={v.stay ? 'Ваше місце тут' : 'Вам сюди'} />; };
 /** Памʼятка про заїзд. Також для окремого запису в сауну чи чан. Зберігається на пристрої: біля дверей інтернету може не бути */
 function Arrival({ v, biz, token, over }) {
   const key = 'info.' + v.visit_id, { d, reload } = useData(over ? null : key, () => call('stay_info', { p_visit_id: v.visit_id, ...(token ? { p_token: token } : {}) })), go = route(v, biz), was = useRef(v.version);
@@ -65,7 +67,7 @@ function Change({ v, biz, token, now, close, moved, stale }) {
 
 /** Усе, чим сторінка бронювання відрізняється від сторінки запису */
 export const StayVisit = {
-  Details, Change, Arrival,
+  Details, Change, Arrival, Here, Spot,
   when: v => span(v.stay.from, v.stay.to), again: v => bookUrl(v.slug) + '&u=' + v.stay.unit_id,
   title: { new: <>Вас<br />чекають</>, moved: <>Бронювання<br />змінено</>, past: <>Дякуємо,<br />що були</>, gone: <>Бронювання<br />скасовано</> },
 };

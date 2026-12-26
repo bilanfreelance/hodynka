@@ -1,8 +1,8 @@
 // Перший крок оренди: шапка з назвою, карта, обраний обʼєкт і відбір. На компʼютері карта ліворуч на всю висоту, календар праворуч
 import { useState } from 'preact/hooks';
 import { Btn, Icon, cx } from '../../shared/ui.jsx'; import { BizLogo, Flower, Photo, isPhoto, photoUrl } from '../../shared/photo.jsx'; import { money } from '../../shared/dates.js';
-import { EN, setLang } from '../lang.js'; import { nb, openNow, place } from '../lib.js'; import { BASE, EMBED, href, outside } from '../lib.js';
-import { AMEN, Feats, Near, Photos, Pic, brief, fits, why } from './kit.jsx'; import { Soon } from './front.jsx';
+import { EN, setLang } from '../lang.js'; import { nb, openNow, place, weekRows } from '../lib.js'; import { BASE, EMBED, href, outside } from '../lib.js';
+import { AMEN, Feats, Near, Photos, Pic, brief, fits, rate, room, why } from './kit.jsx'; import { Soon } from './front.jsx';
 
 /** Шапка на всю ширину: логотип, назва, чи відчинено, мова, «Мої записи». Тло: фото закладу або квітка в його кольорі */
 export const Band = ({ biz, off }) => <header class="tm-h">{isPhoto(biz.cover) ? <Photo src={photoUrl(biz.cover)} /> : <Flower size={330} turn={18} />}
@@ -19,10 +19,11 @@ export function Wishes({ list, on, set }) {
 }
 /** Обраний на карті обʼєкт: що це, скільки коштує, чи вільний на обрані дати */
 export function Chosen({ biz, u, r, n, hour, near, all, toHour, tell }) {
-  const cur = biz.currency, h = u.by === 'hour', bad = r && !r.free;
-  return <article class={cx('su-pk tm-c', bad && 'off')} key={u.id}><div class="su-h"><Pic u={u} s={64} off={bad} /><span class="grow"><b class="t1" style="display:block;overflow-wrap:anywhere">{u.name}</b><span class="sm dim" style="display:block">{fits(u.guests)}, {h ? `${nb(money(u.price, cur))} за годину` : `від ${nb(money(u.price, cur))} за ніч`}</span>{h && <Soon biz={biz} u={u} />}</span>{all && <button type="button" class="rb" aria-label="Показати всі" onClick={all}><Icon n="x" s={20} /></button>}</div>
+  const cur = biz.currency, h = u.by === 'hour', bad = r && !r.free, open = u.access === 'free', only = u.access === 'stay', near1 = only && biz.units.filter(x => u.for_units.includes(x.id)).map(x => `«${x.name}»`).join(', ');
+  return <article class={cx('su-pk tm-c', bad && 'off')} key={u.id}><div class="su-h"><Pic u={u} s={64} off={bad} /><span class="grow"><b class="t1" style="display:block;overflow-wrap:anywhere">{u.name}</b><span class="sm dim" style="display:block">{open ? rate(u, cur) : h ? `${room(u)}, ${rate(u, cur)}` : `${fits(u.guests)}, від ${nb(money(u.price, cur))} за ніч`}</span>{h && !open && !only && <Soon biz={biz} u={u} />}</span>{all && <button type="button" class="rb" aria-label="Показати всі" onClick={all}><Icon n="x" s={20} /></button>}</div>
     {u.note && <p class="sm" translate="no">{u.note}</p>}{u.amenities.length > 0 && <Feats u={u} />}<Photos u={u} />
     {r && r.free && <p class="tm-ok"><Icon n="check" s={18} /><span>Вільно на ваші дати: <b>{money(r.total, cur)}</b> <span class="dim">за {brief(r, n, cur)}</span></span></p>}
-    {bad && <><p class="su-y"><Icon n="calendar" s={18} />{why(r, u)}</p><Near list={r.near} cur={cur} pick={near} />{tell}</>}
-    {h && <Btn class="m full" onClick={() => toHour(u)}>Обрати час<Icon n="next" s={18} /></Btn>}</article>;
+    {bad && <><p class="su-y"><Icon n="calendar" s={18} />{why(r, u)}</p><Near list={r.near} cur={cur} pick={near} />{r.why === 'DATES_TAKEN' && tell}</>}
+    {open && <p class="tm-ok"><Icon n="clock" s={18} /><span>{(weekRows(u.week || biz.hours) || []).map(r => `${r.d} ${r.t}`).join(', ') || 'Відчинено весь час'}</span></p>}{only && <p class="tm-ok"><Icon n="key" s={18} /><span>{near1 ? `Лише для гостей ${near1}` : 'Лише для гостей, які тут живуть'}. Час додасте, коли бронюватимете проживання.</span></p>}
+    {h && !open && !only && <Btn class="m full" onClick={() => toHour(u)}>Обрати час<Icon n="next" s={18} /></Btn>}</article>;
 }

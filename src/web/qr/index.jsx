@@ -1,9 +1,9 @@
 // Сторінка за QR-кодом у місці. Сторонній бачить правила, зручності й контакт; Wi-Fi і замовлення лише поточний гість (вирішує база: qr_open).
 import './qr.css'; import { useEffect, useRef, useState } from 'preact/hooks';
 import { store } from '../../shared/api.js'; import { Btn, Icon, Lily, Skeleton, toast } from '../../shared/ui.jsx'; import { photoUrl } from '../../shared/photo.jsx'; import { coverClass, isPhoto } from '../../shared/photo.jsx'; import { routeUrl } from '../../shared/map.jsx';
-import { bookUrl, call, copy, errVy, href, mapUrl, outside, saved, showPhone, visitUrl } from '../lib.js'; import { Fail, Hero } from '../parts.jsx'; import { seo } from '../seo.js'; import { StayMore } from './more.jsx';
+import { bookUrl, call, copy, errVy, href, mapUrl, outside, saved, showPhone, useBiz, visitUrl } from '../lib.js'; import { Fail, Hero } from '../parts.jsx'; import { seo } from '../seo.js'; import { StayMore } from './more.jsx'; import { useStay } from '../stay/load.jsx';
 
-export const AMEN = { net: 'Wi-Fi', parking: 'Парковка', pot: 'Кухня', shower: 'Душ', flame: 'Камін', grill: 'Мангал', snow: 'Кондиціонер', tv: 'Телевізор', washer: 'Пральна', view: 'Краєвид', pool: 'Басейн', tree: 'Зелений двір' };
+export const AMEN = { net: 'Wi-Fi', parking: 'Парковка', pot: 'Кухня', shower: 'Душ', flame: 'Камін', grill: 'Мангал', snow: 'Кондиціонер', tv: 'Телевізор', washer: 'Пральна', view: 'Краєвид', pool: 'Басейн', tree: 'Зелений двір', heat: 'Підігрів', lounger: 'Лежаки', towel: 'Рушники', cup: 'Чай і кава', music: 'Музика', wc: 'Туалет' };
 // Пропуски за цифрами: окремо від посилань бронювань, бо вони слабші й самі зникають після виїзду
 const PASS = 'hdk.qr', passes = () => (store.get(PASS) || []).filter(x => x && x.v && x.t);
 const keep = x => store.set(PASS, [x, ...passes().filter(y => y.v !== x.v || y.t !== x.t)].slice(0, 8));
@@ -28,6 +28,7 @@ export function Qr({ code }) {
   const [d, set] = useState(null), [e, setE] = useState(null), live = useRef(true);
   const load = async () => { const p_mine = [...passes(), ...saved()].slice(0, 20).map(x => x.v + '.' + x.t); try { const r = await call('qr_open', { p_code: code, ...(p_mine.length ? { p_mine } : {}) }); if (live.current) { set(r); setE(null); } } catch (x) { if (live.current) { setE(x); if (x.code !== 'OFFLINE') set(null); } } };
   useEffect(() => { live.current = true; load(); const f = () => { if (!document.hidden) load(); }; document.addEventListener('visibilitychange', f); return () => { live.current = false; document.removeEventListener('visibilitychange', f); }; }, [code]);
+  const { d: biz } = useBiz(d?.business.slug), K = useStay(!!biz?.territory)?.StayVisit;
   useEffect(() => { seo({ title: d ? `${d.unit.name}, ${d.business.name}` : 'Для гостей' }); }, [d?.unit.name]);
   if (!d && e) return <div class="lay" style="justify-content:center">{e.code === 'QR_OLD' ? <div class="none" style="align-items:center;text-align:center;padding:32px 24px"><Lily size={72} core="none" stamen={null} /><h1 class="h2" style="margin-top:20px">Цей код уже не діє</h1><p class="p dim" style="margin-top:8px">Його замінили на новий. Скажіть, будь ласка, власнику, що тут висить старий.</p></div> : <Fail e={e} retry={load} />}</div>;
   if (!d) return <div class="lay s4" aria-busy="true"><div class="side"><div class="sk hero" style="background:var(--mut)" /></div><div class="main"><div class="body" style="padding-top:8px"><Skeleton h={120} n={3} /></div></div></div>;
@@ -39,7 +40,8 @@ export function Qr({ code }) {
       {link && <a class="row-b" style="margin-top:12px" {...href(visitUrl(link.v, link.t))}><Icon n="calendar" /><span class="grow t2">Моє бронювання</span><Icon n="next" s={20} /></a>}
       {u.amenities.length > 0 && <><div class="sech"><h2 class="h2">Зручності</h2></div><ul class="qr-am">{u.amenities.filter(x => AMEN[x]).map(x => <li key={x}><Icon n={x} s={20} />{AMEN[x]}</li>)}</ul></>}
       <div class="sech"><h2 class="h2">Правила</h2></div><ul class="qr-ru">
-        {u.check_in && <Rule icon="clock">Заїзд з {u.check_in}, виїзд до {u.check_out}</Rule>}{r.quiet && <Rule icon="moon">Після {r.quiet} тиша</Rule>}<Rule icon="smoke" no={!r.smoking}>{r.smoking ? 'Курити можна' : 'Усередині не курять'}</Rule><Rule icon="paw" no={!r.pets}>{r.pets ? 'Можна з тваринами' : 'Без тварин'}</Rule><Rule icon="music" no={!r.party}>{r.party ? 'Можна святкувати' : 'Без вечірок'}</Rule>{!r.kids && <Rule icon="kid" no>Лише для дорослих</Rule>}</ul>
+        {u.check_in && <Rule icon="clock">Заїзд з {u.check_in}, виїзд до {u.check_out}</Rule>}{r.quiet && <Rule icon="moon">Після {r.quiet} тиша</Rule>}<Rule icon="smoke" no={!r.smoking}>{r.smoking ? 'Курити можна' : 'Усередині не курять'}</Rule><Rule icon="paw" no={!r.pets}>{r.pets ? 'Можна з тваринами' : 'Без тварин'}</Rule><Rule icon="music" no={!r.party}>{r.party ? 'Можна святкувати' : 'Без вечірок'}</Rule>{r.drinks && <Rule icon="cup">Можна зі своїми напоями</Rule>}{!r.kids && <Rule icon="kid" no>Лише для дорослих</Rule>}</ul>
+      {K && biz && !biz.missing && <K.Here biz={biz} ids={[u.id]} title="Ви тут" />}
       <div class="sech"><h2 class="h2">Потрібна допомога?</h2></div><div class="qr-co">{b.phone && <a class="btn pri full" href={'tel:' + b.phone}><Icon n="phone" s={20} />{showPhone(b.phone)}</a>}
         <div class="two">{(b.point || b.address) && <a class="btn sec m" href={b.point ? routeUrl(b.point) : mapUrl(b.name, b.address)} {...outside}><Icon n="pin" s={20} />На карті</a>}<a class="btn sec m" {...href(bookUrl(b.slug))}><Icon n="store" s={20} />До закладу</a></div></div>
     </div></div></div>;
