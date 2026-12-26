@@ -94,9 +94,9 @@ export default async t => {
   });
 
   await section('2.2 заїзд сьогодні ввечері й скільки бронювань попереду', async () => {
-    const soon = (d, h, n) => one(`select internal.stay_soon($1::timestamp at time zone 'Europe/Kyiv', $2, 'Europe/Kyiv')`, [`${d} ${h}`, n]), late = await one(`select (now() at time zone 'Europe/Kyiv')::time >= '20:00'`);
-    eq([await soon(today, '00:01', 60), await soon(today, '00:01', 720), await soon(add(today, 1), '14:00', 60), await soon(add(today, -1), '14:00', 0)], [late, true, false, true], 'сьогодні ще можна до 20:00, але не там, де просять попередити заздалегідь');
-    const A = by('Будиночок 8'); eq((await rpc(null, 'stay_days', { p_business_id: B, p_unit_id: A.id, p_from: today, p_to: today })).days[0].free, await one(`select (now() at time zone 'Europe/Kyiv')::time <= '21:00'`), 'календар гостя каже те саме');
+    const soon = (d, h, n) => one(`select internal.stay_soon(jsonb_populate_record(b, jsonb_build_object('min_notice_min', $2::int)), $1::timestamp at time zone 'Europe/Kyiv', 'Europe/Kyiv') from businesses b where id = $3`, [`${d} ${h}`, n, B]), late = await one(`select (now() at time zone 'Europe/Kyiv') >= (now() at time zone 'Europe/Kyiv')::date + internal.today_until(b, (now() at time zone 'Europe/Kyiv')::date) from businesses b where id = $1`, [B]);
+    eq([await soon(today, '00:01', 60), await soon(today, '00:01', 720), await soon(add(today, 1), '14:00', 60), await soon(add(today, -1), '14:00', 0)], [late, true, false, true], 'сьогодні ще можна до закриття, але не там, де просять попередити заздалегідь');
+    const A = by('Будиночок 8'); eq((await rpc(null, 'stay_days', { p_business_id: B, p_unit_id: A.id, p_from: today, p_to: today })).days[0].free, !late, 'календар гостя каже те саме');
     eq(await rpc(U, 'unit_ahead', { p_id: A.id }), 0, 'попереду нікого'); await stay(A, 24, 26); eq(await rpc(U, 'unit_ahead', { p_id: A.id }), 1, 'одне бронювання тримає'); await err(rpc(null, 'unit_ahead', { p_id: A.id }), ['42501', 'NOT_AUTHENTICATED', 'FORBIDDEN'], 'гостю зась'); await err(rpc(U, 'delete_unit', { p_id: A.id }), 'UNIT_HAS_STAYS', 'і не видаляється');
   });
 

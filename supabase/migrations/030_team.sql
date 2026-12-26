@@ -4,8 +4,8 @@
 -- ---------- чан, який належить проживанню ----------
 -- access = stay: лише для тих, хто живе. Окремо, без проживання, його не бронює ніхто, навіть власник: години додають у проживання гостя.
 -- Перенести вже наявний окремий запис (snapshot) можна. Якщо житла в закладі вже немає, обмеження не діє
-select internal.patch('internal.prep(uuid, uuid, jsonb, boolean, tstzrange)', $p$    tz_ := coalesce(tz_, internal.unit_tz(p_business)); o := internal.pair_of(u);$p$,
-  $p$    if not p_public and u.access = 'stay' and not w.j ? 'in_stay' and exists (select from public.units where business_id = p_business and mode = 'night' and gone_at is null) then perform internal.fail('STAY_ONLY', u.name); end if;
+select internal.patch('internal.prep(uuid, uuid, jsonb, boolean, tstzrange)', $p$tz_ := coalesce(tz_, internal.unit_tz(p_business)); o := internal.pair_of(u);$p$,
+  $p$if not p_public and u.access = 'stay' and not w.j ? 'in_stay' and exists (select from public.units where business_id = p_business and mode = 'night' and gone_at is null) then perform internal.fail('STAY_ONLY', u.name); end if;
     tz_ := coalesce(tz_, internal.unit_tz(p_business)); o := internal.pair_of(u);$p$);
 
 -- Чан біля іншого будиночка: ні додати, ні забрати з собою під час переселення
@@ -29,8 +29,8 @@ end $$;
 select internal.patch('internal.stay_calc_core(public.businesses, jsonb, boolean, public.stays)', $p$'sum', v, 'people', m, 'kind', case when inc = mins$p$,
   $p$'sum', v, 'people', m, 'min', mins, 'note', coalesce(q -> 'note', '{}'), 'at', internal.local(st, tz_), 'till', internal.local(f, tz_), 'kind', case when inc = mins$p$);
 select internal.patch('internal.stay_calc_core(public.businesses, jsonb, boolean, public.stays)', $p$'whole', whole_, 'people', m, 'beds', need_beds, 'raw', raw,$p$, $p$'whole', whole_, 'people', m, 'beds', need_beds, 'raw', raw, 'note', q -> 'note',$p$);
-select internal.patch('internal.stay_calc_core(public.businesses, jsonb, boolean, public.stays)', $p$    inc := case when pk ->> 'hour_unit_id'$p$,
-  $p$    if q is null or not q ? 'note' or q -> 'note' = 'null' then q := coalesce(q, '{}') || jsonb_build_object('note', case when whole_ then '{}' else internal.hour_note(h, st, mins, m, need_beds, raw, tz_) end); end if;
+select internal.patch('internal.stay_calc_core(public.businesses, jsonb, boolean, public.stays)', $p$inc := case when pk ->> 'hour_unit_id'$p$,
+  $p$if q is null or not q ? 'note' or q -> 'note' = 'null' then q := coalesce(q, '{}') || jsonb_build_object('note', case when whole_ then '{}' else internal.hour_note(h, st, mins, m, need_beds, raw, tz_) end); end if;
     inc := case when pk ->> 'hour_unit_id'$p$);
 
 -- ---------- заїзд сьогодні ввечері ----------
@@ -55,11 +55,11 @@ begin
 end $$;
 select internal.patch('internal.cfg_stay(uuid, boolean)', $p$jsonb_build_object('territory', t,$p$, $p$jsonb_build_object('territory', t, 'today_until', (select internal.hm(today_until) from public.businesses where id = p_business),$p$);
 -- О котрій приблизно приїдуть: гість каже сам, власник бачить
-select internal.patch('internal.stay_input(jsonb, text, boolean)', $p$  if p ? 'services' then$p$, $p$  if p ? 'arrive' then r := r || jsonb_build_object('arrive', internal.hm(internal.jtime(p, 'arrive', null))); end if;
+select internal.patch('internal.stay_input(jsonb, text, boolean)', $p$if p ? 'services' then$p$, $p$if p ? 'arrive' then r := r || jsonb_build_object('arrive', internal.hm(internal.jtime(p, 'arrive', null))); end if;
   if p ? 'services' then$p$);
 select internal.patch('internal.vis_stay(uuid)', $p$'late_out', internal.hm(s.late_out),$p$, $p$'late_out', internal.hm(s.late_out), 'arrive', s.ask -> 'arrive',$p$);
 -- ready: сьогодні вже можна заїхати, тобто місце прибране й попередні гості виїхали
-select internal.patch('internal.stay_calc_core(public.businesses, jsonb, boolean, public.stays)', $p$    'min_nights', need,$p$, $p$    'ready', case when d0 = (now() at time zone tz_)::date then a <= now() and not u.dirty end, 'min_nights', need,$p$);
+select internal.patch('internal.stay_calc_core(public.businesses, jsonb, boolean, public.stays)', $p$'min_nights', need,$p$, $p$'ready', case when d0 = (now() at time zone tz_)::date then a <= now() and not u.dirty end, 'min_nights', need,$p$);
 
 -- ---------- виїхали раніше або не приїхали: решта ночей знову вільна ----------
 alter table public.stays add column left_at timestamptz, add column held jsonb, add column clean_warned boolean not null default false;
@@ -89,19 +89,19 @@ end $$;
 create function internal.stay_lock(p_visit uuid) returns void language plpgsql as $$
 begin perform internal.lock_resources(coalesce((select array_agg(distinct a.resource_id) from public.allocations a join public.visit_items i on i.id = a.visit_item_id where i.visit_id = p_visit), '{}')); end $$;
 
-select internal.patch('public.stay_state(uuid, jsonb)', $p$  update public.stays set state = st, deposit_state = ds where visit_id = v.id;$p$,
-  $p$  if st <> 'out' and s.held is not null then perform internal.stay_lock(v.id); perform internal.stay_unfree(v.id); end if;
+select internal.patch('public.stay_state(uuid, jsonb)', $p$update public.stays set state = st, deposit_state = ds where visit_id = v.id;$p$,
+  $p$if st <> 'out' and s.held is not null then perform internal.stay_lock(v.id); perform internal.stay_unfree(v.id); end if;
   update public.stays set state = st, deposit_state = ds where visit_id = v.id;
   if st = 'out' and s.state <> 'out' and s.held is null and s.to_d > (now() at time zone internal.unit_tz(v.business_id))::date and v.starts_at < now() then perform internal.stay_lock(v.id); perform internal.stay_free(v.id, false); end if;
   if st <> s.state then perform internal.tell_stay(v.id, case when st = 'in' then 'come' when st = 'out' then 'gone' end, internal.uid()); end if;$p$);
 select internal.patch('public.stay_state(uuid, jsonb)', $p$then update public.units set dirty = true where id = s.unit_id; end if;$p$, $p$then update public.units set dirty = true where id = s.unit_id; perform internal.tell_clean(s.unit_id, internal.uid()); end if;$p$);
-select internal.patch('public.set_visit_status(uuid, visit_status)', $p$  update public.visits set status = p_status,$p$,
-  $p$  if p_status = 'no_show' and v.status <> 'no_show' and exists (select from public.stays s where s.visit_id = v.id and s.state = 'booked' and s.held is null and s.out_at > now()) then perform internal.stay_lock(v.id); perform internal.stay_free(v.id, true);
+select internal.patch('public.set_visit_status(uuid, visit_status)', $p$update public.visits set status = p_status,$p$,
+  $p$if p_status = 'no_show' and v.status <> 'no_show' and exists (select from public.stays s where s.visit_id = v.id and s.state = 'booked' and s.held is null and s.out_at > now()) then perform internal.stay_lock(v.id); perform internal.stay_free(v.id, true);
   elsif p_status <> 'no_show' and v.status = 'no_show' and exists (select from public.stays s where s.visit_id = v.id and s.held is not null) then perform internal.stay_lock(v.id); perform internal.stay_unfree(v.id); end if;
   update public.visits set status = p_status,$p$);
 -- Змінили бронювання тих, хто вже виїхав: ночі лишаються вільними
-select internal.patch('internal.stay_put(public.visits, public.stays, jsonb, jsonb, uuid[], boolean)', $p$  update public.visits set version = version + 1, updated_at = now() where id = v.id;$p$,
-  $p$  if s.held is not null then perform internal.stay_free(v.id, v.status = 'no_show'); end if;
+select internal.patch('internal.stay_put(public.visits, public.stays, jsonb, jsonb, uuid[], boolean)', $p$update public.visits set version = version + 1, updated_at = now() where id = v.id;$p$,
+  $p$if s.held is not null then perform internal.stay_free(v.id, v.status = 'no_show'); end if;
   update public.stays set clean_warned = false where visit_id = v.id and clean_warned;
   update public.visits set version = version + 1, updated_at = now() where id = v.id;$p$);
 select internal.patch('internal.stay_put(public.visits, public.stays, jsonb, jsonb, uuid[], boolean)', $p$then update public.units set dirty = true where id = s.unit_id; end if;$p$, $p$then update public.units set dirty = true where id = s.unit_id; perform internal.tell_clean(s.unit_id, internal.uid()); end if;$p$);
@@ -123,7 +123,7 @@ create function internal.is_cleaner(p_business uuid) returns boolean language sq
   select exists (select from public.memberships m where m.business_id = p_business and m.user_id = internal.uid() and m.cleaner) $$;
 select internal.patch('internal.only_resource(uuid)', $p$if m.user_id is null then$p$, $p$if m.user_id is null or m.cleaner then$p$);
 select internal.patch('public.unit_clean(uuid, boolean)', $p$declare u public.units := internal.team_unit(p_unit_id, '{owner,admin,receptionist,staff}');$p$, $p$declare u public.units; was boolean;$p$);
-select internal.patch('public.unit_clean(uuid, boolean)', $p$  if p_clean is null then$p$, $p$  select * into u from public.units where id = p_unit_id and gone_at is null;
+select internal.patch('public.unit_clean(uuid, boolean)', $p$if p_clean is null then$p$, $p$select * into u from public.units where id = p_unit_id and gone_at is null;
   if u.id is null or not internal.is_cleaner(u.business_id) then u := internal.team_unit(p_unit_id, '{owner,admin,receptionist,staff}'); end if;
   if p_clean is null then$p$);
 create function internal.clean_put(u public.units, p_clean boolean, p_who uuid) returns void language plpgsql as $$
@@ -136,8 +136,8 @@ begin
   if p_clean and was then perform internal.tell_kind(u.business_id, 'done', p_who, u.id, 'check', 'Прибрано: ' || u.name, coalesce((select nullif(name, '') from public.users where id = p_who), 'Команда') || ' о ' || to_char(now() at time zone internal.unit_tz(u.business_id), 'HH24:MI'), 'clean');
   elsif not p_clean and not was then perform internal.tell_clean(u.id, p_who); end if;
 end $$;
-do $do$ declare d text := pg_get_functiondef('public.unit_clean(uuid, boolean)'::regprocedure); a int := strpos(d, '  perform internal.lock_resources(array[u.resource_id]);'); z int := strpos(d, '  return jsonb_build_object(''id'''); begin
-  if a = 0 or z < a then raise exception 'unit_clean'; end if; execute left(d, a - 1) || '  perform internal.clean_put(u, p_clean, internal.uid());' || chr(10) || substr(d, z); end $do$;
+do $do$ declare d text := pg_get_functiondef('public.unit_clean(uuid, boolean)'::regprocedure); a int := strpos(d, 'perform internal.lock_resources(array[u.resource_id]);'); z int := strpos(d, 'return jsonb_build_object(''id'''); begin
+  if a = 0 or z < a then raise exception 'unit_clean'; end if; execute left(d, a - 1) || 'perform internal.clean_put(u, p_clean, internal.uid());' || chr(10) || substr(d, z); end $do$;
 
 -- Види: visit (записи й перенесення), cancel, clean (треба прибрати), late (не прибрано за годину до заїзду), done (прибрано), come, gone, info (решта)
 create function internal.news_how(m public.memberships, p_kind text) returns text language sql stable as $$
@@ -197,9 +197,9 @@ begin update public.staff_invites set cleaner = true where id = (r ->> 'invite_i
 select internal.patch('public.accept_invite(text)', $p$if res is null and i.role = 'staff' then$p$, $p$if res is null and i.role = 'staff' and not i.cleaner then$p$);
 select internal.patch('public.accept_invite(text)', $p$resource_id, can_see_all, can_edit_schedule)$p$, $p$resource_id, can_see_all, can_edit_schedule, cleaner)$p$);
 select internal.patch('public.accept_invite(text)', $p$i.can_see_all, i.can_edit_schedule);$p$, $p$i.can_see_all, i.can_edit_schedule, i.cleaner);
-    if i.cleaner then update public.businesses set clean_by = 'staff' where id = i.business_id and clean_by = 'me'; end if;                   -- запросили працівника: тепер прибирає він$p$);
+    if i.cleaner then update public.businesses set clean_by = 'staff' where id = i.business_id and clean_by = 'me'; end if;$p$);
 select internal.patch('public.accept_invite(text)', $p$'role', i.role,$p$, $p$'role', case when i.cleaner then 'cleaner' else i.role::text end,$p$);
-select internal.patch('public.set_member_access(uuid, uuid, member_role, boolean, boolean)', $p$  if p_role <> m.role and$p$, $p$  if m.cleaner then perform internal.fail('BAD_INPUT', 'cleaner'); end if;                       -- інша роль = нове запрошення
+select internal.patch('public.set_member_access(uuid, uuid, member_role, boolean, boolean)', $p$if p_role <> m.role and$p$, $p$if m.cleaner then perform internal.fail('BAD_INPUT', 'cleaner'); end if;
   if p_role <> m.role and$p$);
 create function public.save_clean_by(p_business_id uuid, p_who text) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
 begin
@@ -304,7 +304,7 @@ do $do$ declare d text := pg_get_functiondef('public.get_news(text, timestamptz,
   if p_since is null then return$r$],
     [$r$jsonb_build_object('kind', q.kind, 'visit_id', q.vid,$r$, $r$jsonb_build_object('kind', q.kind, 'quiet', q.how <> 'phone', 'visit_id', q.vid,$r$],
     ['select e.*, k.kind, b.name business, coalesce(', 'select e.*, k.kind, w.how, b.name business, coalesce('],
-    ['      where m.user_id = me and k.kind is not null', $r$      cross join lateral (select internal.news_how(m, case when k.kind in ('cancelled', 'cancel_request') then 'cancel' else 'visit' end) how) w
+    ['where m.user_id = me and k.kind is not null', $r$cross join lateral (select internal.news_how(m, case when k.kind in ('cancelled', 'cancel_request') then 'cancel' else 'visit' end) how) w
       where m.user_id = me and not m.cleaner and k.kind is not null and (w.how = 'phone' or p_all and w.how = 'app')$r$],
     [$r$'icon', q.icon, 'title', q.title, 'body', q.body, 'go', q.go,$r$, $r$'icon', q.icon, 'title', case when lang_ = 'en' then internal.en(q.title) else q.title end, 'body', case when lang_ = 'en' then internal.en(q.body) else q.body end, 'go', q.go,
         'news', q.kind, 'unit_id', q.unit_id, 'dirty', (select u.dirty from public.units u where u.id = q.unit_id), 'quiet', q.how <> 'phone',$r$],
