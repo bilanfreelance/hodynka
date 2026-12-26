@@ -11,7 +11,7 @@ import { Hero, Privacy } from './parts.jsx';
 import { Book } from './book.jsx';
 import { BadLink, Visit } from './visit.jsx';
 import { Me } from './me.jsx';
-import { seo } from './seo.js';
+import { seo } from './seo.js'; import { loadLang } from './lang.js';
 import { PayBack } from './extra/pay.jsx'; import { Qr } from './qr/index.jsx'; import { LeaveWait } from './extra/wait.jsx'; import { Unsubscribe } from './extra/promo.jsx';
 import 'stay:host';                                  // що сторінка віддає частині оренди, див. build.mjs
 setClient('hodynka-web');
@@ -37,7 +37,7 @@ function App({ start }) {
   useEffect(() => { const f = e => { if (e.type === 'hashchange' && location.hash === '#privacy') inPage = true; set(route()); }, evs = ['popstate', 'hashchange', 'hdk:nav']; evs.forEach(e => window.addEventListener(e, f)); return () => evs.forEach(e => window.removeEventListener(e, f)); }, []);
   useEffect(() => { if (!r.privacy) window.scrollTo(0, 0); }, [r.key]);
   const secret = ['visit', 'mine', 'me', 'bad', 'unwait', 'unsub', 'paid', 'qr'].includes(r.name);
-  const page = FRAMED && secret ? <Guard /> : r.name === 'book' ? <Book key={r.key} slug={r.slug} /> : r.name === 'qr' ? <Qr key={r.key} code={r.code} /> : r.name === 'visit' ? <Visit key={r.key} id={r.id} token={r.token} /> : r.name === 'mine' ? <Visit key={r.key} id={r.id} token="" move={r.move} /> : r.name === 'me' ? <Me error={start} /> : r.name === 'bad' ? <BadLink /> : r.name === 'paid' ? <PayBack /> : r.name === 'unwait' ? <LeaveWait key={r.key} token={r.token} /> : r.name === 'unsub' ? <Unsubscribe key={r.key} token={r.token} /> : <Home />;
+  const page = FRAMED && secret ? <Guard /> : r.name === 'book' ? <Book key={r.key} slug={r.slug} /> : r.name === 'qr' ? <Qr key={r.key} code={r.code} /> : r.name === 'visit' ? <Visit key={r.key} id={r.id} token={r.token} yes={r.yes} /> : r.name === 'mine' ? <Visit key={r.key} id={r.id} token="" move={r.move} /> : r.name === 'me' ? <Me error={start} /> : r.name === 'bad' ? <BadLink /> : r.name === 'paid' ? <PayBack /> : r.name === 'unwait' ? <LeaveWait key={r.key} token={r.token} /> : r.name === 'unsub' ? <Unsubscribe key={r.key} token={r.token} /> : <Home />;
   return <>{page}{r.privacy && <Privacy onClose={() => { if (inPage) { inPage = false; history.back(); } else go(location.pathname + location.search, true); }} />}<Toasts /></>;
 }
 
@@ -45,6 +45,7 @@ function App({ start }) {
 const root = document.getElementById('app'), q = new URLSearchParams(location.search), hash = new URLSearchParams(location.hash.slice(1)), mount = start => { root.textContent = ''; render(<App start={start} />, root); };
 const code = q.get('code'), bad = q.get('error') || hash.get('error');
 startEmbed();
+loadLang().then(() => {
 if (!FRAMED && !q.get('b') && (code || bad)) {
   const url = location.href, why = q.get('error_code') || hash.get('error_code'); history.replaceState(null, '', BASE + '#me');
   const RESEND = 'Це посилання відкрилося в іншому браузері або вже використане. Надішліть лист ще раз і відкрийте посилання тут';
@@ -52,3 +53,4 @@ if (!FRAMED && !q.get('b') && (code || bad)) {
   else if (!store.get('hdk.pkce')) mount(RESEND);
   else { render(<div class="lay" style="align-items:center;justify-content:center"><Spin /></div>, root); finishGoogle(url).then(() => '', e => e.code === 'OFFLINE' || e.status >= 500 ? errVy(e) : RESEND).then(m => { render(null, root); mount(m); }); }
 } else mount();
+});

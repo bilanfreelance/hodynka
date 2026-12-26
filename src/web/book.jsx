@@ -8,7 +8,7 @@ import { BizHero, BizInfo, Clock, CodeBox, Fail, Field2, Mark, Head, Phone, Staf
 import { bizSeo, seo } from './seo.js';
 import { Done, setFresh } from './visit.jsx';
 import { WaitJoin } from './extra/wait.jsx'; import { PromoAgree } from './extra/promo.jsx'; import { PayNote, prepaySum } from './extra/pay.jsx'; import { ReviewsShow } from './extra/review.jsx';
-import { StayPart } from './stay/load.jsx'; import { ClassFlow, ClassList, hasClasses, useClass } from './classes.jsx'; import { spent, warm } from './human.js'; import { cancelNote } from './lib.js';
+import { StayPart } from './stay/load.jsx'; import { ClassFlow, ClassList, hasClasses, useClass } from './classes.jsx'; import { spent, warm } from './human.js'; import { cancelNote } from './lib.js'; import { EN } from './lang.js';
 import { CertField, FriendNote, ReviewLinks, StepHints, WithHint, certErr, plusClient, useFriend, useHints } from './extra/plus.jsx';
 
 let acct = false;                                  // є вхід і картка клієнта: запис одразу потрапляє в кабінет
@@ -160,7 +160,7 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
       const a = { p_business_id: biz.id, p_items: its, p_start: slot.at, p_expected_total: slot.total, p_comment: [crew, f.comment.trim()].filter(Boolean).join('. ').slice(0, 500) || null }, sig = JSON.stringify([client, its, slot.at, slot.total, stay?.p, cls?.wait]);
       if (stay) { delete a.p_items; delete a.p_start; a.p = { ...stay.p, agree: true }; }
       if (key.current.sig !== sig) key.current = { sig, k: uid() };
-      const run = async () => { const p_client = { ...client, human: await warm(biz.id) }, k = key.current.k; return cls ? cls.run(p_client, k, slot.total) : call(stay ? 'create_stay' : 'create_booking', { ...a, p_client, p_idempotency_key: k }); };
+      const run = async () => { const p_client = { ...client, human: await warm(biz.id), ...(EN && { lang: 'en' }) }, k = key.current.k; return cls ? cls.run(p_client, k, slot.total) : call(stay ? 'create_stay' : 'create_booking', { ...a, p_client, p_idempotency_key: k }); };
       try { return await run(); } catch (e) { if (e.code === 'HUMAN') { spent(); return run(); } if (e.code === 'IDEMPOTENCY_MISMATCH') { key.current.k = uid(); return run(); } if (e.code !== 'OFFLINE' && !(e.status >= 500)) throw e; await new Promise(r => setTimeout(r, 1200)); return run(); }
     };
     try {

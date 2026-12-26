@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Btn, Icon, Round, cx, toast } from '../../shared/ui.jsx'; import { StarPick, Stars, avgText } from '../../shared/stars.jsx'; import { MON, cnt, dm } from '../../shared/dates.js';
 import { call, errVy, route } from '../lib.js'; import { Field2 } from '../parts.jsx';
 
-const Reply = ({ text, long }) => <div class="rw-q"><div class="xs dim">Відповідь закладу</div><p class={cx('rw-t', !long && 'rw-5')} style="margin-top:2px;font-size:14px;line-height:20px">{text}</p></div>;
+const Reply = ({ text, long }) => <div class="rw-q"><div class="xs dim">Відповідь закладу</div><p class={cx('rw-t', !long && 'rw-5')} style="margin-top:2px;font-size:14px;line-height:20px" translate="no">{text}</p></div>;
 function Card({ r }) {
   const [all, open] = useState(false), long = r.text.length > 170 || r.text.split('\n').length > 5 || (r.reply || '').length > 170;
-  return <article><Stars n={r.stars} /><p class={cx('rw-t', !all && long && 'rw-5')}>{r.text}</p>{r.reply && <Reply text={r.reply} long={all || !long} />}{long && <button type="button" class="lnk sm" style="align-self:flex-start;min-height:44px;margin:-12px 0" aria-expanded={all} onClick={() => open(!all)}>{all ? 'Згорнути' : 'Читати все'}</button>}
+  return <article><Stars n={r.stars} /><p class={cx('rw-t', !all && long && 'rw-5')} translate="no">{r.text}</p>{r.reply && <Reply text={r.reply} long={all || !long} />}{long && <button type="button" class="lnk sm" style="align-self:flex-start;min-height:44px;margin:-12px 0" aria-expanded={all} onClick={() => open(!all)}>{all ? 'Згорнути' : 'Читати все'}</button>}
     <div class="rw-f"><span class="t2 cut">{r.name}</span><span class="xs dim" style="white-space:nowrap">{MON[+r.date.slice(5, 7) - 1].toLowerCase()} {r.date.slice(0, 4)}</span></div></article>;
 }
 /** Крок 1 сторінки запису: середня оцінка й вибрані відгуки. biz.reviews */
@@ -38,7 +38,7 @@ export function ReviewCard({ v, token, reload }) {
     try { const x = await call('leave_review', { p_visit_id: v.visit_id, p_token: token, p_stars: stars, p_text: text.trim() || null }); setOwn(x); setEdit(false); if (route().rate) history.replaceState(history.state, '', location.href.replace(/&r=\d$/, '')); toast(r ? 'Відгук змінено' : 'Відгук надіслано'); reload(); box.current?.scrollIntoView({ block: 'nearest' }); }
     catch (e) { setErr(errVy(e) + '.'); if (e.code === 'REVIEW_LATE') { setEdit(false); toast(errVy(e)); } }
   };
-  if (r && !edit) return <section class="rw-c" ref={box} aria-label="Ваш відгук"><h2 class="h2" role="status">Дякуємо за відгук</h2><div style="margin-top:12px"><Stars n={r.stars} s={24} /></div>{r.text && <p class="rw-t" style="margin-top:10px">{r.text}</p>}{r.reply && <Reply text={r.reply} long />}
+  if (r && !edit) return <section class="rw-c" ref={box} aria-label="Ваш відгук"><h2 class="h2" role="status">Дякуємо за відгук</h2><div style="margin-top:12px"><Stars n={r.stars} s={24} /></div>{r.text && <p class="rw-t" style="margin-top:10px" translate="no">{r.text}</p>}{r.reply && <Reply text={r.reply} long />}
     {can && <div class="row g8" style="justify-content:space-between;margin-top:12px"><span class="sm dim">Змінити можна до {dm(r.edit_until)}</span><Btn kind="sec" size="xs" onClick={() => change()}>Змінити</Btn></div>}</section>;
   return <section class="rw-c" ref={box} aria-label="Відгук про візит"><h2 class="h2">{r ? 'Змінити відгук' : 'Як пройшов візит?'}</h2><p class="sm dim" style="margin-top:4px" aria-live="polite">{WORD[stars] || 'Поставте оцінку: одне натискання на зірку'}</p>
     <StarPick value={stars} onChange={n => { setStars(n); setErr(''); }} label="Оцінка візиту" />

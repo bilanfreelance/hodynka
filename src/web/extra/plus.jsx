@@ -1,4 +1,5 @@
 // 2.0 на сторінці клієнта: карта, посилання на відгуки, підказки, сертифікат, запрошення друга, Telegram. Дані: biz.extra
+import { tr } from '../lang.js';
 import './plus.css'; import { useEffect, useRef, useState } from 'preact/hooks';
 import { rpc } from '../../shared/api.js'; import { Btn, Face, Icon, cx, toast } from '../../shared/ui.jsx'; import { dm, full } from '../../shared/dates.js'; import { Map, routeUrl } from '../../shared/map.jsx';
 import { able, bookUrl, call, copy, errVy, outside, place, saved } from '../lib.js'; import { Field2, Mark } from '../parts.jsx';
@@ -78,7 +79,7 @@ export function VisitPlus({ v, token, biz, only, children }) {
   };
   const link = d.code && bookUrl(v.slug) + '&f=' + d.code, invite = async () => {
     const text = `Запрошую в «${v.business}». За цим посиланням ${d.percent}% знижки на перший візит:`;
-    if (navigator.share) { try { return await navigator.share({ text, url: link }); } catch (e) { if (e.name === 'AbortError') return; } }
+    if (navigator.share) { try { return await navigator.share({ text: tr(text), url: link }); } catch (e) { if (e.name === 'AbortError') return; } }
     toast(await copy(text + ' ' + link) ? 'Запрошення скопійовано. Надішліть його другові' : 'Не вдалося скопіювати');
   };
   return <>{x.telegram && soon && (d.telegram ? <div class="tgc on" role="status"><span class="av"><Icon n="check" s={22} w={2.2} /></span><span class="grow"><span class="t2">Telegram увімкнено</span><span class="sm">Нагадаємо там про візит і зміни</span></span></div>

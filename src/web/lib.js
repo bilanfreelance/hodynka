@@ -15,9 +15,9 @@ export function route() {
     const id = location.hash.slice(5).toLowerCase(), s = saved().find(x => x.v === id); if (!s && !getSession()) return { name: 'paid', key: 'paid' };
     store.set('hdk.pay', { id, at: Date.now(), back: Date.now() }); history.replaceState(null, '', s ? visitUrl(id, s.t) : BASE + '#me/' + id);
   }
-  const h = location.hash, b = new URLSearchParams(location.search).get('b'), v = h.match(/^#v=([0-9a-f-]{36})\.([0-9a-f]{32,128})(?:&r=([1-5]))?$/i), me = h.match(/^#me(?:\/([0-9a-f-]{36})(\/move)?)?$/i);
+  const h = location.hash, b = new URLSearchParams(location.search).get('b'), v = h.match(/^#v=([0-9a-f-]{36})\.([0-9a-f]{32,128})(?:&r=([1-5])|&(y)=1)?$/i), me = h.match(/^#me(?:\/([0-9a-f-]{36})(\/move)?)?$/i);
   const privacy = h === '#privacy';
-  if (v) return { name: 'visit', id: v[1], token: v[2], rate: +v[3] || 0, key: 'v' + v[1] };
+  if (v) return { name: 'visit', id: v[1], token: v[2], rate: +v[3] || 0, yes: !!v[4], key: 'v' + v[1] };
   const x = h.match(/^#([uw])=([0-9a-f]{32,128})$/i);
   if (x) return { name: x[1].toLowerCase() === 'u' ? 'unsub' : 'unwait', token: x[2], key: h };
   const qr = h.match(/^#q=([A-Z2-9]{16})$/i); if (qr || h.startsWith('#q=')) return { name: 'qr', code: qr ? qr[1].toUpperCase() : 'x', key: h };

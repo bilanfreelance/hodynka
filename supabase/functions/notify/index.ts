@@ -32,7 +32,7 @@ async function push(key: { project_id: string; client_email: string; private_key
   console.error('push', r.status, t.slice(0, 300)); return 'retry';
 }
 
-type Job = { id: number; kind: string; tokens?: string[]; email?: string; manage?: string; visit?: Record<string, unknown>; info?: Record<string, unknown> };
+type Job = { id: number; kind: string; tokens?: string[]; email?: string; manage?: string; lang?: string; visit?: Record<string, unknown>; info?: Record<string, unknown> };
 Deno.serve(async req => {
   const p_key = req.headers.get('x-notify-key') ?? ''; if (req.method !== 'POST' || !p_key) return new Response('', { status: 404 });
   let jobs: Job[]; try { jobs = await rpc('notify_take', { p_key }); } catch (e) { console.error(String(e)); return new Response('', { status: 403 }); }

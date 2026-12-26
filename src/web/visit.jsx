@@ -25,7 +25,10 @@ export function Pay({ v, token }) {
 }
 export function Details({ v, biz, token }) {
   const who = rows(v, biz).filter(w => !(w.room && v.items.length === 1 && v.items[0].service === w.name));   // чан у чані: назву досить сказати раз
+  // У занятті майстер належить заняттю, а не запису: беремо його з розкладу закладу
+  const lead = v.class_session_id && (v.course ? biz?.classes?.courses?.find(c => c.name === v.course.name) : biz?.classes?.sessions?.find(s => s.id === v.class_session_id))?.staff, at = lead ? biz.staff.findIndex(m => m.name === lead) : -1;
   return <section class="det" aria-label="Деталі запису"><p class="sm dim">{full(v.local_start)}</p><p class="hr">{time(v.local_start)}–{endLocal(v)}</p>
+    {lead && <div class="r"><Who name={lead} photo={biz.staff[at]?.photo} sub={biz.staff[at]?.title || 'Веде заняття'} i={Math.max(at, 0)} /></div>}
     {who.map(w => <div class="r" key={w.id}>{w.room ? <><Icon n="door" style="color:var(--ink2);flex:none" /><span>{w.name}</span></> : <Who name={w.name} photo={w.photo} sub={w.sub} i={w.i} />}</div>)}
     <div class="r" style="align-items:flex-start;justify-content:space-between"><div style="line-height:22px">{v.items.map(i => <div key={i.item_id}>{v.course?.name || i.service}{v.seats > 1 && `, ${seatsT(v.seats)}`}</div>)}{v.place?.cleaning > 0 && <div class="sm dim">Прибирання {money(v.place.cleaning, v.currency)} уже в ціні</div>}</div><div style="text-align:right;white-space:nowrap"><div class="t2">{money(v.total + (v.discount || 0) + (v.covered || 0), v.currency)}</div>{!(v.discount || v.covered || v.prepaid || v.taken) && <div class="sm dim">{payLine(v)}</div>}</div></div>
     {v.course && <div class="r" style="display:block"><div class="t2" style="margin-bottom:4px">Заняття курсу</div><ol class="cl-ds" style="padding:0">{v.course.lessons.map(l => <li key={l.local_start} class={l.status === 'cancelled' ? 'off' : undefined}><span>{full(l.local_start)}</span><b class="t2">{time(l.local_start)}</b></li>)}</ol></div>}
@@ -57,12 +60,14 @@ export const BadLink = () => { useEffect(() => seo({ title: 'Запис не з�
 function useKit(v, biz) { const hour = !v?.stay && !!v && biz?.units?.some(u => v.items.some(i => i.service_id === u.service_id)), m = useStay(!!v?.stay || !!hour); return { K: v?.stay && m?.StayVisit || null, wait: !!v?.stay && m === undefined, Arrival: m?.StayVisit?.Arrival }; }
 
 /** Керування записом: за посиланням (token) або через кабінет (token = null) */
-export function Visit({ id, token, move }) {
+export function Visit({ id, token, move, yes }) {
   const mine = token || null, key = 'v.' + id, home = token ? null : BASE + '#me';
   const [flash] = useState(() => { const f = fresh && fresh.visit_id === id ? fresh : null; fresh = null; return f; });
   const { d: v0, e, off, reload, set } = useData(key, () => call('get_booking', { p_visit_id: id, ...(mine ? { p_token: mine } : {}) })), v = v0 || flash;
   const { d: biz } = useBiz(v?.slug), [mode, setMode] = useState(move ? 'move' : ''), [bloom, setBloom] = useState(flash ? 'new' : ''), [claimed, setClaimed] = useState(() => !!saved().find(x => x.v === id)?.claimed), now = useNow(biz?.tz);
   useEffect(() => { seo({ title: v ? `Ваш запис: ${v.business}` : 'Ваш запис' }); }, [v?.business]);
+  // «Так, буду» з листа-нагадування: заклад одразу бачить позначку біля запису
+  useEffect(() => { if (!yes) return; history.replaceState(null, '', visitUrl(id, token)); call('visit_yes', { p_visit_id: id, p_token: token }).then(r => { set({ ...r, yes: true }); reload(); toast('Дякуємо! Заклад знає, що ви будете'); }, x => { if (x.code !== 'WRONG_STATUS') toast(errVy(x)); }); }, []);
   useEffect(() => { if (v0 && token) remember(v0, token); }, [v0?.version, v0?.status, token]);
   const pay = usePay(v, mine, x => { if (x.status !== 'cancelled') setBloom('new'); reload(); });
   const { K, wait, Arrival } = useKit(v, biz), Det = K?.Details || Details, Mov = K?.Change || (v?.class_session_id ? ClassMove : Move), course = !!v?.course, queue = v?.status === 'waitlisted', when = v && (K ? K.when(v) : `${full(v.local_start)}, ${time(v.local_start)}`);
@@ -94,6 +99,7 @@ export function Visit({ id, token, move }) {
     <div class="main"><div class="body"><Top back={back} />
       <PayGate v={v} token={mine} pay={pay} drop={drop} />{past && <><ReviewCard v={v} biz={biz} token={mine} reload={reload} />{K ? !biz?.missing && <section class="ag" aria-label="Забронювати знову"><h2 class="h2">Забронювати знову</h2><p class="sm dim" style="margin:4px 0 14px">Те саме, лишиться обрати дати</p><a class="btn pri full" {...href(againUrl(v, biz))}>Обрати дати</a></section> : v.class_session_id ? <a class="btn pri full" style="margin-top:16px" {...href(againUrl(v, biz))}>Обрати наступне заняття</a> : <Again v={v} biz={biz} />}</>}
       {queue && !past && <p class="note" style="margin-bottom:12px"><Icon n="clock" s={20} /><span>Щойно місце звільниться, ми запишемо вас і надішлемо листа. Передумали? Приберіть себе з черги внизу.</span></p>}
+      {v.yes && !past && !asked && !hold && !queue && <p class="note" style="margin-bottom:12px;background:var(--lem);color:var(--ti)"><Icon n="check" s={20} /><span>Ви підтвердили, що будете. Заклад це бачить.</span></p>}
       {Arrival && !asked && !hold && <Arrival v={v} biz={biz} token={mine} over={past} />}
       <VisitPlus v={v} biz={biz} token={mine} only={hold || asked}><Det v={v} biz={biz} token={mine} />{!past && !asked && !hold && <Links v={v} url={token && visitUrl(id, token)} />}</VisitPlus>
       {token && !past && !hold && (claimed ? getSession() && <a class="row-b" style="margin-top:8px;background:var(--blu2);color:var(--ink)" {...href(BASE + '#me')}><Icon n="check" /><span class="grow t2">Запис у вашому кабінеті</span><Icon n="next" s={20} /></a> : <Btn kind="card" class="full" style="margin-top:8px;justify-content:flex-start;height:64px;border-radius:20px;padding:0 16px" onClick={claim}><Icon n="user" /><span class="grow">Зберегти в мій кабінет</span><Icon n="next" s={20} /></Btn>)}
@@ -119,7 +125,7 @@ function Move({ v, biz, token, now, close, moved, stale }) {
   return <div class="lay s2"><div class="side"><Hero title={v.business} sub={v.address} foot={<div style="border-top:1px solid var(--card);padding-top:16px;font-size:15px;line-height:22px" class="w5"><div class="sm" style="color:var(--ti2);margin-bottom:6px">Зараз ви записані</div>{full(v.local_start)}, {time(v.local_start)}<br />{v.items.map(i => i.service).join(', ')}</div>} /></div>
     <div class="main"><Head back={close} title="Новий час" focus /><div class="body go">
       {note ? <p class="note warn" role="alert" style="margin-bottom:16px"><Icon n="clock" s={20} /><span>{note}</span></p> : <p class="note" style="margin-bottom:16px"><span>Зараз ви записані на {onDay(v.local_start)}, {time(v.local_start)}. Цей час звільниться, щойно ви підтвердите новий.</span></p>}
-      {who.map(w => <div class="card" key={w.id} style="border-radius:20px;padding:12px 14px;margin-bottom:8px"><Who name={w.name} photo={w.photo} sub={w.sub || 'Ваш майстер'} i={w.i} /></div>)}
+    {who.map(w => <div class="card" key={w.id} style="border-radius:20px;padding:12px 14px;margin-bottom:8px"><Who name={w.name} photo={w.photo} sub={w.sub || 'Ваш майстер'} i={w.i} /></div>)}
       {biz ? <TimePick biz={biz} sl={sl} today={today} last={last} day={day} setDay={setDay} slot={slot} setSlot={setSlot} need={len(Math.round((Date.parse(v.ends_at) - Date.parse(v.starts_at)) / 60000))} /> : <Skeleton h={76} n={3} />}
     </div>
     <div class="bar"><div class="line"><div class="grow" aria-live="polite" style="padding-left:4px"><div class="t1 cut">{slot ? `${slot.local.slice(11)}, ${money(v.total, v.currency)}` : 'Оберіть час'}</div><div class="sm dim cut" style="margin-top:2px">{slot ? same ? 'це ваш теперішній час' : full(slot.local) : v.items.map(i => i.service).join(', ')}</div></div><Btn disabled={!slot} onClick={save}>{same ? 'Залишити' : 'Перенести'}</Btn></div></div></div></div>;

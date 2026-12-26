@@ -27,7 +27,7 @@ async function stay() {
 }
 async function page(dir, title, out, extra = '', part) {
   if (!existsSync(`src/${dir}/main.jsx`)) return console.log('skip', dir);
-  const r = await build({ ...opts, entryPoints: [`src/${dir}/main.jsx`], define: { ...opts.define, __STAY__: JSON.stringify(part?.name || '') }, plugins: part ? [{ name: 'part', setup(b) { b.onResolve({ filter: /^stay:host$/ }, () => ({ path: 'host', namespace: 'part' })); b.onLoad({ filter: /.*/, namespace: 'part' }, () => ({ contents: part.host, resolveDir: '.' })); } }] : [], alias: { react: 'preact/compat', 'react-dom': 'preact/compat' } });
+  const r = await build({ ...opts, entryPoints: [`src/${dir}/main.jsx`], define: { ...opts.define, __STAY__: JSON.stringify(part?.name || ''), __EN__: JSON.stringify(part?.en || '') }, plugins: part ? [{ name: 'part', setup(b) { b.onResolve({ filter: /^stay:host$/ }, () => ({ path: 'host', namespace: 'part' })); b.onLoad({ filter: /.*/, namespace: 'part' }, () => ({ contents: part.host, resolveDir: '.' })); } }] : [], alias: { react: 'preact/compat', 'react-dom': 'preact/compat' } });
   const js = r.outputFiles.find(f => f.path.endsWith('.js')).text.replace(/<\/script/gi, '<\\/script'), css = r.outputFiles.find(f => f.path.endsWith('.css'))?.text || '';
   const html = `<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${title}</title><meta name="theme-color" content="#F7F7F9"><meta name="referrer" content="no-referrer">${favicon}${extra}<style>${font}${css}</style></head><body><div id="app"></div><noscript>Щоб записатися, увімкніть JavaScript.</noscript><script>${js}</script></body></html>`;
   for (const o of out) { mkdirSync(o.slice(0, o.lastIndexOf('/')), { recursive: true }); writeFileSync(o, o.startsWith('android/') ? html.replace(PWA, '') : html); } console.log(dir, Math.round(html.length / 1024) + ' KB', Math.round(js.length / 1024) + ' KB js');
@@ -37,8 +37,8 @@ await page('app', 'Hodynka', OUT ? [`${D}/app/index.html`] : ['dist/app/index.ht
 await build({ entryPoints: ['src/app/sw.js'], bundle: true, minify: true, outfile: `${D}/app/sw.js`, target: ['es2020'], charset: 'utf8' });
 for (const s of [180, 192, 512]) writeFileSync(`${D}/app/icon-${s}.png`, readFileSync(`src/app/icons/icon-${s}.png`));
 writeFileSync(`${D}/app/manifest.webmanifest`, JSON.stringify({ id: './', name: 'Hodynka', short_name: 'Hodynka', description: 'Записи, графік і команда', lang: 'uk', start_url: './', scope: './', display: 'standalone', background_color: '#F7F7F9', theme_color: '#F7F7F9', icons: [192, 512].map(s => ({ src: `icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'any' })) }));
-for (const f of readdirSync(D)) if (/^stay-\w+\.js$/.test(f)) rmSync(`${D}/${f}`);
-const part = await stay(); writeFileSync(`${D}/${part.name}`, part.js); console.log('оренда', Math.round(part.js.length / 1024) + ' KB js');
+for (const f of readdirSync(D)) if (/^(stay|en)-\w+\.js$/.test(f)) rmSync(`${D}/${f}`);
+const part = await stay(); writeFileSync(`${D}/${part.name}`, part.js); const en = `globalThis.__en=${JSON.stringify(JSON.parse(readFileSync('src/web/en.json', 'utf8')))}`; part.en = `en-${createHash('sha256').update(en).digest('hex').slice(0, 10)}.js`; writeFileSync(`${D}/${part.en}`, en); console.log('english', Math.round(en.length / 1024) + ' KB'); console.log('оренда', Math.round(part.js.length / 1024) + ' KB js');
 await page('web', 'Онлайн-запис', [`${D}/index.html`], '', part);
 if (existsSync('src/web/widget.js')) { await build({ entryPoints: ['src/web/widget.js'], bundle: true, minify: true, outfile: `${D}/widget.js`, target: ['es2017'] }); }
 writeFileSync(`${D}/.nojekyll`, '');

@@ -1,3 +1,4 @@
+import { tr } from './lang.js';
 import { doers, fromPrice, place, FRAMED, BASE } from './lib.js';
 const DAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 function tag(sel, make) { let el = document.head.querySelector(sel); if (!el) { el = make(); document.head.append(el); } return el; }
@@ -6,7 +7,7 @@ const drop = sel => document.head.querySelectorAll(sel).forEach(x => x.remove())
 
 /** page: {title, text?, index?, url?, ld?}. Керування записом, кабінет і вбудована сторінка в пошук не йдуть */
 export function seo({ title, text = '', index = false, url, ld }) {
-  document.title = title;
+  title = tr(title); text = tr(text); document.title = title;
   const open = index && !FRAMED;
   meta('name', 'robots', open ? 'index,follow' : 'noindex,nofollow');
   drop('link[rel=canonical],script[data-ld]');
