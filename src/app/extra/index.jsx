@@ -7,7 +7,7 @@ const visit = url => native?.openUrl ? native.openUrl(url) : window.open(url, '_
 
 // ---------- точка на карті ----------
 /** Одне натискання = один запит до Nominatim. Підказок під час набору немає: їх забороняють умови */
-async function find(q) {
+export async function find(q) {
   const r = await fetch(`${GEOCODE}?${new URLSearchParams({ format: 'jsonv2', limit: '1', 'accept-language': 'uk', q })}`, { referrerPolicy: 'strict-origin-when-cross-origin' }); if (!r.ok) throw new Error(String(r.status));
   const [x] = await r.json(); return x ? { lat: +x.lat, lng: +x.lon } : null;
 }

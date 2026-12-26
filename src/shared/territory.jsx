@@ -81,11 +81,11 @@ const ripples = items => {
  * t: business.territory, photo: адреса фото тла, gProps(n): властивості елемента в редакторі, children: обʼєкти поверх (<Pin>).
  * live: легкі рухи; fill: карта займає весь блок будь-якої форми; keep: де стоять обʼєкти (у лісі там галявина).
  */
-export function Territory({ t, photo, gProps, children, class: cls = '', svg, live, fill, many = 0, keep, pins, ...p }) {
+export function Territory({ t, photo, gProps, children, class: cls = '', svg, live, fill, many = 0, keep, pins, pad = 0, ...p }) {
   const el = useRef(), [f, setF] = useState(null), on = !!live && t?.live !== false, calm = useCalm(el, on), src = t?.items || [], items = useMemo(() => gProps ? src : joined(src), [src, !gProps]), move = on && !gProps && !photo;
   useLayoutEffect(() => { if (!fill) return setF(null); const e = el.current, g = () => { const w = e.clientWidth, h = e.clientHeight, a = Math.min(w, h * .8); setF({ width: a, height: a * H, left: (w - a) / 2, top: (h - a * H) / 2 }); }; g(); const o = new ResizeObserver(g); o.observe(e); return () => o.disconnect(); }, [fill]);
   const [size, setSize] = useState(null), key = pins && JSON.stringify(pins); useLayoutEffect(() => { if (!key) return; const e = el.current.querySelector('.tr-f'), g = () => setSize(s => s?.[0] === e.clientWidth && s[1] === e.clientHeight ? s : [e.clientWidth, e.clientHeight]); g(); const o = new ResizeObserver(g); o.observe(e); return () => o.disconnect(); }, [!key]);
-  const tight = many > 24 ? 'm3' : many > 12 || size?.[0] < 420 && many > 7 ? 'm2' : '', at = useMemo(() => pins && size?.[0] ? spread(pins, size[0], size[1], { m3: 32, m2: 38 }[tight] || 44) : {}, [key, size, tight]);
+  const tight = many > 24 ? 'm3' : many > 12 || size?.[0] < 420 && many > 7 ? 'm2' : '', at = useMemo(() => pins && size?.[0] ? spread(pins, size[0], size[1], { m3: 32, m2: 38 }[tight] || 44, 64, pad) : {}, [key, size, tight, pad]);
   const side = useMemo(() => fill && !photo && items.length ? around(items) : [], [fill, items, photo]), rip = useMemo(() => move ? ripples(items) : [], [move, items]);
   return <div class={['tr', cls, fill && 'fill', calm && 'calm', tight].filter(Boolean).join(' ')} ref={el} {...p}>
     {photo && fill && <img src={photo} alt="" class="tr-bg blur" draggable={false} />}

@@ -1,0 +1,11 @@
+// Новий обʼєкт просто з карти: вид, назва, ціна. Решту власник заповнить потім.
+import { useRef, useState } from 'preact/hooks';
+import { Btn, Field, Icon, Segmented, Sheet } from '../../shared/ui.jsx'; import { attempt, rpc } from '../biz/lib.jsx'; import { BigPrice } from '../biz/services.jsx'; import { KINDS, nextName, sign, uuid } from './kit.jsx'; import { objectsOf } from './tidy.js';
+
+export function QuickUnit({ a, onClose, onDone }) {
+  const units = objectsOf(a.cfg), [k, setK] = useState(null), [f, setF] = useState({ name: '', price: '', free: false }), [busy, setBusy] = useState(false), id = useRef(uuid()), K = KINDS[k], up = x => setF(o => ({ ...o, ...x })), pool = k === 'pool', ok = f.name.trim() && (f.price !== '' || pool && f.free);
+  const save = async () => { setBusy(true); const done = await attempt(async () => { await rpc('save_unit', { p_business_id: a.biz.id, p: { new_id: id.current, by: K[1], kind: k, name: f.name.trim(), guests: K[6], price: pool && f.free ? 0 : +f.price, ...(pool && f.free && { shared: true, access: 'free' }) } }); await a.reload(); }); setBusy(false); if (done) onDone(id.current); };
+  if (!k) return <Sheet title="Що додаємо?" onClose={onClose}><div class="mu-k">{Object.keys(KINDS).map(x => <button type="button" key={x} onClick={() => { setK(x); up({ name: nextName(units, KINDS[x][5]) }); }}><Icon n={KINDS[x][2]} s={24} /><span class="sm">{KINDS[x][3]}</span></button>)}</div></Sheet>;
+  return <Sheet title={`Нове: ${K[3].toLowerCase()}`} sub="Фото, зручності й правила додаси потім" onClose={onClose} footer={<><Btn kind="sec" onClick={() => setK(null)}>Інший вид</Btn><Btn class="grow" busy={busy} disabled={!ok || busy} onClick={save}>Поставити на карту</Btn></>}><div class="col g8"><Field label="Назва" value={f.name} maxLength={70} onInput={name => up({ name })} />
+    {pool && <Segmented label="Оплата" value={f.free} options={[[false, 'Платний'], [true, 'Безкоштовний']]} onChange={free => up({ free })} />}{pool && f.free && <p class="sm dim" style="padding:0 4px">Без запису: просто стоїть на карті, щоб гості про нього знали.</p>}{!(pool && f.free) && <BigPrice label={K[1] === 'night' ? 'Ціна за ніч' : 'Ціна за годину'} unit={sign(a.cfg.business.currency)} value={f.price} onInput={price => up({ price })} />}</div></Sheet>;
+}

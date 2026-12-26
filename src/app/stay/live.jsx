@@ -49,7 +49,7 @@ export function DayStrip({ day, set, n = 14 }) {
 /** Сама карта зі станами. pick(u): торкнулись обʼєкта */
 function MapOf({ S, sel, pick, fill, over, label = 'Карта території' }) {
   const { cfg } = useApp(), us = mapped(cfg), [T, m, tabs] = useSheets(cfg.business.territory, us, sel), all = us.filter(u => (u.map.m || null) === m), sub = u => over ? over(u).t : S[u.id].t;
-  return <div class={cx('lv-m', fill && 'fill')}>{tabs}<Territory key={m} t={T} live fill={fill} many={all.length} keep={all.map(u => [u.map.x, u.map.y])} photo={T?.photo && photoUrl(T.photo)} role="group" aria-label={label} pins={all.map(u => ({ id: u.id, x: u.map.x, y: u.map.y, text: u.name, sub: sub(u) }))}>
+  return <div class={cx('lv-m', fill && 'fill')}>{tabs}<Territory key={m} t={T} live fill={fill} many={all.length} keep={all.map(u => [u.map.x, u.map.y])} photo={T?.photo && photoUrl(T.photo)} pad={tabs ? 52 : 0} role="group" aria-label={label} pins={all.map(u => ({ id: u.id, x: u.map.x, y: u.map.y, text: u.name, sub: sub(u) }))}>
     {at => all.map(u => { const s = S?.[u.id], o = over?.(u), b = s && ['in', 'busy'].includes(s.st); return <Pin key={u.id} at={at(u)} icon={ICON(u.kind)} name={u.name} label={u.name} sub={sub(u)} st={s?.st} lit={b && u.kind !== 'pool'} puff={b && s.st === 'busy' && { tub: 'steam', sauna: 'smoke' }[u.kind]} broom={s?.st === 'clean'} busy={o?.off} hot={o?.on} sel={sel === u.id} class={u.hidden ? 'dimmed' : ''} onClick={() => pick(u)} />; })}</Territory></div>;
 }
 const useDay = day => { const { today } = useApp(), from = day < today || day > addDays(today, 13) ? day : today; return useStays(from, addDays(from, 14)); };

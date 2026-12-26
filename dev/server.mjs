@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import pg from 'pg';
+import { osmSample } from './osm.mjs'; import pg from 'pg';
 import { ROOT, startPg, createDb } from './pg.mjs'; import { fakeMono, fakePay, monoPage, payFunction } from './pay.mjs'; import { fakeTelegram, message } from './telegram.mjs';
 
 const N = +(process.env.PORT_BASE || 0), P = { api: 54321 + N, web: 5173 + N, pg: 54329 + N }, H = '127.0.0.1';
@@ -156,6 +156,7 @@ api = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/dev/wayforpay')) { const o = await fakePay(pool, url.pathname, text); res.writeHead(o.status, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(o.html); }
     const tl = url.pathname.match(/^\/dev\/tile\/(\d+)\/(\d+)\/(\d+)\.svg$/); if (tl) { res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=600' }); return res.end(tile(+tl[1], +tl[2], +tl[3])); }
     if (url.pathname === '/dev/geocode') return send({ status: 200, body: /немає/i.test(url.searchParams.get('q')) ? [] : [{ lat: '50.4501', lon: '30.5234' }] });
+    if (url.pathname === '/dev/overpass') return send({ status: 200, body: osmSample(decodeURIComponent(text)) });
     if (url.pathname.startsWith('/dev/tgapi/')) return send(tg.handle(url.pathname.slice(10), JSON.parse(text || '{}')));
     if (url.pathname === '/dev/telegram') { const t = await start(url.searchParams.get('start') || ''); res.writeHead(200, { ...CORS, 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Несправжній Telegram (лише для розробки)\n\n' + t); }
     let body; try { body = text ? JSON.parse(text) : {}; } catch { return send({ status: 400, body: { code: 'PGRST102', message: 'Empty or invalid json', details: null, hint: null } }); }

@@ -1,0 +1,35 @@
+// Дрібне для редактора карти: розміри частин, готові заготовки, де поставити новий обʼєкт.
+import { inPoly, isArea, isLine } from '../../shared/territory.jsx';
+export const H = 1.25, clamp = (v, a = 0, b = 100) => Math.min(b, Math.max(a, v)), r1 = n => Math.round(n * 10) / 10;
+/** Половина ширини й висоти малюнка при масштабі 1, в одиницях поля 100×125 */
+export const SIZE = { lake: [16, 12.5], trees: [8, 6.5], parking: [4.5, 4.5], bridge: [6.5, 3.5], pier: [6, 3.5], fire: [4.5, 4.5], gate: [4.5, 4.5], bush: [5, 4], flowers: [5, 4.5], rock: [5, 4], lamp: [3, 5.5], bench: [4.5, 4.5], play: [5, 5] };
+export const BORN = { lake: 1.2, trees: 1.2, parking: 1.4, bridge: 1.3, pier: 1.3, fire: 1.4, gate: 1.4 }, TURN = ['lake', 'bridge', 'pier'];
+/** Що ставимо одним дотиком і що малюємо пальцем: два ряди палітри */
+export const PUT = ['trees', 'lake', 'parking', 'gate', 'fire', 'bench', 'lamp', 'flowers', 'bush', 'bridge', 'pier', 'play', 'rock'], INK = ['path', 'road', 'river', 'water', 'wood', 'sand'];
+export const INKTEXT = { path: 'Малюй доріжку', road: 'Малюй дорогу', river: 'Малюй річку', water: 'Обведи озеро', wood: 'Обведи ліс', sand: 'Обведи пляж' };
+
+const seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / q, 0, 1) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+export const U = ([x, y]) => [x, y * H];
+/** Відстань від точки до лінії чи краю плями */
+export const toLine = (p, i) => { const l = i.pts.map(U); if (isArea(i.k)) l.push(l[0]); let d = Infinity; for (let k = 1; k < l.length; k++) d = Math.min(d, seg(U(p), l[k - 1], l[k])); return d; };
+/** Гарне місце для нового: не у воді, не на дорозі, не впритул до сусідів, біля доріжки. near: ближче до цієї точки */
+export function spotFor(items, pins, near = [50, 48]) {
+  const paths = items.filter(i => i.k === 'path'), dots = items.filter(i => !isLine(i.k)); let best = null;
+  // Спершу шукаємо ідеальне місце; якщо тісно, миримося з доріжкою чи кущем поруч, а потім і з меншою відстанню. Один на одного не ставимо
+  for (const [soft, apart] of [[0, 1], [1, 1], [1, .8], [2, .62]]) { if (best) break; for (let y = 8; y <= 88; y += 4) for (let x = 13; x <= 87; x += soft ? 2 : 4) { const p = [x, y]; if (soft < 2 && items.some(i => isLine(i.k) && (i.k === 'water' && inPoly(p, i.pts) || i.k !== 'wood' && i.k !== 'sand' && toLine(p, i) < (soft ? 3 : i.k === 'path' ? 7 : 9)))) continue;
+    if (!soft && dots.some(i => { const [w, h] = SIZE[i.k], q = i.s || 1; return Math.abs(i.x - x) < w * q + 7 && Math.abs(i.y - y) * H < h * q + 9; })) continue;
+    const gap = pins.length ? Math.min(...pins.map(q => Math.max(Math.abs(q.x - x) / 23, Math.abs(q.y - y) / 17))) : 9; if (gap < apart) continue;
+    const c = (paths.length ? Math.abs(Math.min(...paths.map(i => toLine(p, i))) - 11) * 1.2 : 0) + Math.hypot(x - near[0], y - near[1]) * .35 + (items.some(i => i.k === 'wood' && inPoly(p, i.pts)) ? 6 : 0); if (!best || c < best.c) best = { c, x, y }; } }
+  if (best) return { x: best.x, y: best.y };
+  for (let k = 0; k < 400; k++) { const t = k * 2.4, r = 3 * Math.sqrt(k), x = 50 + r * Math.cos(t), y = 48 + r * Math.sin(t) * .8; if (x > 8 && x < 92 && y > 8 && y < 88 && pins.every(q => Math.hypot(q.x - x, (q.y - y) * H) > Math.max(6, 15 - k / 40))) return { x: r1(x), y: r1(y) }; }
+  return { x: 50, y: 50 };
+}
+
+const T = (k, x, y, s = 1.2, r = 0) => ({ k, x, y, s, r });
+/** Заготовки: від них легше почати, ніж від порожнього поля. Усе в них можна пересунути й прибрати */
+export const READY = [
+  ['lake', 'Біля озера', [{ k: 'water', pts: [[56, 0], [100, 0], [100, 34], [88, 41], [72, 38], [60, 28], [54, 14]] }, { k: 'wood', pts: [[0, 0], [30, 0], [26, 12], [14, 20], [0, 24]] }, { k: 'path', pts: [[38, 100], [40, 82], [34, 66], [40, 50], [56, 46], [66, 42]] }, { k: 'path', pts: [[34, 66], [54, 70], [76, 66], [100, 70]] }, T('pier', 70, 34, 1.3, 60), T('parking', 24, 90, 1.4), T('gate', 48, 95, 1.4), T('fire', 56, 58, 1.3), T('trees', 90, 86, 1.2), T('trees', 10, 48, 1.1), T('bench', 82, 48, 1.2), T('bush', 66, 86, 1.1)]],
+  ['wood', 'У лісі', [{ k: 'wood', pts: [[0, 0], [100, 0], [100, 16], [78, 22], [58, 14], [34, 20], [18, 34], [14, 58], [0, 64]] }, { k: 'wood', pts: [[86, 62], [100, 56], [100, 100], [80, 100], [78, 80]] }, { k: 'path', pts: [[44, 100], [46, 80], [40, 60], [46, 42], [66, 34], [84, 38]] }, { k: 'path', pts: [[40, 60], [58, 64], [72, 58]] }, T('parking', 26, 88, 1.4), T('gate', 56, 94, 1.4), T('fire', 58, 50, 1.4), T('bench', 28, 66, 1.2), T('rock', 88, 48, 1.1), T('lamp', 52, 76, 1)]],
+  ['river', 'Біля річки', [{ k: 'river', pts: [[100, 20], [82, 24], [66, 18], [48, 22], [30, 14], [12, 20], [0, 14]] }, { k: 'sand', pts: [[52, 27], [66, 25], [76, 31], [68, 37], [54, 35]] }, { k: 'path', pts: [[24, 100], [28, 80], [38, 64], [36, 48], [32, 30], [30, 0]] }, { k: 'path', pts: [[38, 64], [58, 60], [80, 66], [100, 62]] }, T('bridge', 30.5, 14, 1.4, 90), T('parking', 12, 88, 1.4), T('gate', 36, 94, 1.4), T('trees', 88, 44, 1.2), T('trees', 12, 40, 1.2), T('trees', 88, 88, 1.3), T('fire', 54, 48, 1.3), T('bush', 60, 82, 1.1)]],
+  ['yard', 'Подвірʼя', [{ k: 'road', pts: [[0, 92], [30, 90], [66, 92], [100, 88]] }, { k: 'path', pts: [[50, 90], [50, 70], [48, 50], [52, 24]] }, { k: 'path', pts: [[20, 54], [48, 50], [80, 54]] }, T('parking', 72, 80, 1.4), T('gate', 38, 82, 1.4), T('trees', 14, 16, 1.2), T('trees', 86, 14, 1.2), T('trees', 10, 74, 1.1), T('flowers', 60, 66, 1.2), T('play', 84, 34, 1.3), T('bench', 34, 62, 1.2), T('lamp', 58, 42, 1)]],
+];
