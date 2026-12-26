@@ -9,6 +9,6 @@ export const unitsOf = cfg => cfg?.business.units || [];
 /** Один рядок на обʼєкт: коли будиночок здають і на ночі, і на години, його погодинні умови лежать у полі hour, а не окремим рядком */
 export const objectsOf = cfg => { const l = unitsOf(cfg), by = Object.fromEntries(l.map(u => [u.id, u])); return l.filter(u => !(u.by === 'hour' && by[u.pair])).map(u => u.pair && by[u.pair] ? { ...u, hour: by[u.pair] } : u); };
 /** Обʼєкт, до якого належить рядок (для погодинного рядка парного будиночка це сам будиночок) */
-export const objectOf = (cfg, id) => objectsOf(cfg).find(u => u.id === id || u.hour?.id === id);
+export const objectOf = (cfg, id) => id == null ? undefined : objectsOf(cfg).find(u => u.id === id || u.hour?.id === id);
 /** Заклад лише здає місця: послуг майстрів немає навіть в архіві. Щойно зʼявиться перша, розділи про майстрів повернуться самі */
 export const onlyRent = cfg => !!cfg && !cfg.services.length && (unitsOf(cfg).length > 0 || cfg.business.sphere === 'rooms');
