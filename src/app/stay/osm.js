@@ -1,12 +1,14 @@
 // Обриси місцевості з OpenStreetMap → частини нашої карти. Лише рахує, нічого не малює: перевіряється без браузера.
-import { OVERPASS } from '../../shared/config.js'; import { blob, thin } from '../../shared/territory.jsx';
+import { OVERPASS } from '../../shared/config.js'; import { loadTiles } from './tiles.js'; import { blob, thin } from '../../shared/territory.jsx';
 
 const RAD = Math.PI / 180, H = 1.25;
 /** Запит на все потрібне навколо точки. r: метри */
 export const query = (lat, lon, r) => { const q = `(around:${Math.round(r)},${lat.toFixed(5)},${lon.toFixed(5)})`; return `[out:json][timeout:20];(way${q}[highway];way${q}[waterway~"^(river|stream|canal)$"];way${q}[natural~"^(water|wood|sand|beach)$"];way${q}[landuse~"^(forest|reservoir|basin)$"];relation${q}[type=multipolygon][natural~"^(water|wood)$"];relation${q}[type=multipolygon][landuse=forest];way${q}[amenity=parking];node${q}[natural=tree];node${q}[barrier=gate];node${q}[amenity~"^(parking|bench)$"];way${q}[leisure=playground];node${q}[leisure~"^(playground|firepit)$"];);out geom qt 4000;`; };
-export async function load(lat, lon, r) {
-  const c = new AbortController(), t = setTimeout(() => c.abort(), 25000);
-  try { const x = await fetch(OVERPASS, { method: 'POST', body: new URLSearchParams({ data: query(lat, lon, r) }), signal: c.signal }); if (!x.ok) throw new Error('osm ' + x.status); return (await x.json()).elements || []; } finally { clearTimeout(t); }
+/** Спершу Overpass: у нього озера й ліси цілі. Зайнятий чи мовчить (безкоштовний сервер, таке буває) = беремо плитки */
+export const load = (lat, lon, r) => overpass(lat, lon, r).catch(() => loadTiles(lat, lon, r));
+async function overpass(lat, lon, r) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 9000);
+  try { const x = await fetch(OVERPASS, { method: 'POST', body: new URLSearchParams({ data: query(lat, lon, r) }), signal: c.signal }); if (!x.ok) throw new Error('osm ' + x.status); const j = await x.json(); if (j.remark && !j.elements?.length) throw new Error('osm busy'); return j.elements || []; } finally { clearTimeout(t); }
 }
 /** Кільця з уривків: зовнішня межа великого лісу чи озера часто складається з кількох ліній */
 const rings = ways => {

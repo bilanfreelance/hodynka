@@ -5,7 +5,7 @@ import { Screen } from '../frame.jsx'; import { Btn, Empty, Field, Icon, Round, 
 import { ApiError, files } from '../../shared/api.js'; import { photoUrl } from '../../shared/config.js'; import { cnt, dur, hm, mins, money, wd } from '../../shared/dates.js'; import { shrink } from '../../shared/photo.jsx';
 import { AddBtn, Confirm, DurChips, Go, Sec, Switch, Times, attempt, fresh, oops, rpc, say, useGuard, useLive, usePick, weekDay, withCfg } from '../biz/lib.jsx'; import { BigPrice, Fold } from '../biz/services.jsx';
 import { AMENITIES, BY, MANY, SHARE, amenitiesOf, byKind, Chips, KINDS, PER, RULES, Step, Sum, TONE, UnitPic, iconOf, keysBy, kindOf, lastNo, nextName, nights, places, sign, stemOf, upTo, uuid, wrong } from './kit.jsx'; import { objectOf, objectsOf, unitsOf } from './tidy.js'; import { DaySheet, Week, dayText } from '../biz/schedule.jsx';
-import { EXTRAS } from './extras.jsx';
+import { Swipe, useHold } from '../../shared/gesture.jsx'; import { EXTRAS } from './extras.jsx';
 
 const admin = { can: a => a.isAdmin }, FIND = 12;
 /** Повернутися до списку, звідки б форму не відкрили */
@@ -13,40 +13,53 @@ const toList = a => a.stack[a.stack.findIndex(e => e.k === a.cur.k) - 1]?.name =
 const cancelText = h => h == null ? null : !h ? 'Будь-коли' : h % 24 ? dur(h * 60) : cnt(h / 24, 'доба', 'доби', 'діб');
 
 // ---------- список ----------
+/** Щойно змахнуті обʼєкти: ще в базі, але вже не в списку */
+let leaving = [];
+const cleanUp = (a, u) => { const busy = unitsOf(a.cfg).filter(x => x.id !== u.id && x.id !== u.pair).flatMap(x => x.photos); files.drop(u.photos.filter(p => !busy.includes(p))).catch(() => {}); };
 /** «300 ₴ за годину»: друга ціна обʼєкта, який здають і так, і так */
-const Row = ({ u, cur, open, more }) => <article class={cx('pl-row', u.hidden && 'off')}><button type="button" class="pl-main" onClick={open}><UnitPic u={u} off={u.hidden} /><span class="grow"><span class="t2 pl-name">{u.name}</span><span class="sm dim" style="display:block;margin-top:2px">{u.hidden ? <span class="pl-hid"><Icon n="lock" s={14} />Приховано</span> : u.shared ? u.crowd ? `Спільний, до ${u.crowd} людей` : 'Спільний' : upTo(u.guests)}</span></span><span class="pl-pr">{u.access === 'free' ? <span class="xs dim">Безкоштовно</span> : <><b>{money(u.price, cur)}</b><span class="xs dim">{u.shared && u.ticket === 'day' ? 'за день' : PER[u.by]}</span></>}{u.hour && <span class="xs dim">{money(u.hour.price, cur)} за годину</span>}</span></button><Round icon="more" s={20} label={`${u.name}: дії`} onClick={more} /></article>;
+const Row = ({ u, cur, open, more, drop }) => <Swipe acts={[{ icon: 'trash', label: 'Видалити', tone: 'sw-x', run: drop }]}><article class={cx('pl-row', u.hidden && 'off')} {...useHold(more)}><button type="button" class="pl-main" onClick={open}><UnitPic u={u} off={u.hidden} /><span class="grow"><span class="t2 pl-name">{u.name}</span><span class="sm dim" style="display:block;margin-top:2px">{u.hidden ? <span class="pl-hid"><Icon n="lock" s={14} />Приховано</span> : u.shared ? u.crowd ? `Спільний, до ${u.crowd} людей` : 'Спільний' : upTo(u.guests)}</span></span><span class="pl-pr">{u.access === 'free' ? <span class="xs dim">Безкоштовно</span> : <><b>{money(u.price, cur)}</b><span class="xs dim">{u.shared && u.ticket === 'day' ? 'за день' : PER[u.by]}</span></>}{u.hour && <span class="xs dim">{money(u.hour.price, cur)} за годину</span>}</span></button><Round icon="more" s={20} label={`${u.name}: дії`} onClick={more} /></article></Swipe>;
 
 export const Places = withCfg('Обʼєкти оренди', ({ a }) => {
-  const { cfg } = a, b = cfg.business, all = objectsOf(cfg), [act, setAct] = useState(null), [find, setFind] = useState(''), [sort, setSort] = useState(false), [tab, setTab] = useState(null), q = find.trim().toLowerCase(), list = q ? all.filter(u => u.name.toLowerCase().includes(q)) : all;
+  const { cfg } = a, b = cfg.business, [gone, setGone] = useState(leaving), all = objectsOf(cfg).filter(u => !gone.includes(u.id)), [stuck, setStuck] = useState(null), [act, setAct] = useState(null), [find, setFind] = useState(''), [sort, setSort] = useState(false), [tab, setTab] = useState(null), q = find.trim().toLowerCase(), list = q ? all.filter(u => u.name.toLowerCase().includes(q)) : all;
+  // Видалення пальцем: рядок зникає одразу, а з бази за кілька секунд, поки ще можна повернути. З майбутніми бронюваннями не видаляємо
+  const drop = async u => {
+    let n; try { n = await rpc('unit_ahead', { p_id: u.id }); } catch (e) { return say(e); } if (n) return setStuck({ u, n });
+    const set = l => { leaving = l; setGone(l); }; set([...leaving, u.id]);
+    const t = setTimeout(async () => { try { await rpc('delete_unit', { p_id: u.id }); cleanUp(a, u); await a.reload(); } catch (e) { e.code === 'UNIT_HAS_STAYS' ? setStuck({ u, n: +e.detail || 1 }) : say(e); } set(leaving.filter(x => x !== u.id)); }, 6000);
+    toast(`Видалено: ${u.name}`, ['Повернути', () => { clearTimeout(t); set(leaving.filter(x => x !== u.id)); }]);
+  };
   if (sort) return <Order a={a} onDone={() => setSort(false)} />;
   const night = all.some(u => u.by === 'night'), hour = all.some(u => u.by === 'hour' || u.hour), groups = byKind(all), shown = groups.length > 1 && groups.some(g => g[0] === tab) ? tab : null, now = byKind(list).filter(g => !shown || g[0] === shown);
   return <Screen title="Обʼєкти" back class="ln pl" right={all.length > 0 && <AddBtn aria-label="Додати обʼєкт" onClick={() => a.go('place')} />}>
     {!all.length ? <Empty icon="cabin" title="Поки порожньо" text="Додай будиночок, кімнату чи сауну, і гості зможуть бронювати самі"><Btn icon="plus" onClick={() => a.go('place')}>Додати обʼєкт</Btn></Empty> : <>
       {all.length > FIND && <label class="pl-find"><Icon n="search" s={20} /><input type="search" value={find} placeholder={`Знайти серед ${all.length}`} aria-label="Знайти обʼєкт" onInput={e => setFind(e.currentTarget.value)} /></label>}
       {groups.length > 1 && <div class="pl-tabs scroll-x" role="group" aria-label="Показати"><button type="button" class="chip" aria-pressed={!shown} onClick={() => setTab(null)}>Усі {all.length}</button>{groups.map(([k, l]) => <button type="button" class="chip" key={k} aria-pressed={shown === k} onClick={() => setTab(k)}>{MANY[k]} {l.length}</button>)}</div>}
-      {now.map(([k, l], i) => <section key={k}><Sec right={!i && all.length > 1 && !q && <button type="button" class="b-lnk" onClick={() => setSort(true)}>Змінити порядок</button>}>{groups.length > 1 ? MANY[k] : cnt(all.length, 'обʼєкт', 'обʼєкти', 'обʼєктів')}</Sec><div class="pl-list">{l.map(u => <Row key={u.id} u={u} cur={b.currency} open={() => a.go('place', { id: u.id })} more={() => setAct(u)} />)}</div></section>)}{q && !list.length && <Empty icon="search" title="Нічого не знайшли" text="Спробуй іншу назву" />}
+      {now.map(([k, l], i) => <section key={k}><Sec right={!i && all.length > 1 && !q && <button type="button" class="b-lnk" onClick={() => setSort(true)}>Змінити порядок</button>}>{groups.length > 1 ? MANY[k] : cnt(all.length, 'обʼєкт', 'обʼєкти', 'обʼєктів')}</Sec><div class="pl-list">{l.map(u => <Row key={u.id} u={u} cur={b.currency} open={() => a.go('place', { id: u.id })} more={() => setAct(u)} drop={() => drop(u)} />)}</div></section>)}{q && !list.length && <Empty icon="search" title="Нічого не знайшли" text="Спробуй іншу назву" />}
       {!q && <><Sec>Спільне для всіх</Sec><div class="card b-list" style="padding:4px 16px"><Go icon="sun" tone="var(--lil2)" label="Сезонні ціни" sub="Свята, літо, тихі дні" onClick={() => a.go('seasons')} />{night && <><Go icon="flame" tone="var(--lil2)" label="Додаткові послуги" sub="Сніданок, дрова, трансфер" onClick={() => a.go('addons')} /><Go icon="gift" tone="var(--lil2)" label="Пакети" sub="Проживання разом із сауною чи сніданком" onClick={() => a.go('packages')} /></>}
         <Go icon="clock" tone="var(--lil2)" label="Графік і правила" sub={[hour && 'Години роботи закладу', night && `бронювання на ${cnt(b.max_advance_days, 'день', 'дні', 'днів')} уперед`].filter(Boolean).join(', ').replace(/^./, x => x.toUpperCase())} onClick={() => a.go('schedule')} /></div></>}</>}
-    {act && <Actions a={a} u={act} onClose={() => setAct(null)} />}
+    {act && <Actions a={a} u={act} onClose={() => setAct(null)} />}{stuck && <Actions a={a} u={stuck.u} stuck={stuck.n} onClose={() => setStuck(null)} />}
   </Screen>;
 }, admin);
 
 /** Дії з обʼєктом: зі списку й з форми. deep: відкрито з форми самого обʼєкта, це вихід із неї */
-export function Actions({ a, u, onClose, deep }) {
-  const [ask, set] = useState(null), hide = async () => { if (await attempt(async () => { await rpc('save_unit', { p_business_id: a.biz.id, p: { id: u.id, hidden: !u.hidden } }); await a.reload(); }, u.hidden ? `Гості знову бачать: ${u.name}` : `Приховано: ${u.name}`)) (deep || onClose)(); };
-  if (ask) return <Remove a={a} u={u} onClose={onClose} onHide={hide} onDone={deep || onClose} />;
+export function Actions({ a, u, onClose, deep, stuck }) {
+  const [ask, set] = useState(stuck ? true : null), [cost, setCost] = useState(null), hide = async () => { if (await attempt(async () => { await rpc('save_unit', { p_business_id: a.biz.id, p: { id: u.id, hidden: !u.hidden } }); await a.reload(); }, u.hidden ? `Гості знову бачать: ${u.name}` : `Приховано: ${u.name}`)) (deep || onClose)(); };
+  const price = async () => { if (await attempt(async () => { await rpc('save_unit', { p_business_id: a.biz.id, p: { id: u.id, price: cost } }); await a.reload(); }, `${u.name}: нова ціна ${money(cost, a.cfg.business.currency)}`)) onClose(); };
+  if (cost != null) return <Sheet title="Ціна" sub={u.name} onClose={onClose} footer={<Btn class="grow" disabled={!cost} onClick={price}>Зберегти</Btn>}><BigPrice value={cost} onInput={setCost} /><p class="sm dim" style="margin:10px 4px 0">Наявні бронювання лишаються зі старою ціною.</p></Sheet>;
+  if (ask) return <Remove a={a} u={u} stuck={stuck} onClose={onClose} onHide={hide} onDone={deep || onClose} />;
   return <Sheet title={u.name} onClose={onClose}><div class="card b-list" style="padding:4px 16px">
     {!deep && <Go icon="edit" label="Змінити" sub="Ціна, фото, правила, памʼятка гостю" onClick={() => { onClose(); a.go('place', { id: u.id }); }} />}
+    {!deep && u.access !== 'free' && <Go icon="coins" label="Змінити ціну" sub={`Зараз ${money(u.price, a.cfg.business.currency)} ${u.shared && u.ticket === 'day' ? 'за день' : PER[u.by]}`} onClick={() => setCost(u.price)} />}
     <Go icon="copy" label="Створити схоже" sub="Те саме, лише з іншою назвою" onClick={() => { onClose(); a.go('place', { from: u.id }, { replace: !!deep }); }} />
     {!deep && <Go icon={u.hidden ? 'check' : 'lock'} label={u.hidden ? 'Показати гостям' : 'Сховати від гостей'} sub={u.hidden ? 'Знову можна буде бронювати' : 'Нових бронювань не буде, наявні залишаться'} onClick={hide} />}
     <Go icon="trash" label="Видалити" sub="Назавжди" onClick={() => set(true)} /></div></Sheet>;
 }
 /** Видалити можна лише обʼєкт без майбутніх бронювань. Якщо вони є, пояснюємо й пропонуємо сховати */
-function Remove({ a, u, onClose, onHide, onDone }) {
-  const [n, setN] = useState(0);
+function Remove({ a, u, onClose, onHide, onDone, stuck }) {
+  const [n, setN] = useState(stuck || 0);
   const go = async () => {
     try { await rpc('delete_unit', { p_id: u.id }); } catch (e) { if (e.code === 'UNIT_HAS_STAYS') return setN(+e.detail || 1); return say(e); }
-    const busy = unitsOf(a.cfg).filter(x => x.id !== u.id && x.id !== u.pair).flatMap(x => x.photos); files.drop(u.photos.filter(p => !busy.includes(p))).catch(() => {}); toast(`Видалено: ${u.name}`); onDone(); await a.reload();
+    cleanUp(a, u); toast(`Видалено: ${u.name}`); onDone(); await a.reload();
   };
   if (n) return <Sheet title="Поки не можна видалити" onClose={onClose} footer={u.hidden ? <Btn class="grow" onClick={onClose}>Зрозуміло</Btn> : <><Btn kind="sec" class="grow" onClick={onClose}>Лишити</Btn><Btn class="grow" icon="lock" onClick={onHide}>Сховати</Btn></>}><p style="line-height:24px">Тут ще {cnt(n, 'майбутнє бронювання', 'майбутні бронювання', 'майбутніх бронювань')}. Гості на нього розраховують, тому обʼєкт має лишитися.</p><p class="dim" style="line-height:24px;margin-top:8px">{u.hidden ? 'Обʼєкт уже приховано, нових бронювань не буде. Видалити можна, коли останні гості виїдуть.' : 'Краще сховай його: нових бронювань не буде, а ці залишаться. Видалити можна, коли останні гості виїдуть.'}</p></Sheet>;
   return <Confirm title={`Видалити «${u.name}»?`} text="Фото, ціни й памʼятка зникнуть назавжди. Минулі бронювання й гроші за них залишаться в історії." yes="Видалити" onYes={go} onClose={onClose} />;

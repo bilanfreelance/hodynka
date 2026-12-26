@@ -35,6 +35,8 @@ export function RangeCal({ days, from, to, set, today, last, cur, any, one }) {
     const n = diffDays(from, d), need = least(days, from, d); if (n < need) return setNote(`На ці дати потрібно щонайменше ${nights(need)}`);
     set(from, d);
   };
+  // Обрали день, а потім інший обʼєкт, де ця ніч зайнята: просимо день наново
+  const lost = open && days.day(from)?.free === false; useEffect(() => { if (lost) { set(null, null); setNote(`${dm(from)} тут уже зайнято. Оберіть інший день`); } }, [lost]);
   // На низькому екрані підказка під календарем ховається за кнопкою внизу, тож підтягуємо її
   const say = useRef(); useEffect(() => { if (note) say.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [note]);
   const move = d => { const x = d < today ? today : d > addDays(last, 31) ? addDays(last, 31) : d; foc.current = true; if (!shown.includes(month0(x))) setM(month0(x)); setAt(x); if (x === at) { foc.current = false; } };

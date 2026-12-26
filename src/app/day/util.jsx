@@ -56,7 +56,7 @@ export function columns(cfg, seesAll, visits = []) {
   const cols = [], add = (id, kind, name, sub, ti) => { if (!cols.some(c => c.id === id)) cols.push({ id, kind, name, sub, ti }); };
   (cfg.staff || []).forEach((s, i) => { if (s.active && (seesAll || s.id === cfg.me.resource_id)) add(s.id, 'staff', s.name, lvl(s), i); });
   // Місця за ніч мають свою сітку (stay/grid.jsx), у колонках дня лишаються погодинні
-  const night = new Set((cfg.business.units || []).filter(u => u.by === 'night').map(u => u.service_id)), { services: all = [], rooms = [] } = cfg.all || cfg, rent = all.filter(s => s.active && !s.needs_staff && !night.has(s.id));
+  const night = new Set((cfg.business.units || []).filter(u => u.by === 'night' || u.access === 'free').map(u => u.service_id)), { services: all = [], rooms = [] } = cfg.all || cfg, rent = all.filter(s => s.active && !s.needs_staff && !night.has(s.id));
   if (rent.length && seesAll) { const want = new Set(rent.flatMap(s => s.room_ids || [])); rooms.filter(r => r.active && (!want.size || want.has(r.id))).flatMap(kids).forEach(id => { const r = rooms.find(x => x.id === id), i = rooms.indexOf(r); if (r?.active) add(id, 'room', r.name, '', i); }); }
   // Записи до тих, кого вже прибрали, теж мають бути видні
   visits.forEach(v => v.items.forEach(it => { const st = it.resources.filter(r => r.kind === 'staff'); if (st.length) return st.forEach(r => { if (!cols.some(c => c.id === r.id)) { const i = cfg.staff.findIndex(s => s.id === r.id); add(r.id, 'staff', r.name, lvl(cfg.staff[i]), i < 0 ? 4 : i); } });

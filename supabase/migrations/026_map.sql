@@ -167,7 +167,7 @@ select internal.patch('internal.rate_plan(jsonb, internal.plan)', 't := p_spec -
 select internal.patch('internal.rate_plan(jsonb, internal.plan)', 'to_jsonb(round(p * (p_plan.items -> i ->> ''dur'')::int / 60.0)::bigint + (t ->> ''fix'')::bigint)',
   'to_jsonb(round(p * coalesce((t ->> ''n'')::int, 1) * case when t -> ''day'' = ''true'' then 1 else (p_plan.items -> i ->> ''dur'')::int / 60.0 end)::bigint + (t ->> ''fix'')::bigint + coalesce((t ->> ''bed'')::bigint, 0))');
 select internal.patch('internal.store_visit(uuid, jsonb, internal.plan)', 'starts_at, ends_at, plan, segments)', 'starts_at, ends_at, plan, segments, people, beds)');
-select internal.patch('internal.store_visit(uuid, jsonb, internal.plan)', E'         e -> ''segs''\n', E'         e -> ''segs'', (e ->> ''people'')::int, coalesce((e ->> ''beds'')::int, 0)\n');
+select internal.patch('internal.store_visit(uuid, jsonb, internal.plan)', E'e -> ''segs''\n', E'e -> ''segs'', (e ->> ''people'')::int, coalesce((e ->> ''beds'')::int, 0)\n');
 select internal.patch('internal.visit_core(uuid)', '''price'', i.price, ''starts_at''', '''price'', i.price, ''people'', i.people, ''beds'', i.beds, ''starts_at''');
 select internal.patch('internal.vis_stay(uuid)', '''duration_min'', h -> ''dur'',', '''duration_min'', h -> ''dur'', ''people'', h -> ''people'', ''beds'', h -> ''beds'',');
 
@@ -331,9 +331,9 @@ begin
   update public.units set sort = sort + cardinality(p_ids) where business_id = p_business and gone_at is null and sort > s and not id = any (p_ids);
   update public.units u set sort = s + q.o from unnest(p_ids) with ordinality q(id, o) where u.id = q.id;
 end $$;
-select internal.patch('public.save_unit(uuid, jsonb)', E'  end loop;\n  return r;', E'  end loop;
-  if not (select units_manual from public.businesses where id = p_business_id) then perform internal.sort_units(p_business_id);
-  elsif not p ? ''id'' and not p ? ''sort'' then perform internal.slot_units(p_business_id, internal.uuids(r -> ''ids'')); end if;\n  return r;');
+select internal.patch('public.save_unit(uuid, jsonb)', 'return r;', 'if not (select units_manual from public.businesses where id = p_business_id) then perform internal.sort_units(p_business_id);
+  elsif not p ? ''id'' and not p ? ''sort'' then perform internal.slot_units(p_business_id, internal.uuids(r -> ''ids'')); end if;
+  return r;');
 create or replace function public.order_units(p_business_id uuid, p_ids uuid[]) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
 -- Досить одного id на обʼєкт: пара стає поруч. Порожній список = знову за видом і назвою
 declare r jsonb;
@@ -439,6 +439,22 @@ end $$;
 -- Під час проживання: спільне місце питає людей і лежаки, чуже (лише для іншого будиночка) і безкоштовне без запису не пропонуємо
 select internal.patch('public.stay_more(uuid, text)', '''max_hours'', h.max_hours, ''photo'', h.photos[1])', '''max_hours'', h.max_hours, ''photo'', h.photos[1], ''shared'', h.shared, ''crowd'', h.crowd, ''loungers'', h.loungers, ''lounger_price'', h.lounger_price, ''ticket'', h.ticket, ''guest_free'', h.guest_free and (h.for_units = ''{}'' or s.unit_id = any (h.for_units)))');
 select internal.patch('public.stay_more(uuid, text)', 'and not h.hidden and internal.pair_of(h) is null', 'and not h.hidden and h.access <> ''free'' and (h.access = ''all'' or h.for_units = ''{}'' or s.unit_id = any (h.for_units)) and internal.pair_of(h) is null');
+
+-- Заїхати сьогодні ввечері: година заїзду вже минула, але до 21:00 гість ще встигає. Якщо заклад просить попередити за пів доби чи більше, лишається година заїзду
+create function internal.stay_soon(a timestamptz, p_notice integer, p_tz text) returns boolean language sql stable as $$
+  select case when p_notice >= 720 then a else greatest(a, ((a at time zone p_tz)::date + time '21:00') at time zone p_tz) end < now() + make_interval(mins => p_notice) $$;
+select internal.patch('internal.stay_calc_core(businesses, jsonb, boolean, stays)', 'a < now() + make_interval(mins => b.min_notice_min)', 'internal.stay_soon(a, b.min_notice_min, tz_)');
+select internal.patch('internal.stay_near(businesses, jsonb, integer, boolean, uuid, integer)', 'lower(r) < now() + make_interval(mins => b.min_notice_min)', 'internal.stay_soon(lower(r), b.min_notice_min, tz_)');
+select internal.patch('public.stay_days(uuid, uuid, date, date, uuid, text, integer)', 'lower(k.w) >= now() + make_interval(mins => b.min_notice_min)', 'not internal.stay_soon(lower(k.w), b.min_notice_min, tz_)');
+select internal.patch('public.stay_days(uuid, uuid, date, date, uuid, text, integer)', 'lower(w) >= now() + make_interval(mins => b.min_notice_min)', 'not internal.stay_soon(lower(w), b.min_notice_min, tz_)');
+
+-- Скільки майбутніх бронювань тримають обʼєкт: питаємо до видалення пальцем, щоб не показувати «видалено» дарма
+create function public.unit_ahead(p_id uuid) returns integer language plpgsql stable security definer set search_path = pg_catalog, public, internal, pg_temp as $$
+declare u public.units := internal.team_unit(p_id, '{owner,admin}');
+begin
+  return (select count(distinct i.visit_id) from public.allocations a join public.visit_items i on i.id = a.visit_item_id where a.resource_id = u.resource_id and a.active and upper(a.core) > now());
+end $$;
+revoke all on function public.unit_ahead(uuid) from public, anon; grant execute on function public.unit_ahead(uuid) to authenticated, service_role;
 
 do $$ declare f record; begin
   for f in select p.oid::regprocedure s, p.proname::text n from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('join_stay_wait', 'get_wait', 'leave_waitlist') loop

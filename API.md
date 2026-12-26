@@ -234,6 +234,15 @@ line   = {t,n,price|null,sum,kind:'night'|'weekend'|'season'|'guest'|'clean'|'pa
 - `my_pay` майстер бачить лише свій заробіток. `visit_drag(p_visit_id, p_new_start, p_from, p_to, p_expected_version, p_allow_outside_hours)` новий час і майстер одним кроком.
 - `p_client.lang = 'en'` → `internal.mail.lang` → листи англійською.
 
+## Карта й спільні обʼєкти (026_map)
+- Обʼєкт (`save_unit`, `business.units`): `shared` (багато людей одночасно), `crowd` (null = без обмежень), `loungers`, `lounger_price`, `ticket` (`hour` | `day`, ціна з людини), `access` (`all` | `stay` лише для гостей | `free` без запису), `for_units`, `guest_free`, `tags`. Помилки: `BEDS_TAKEN`, `UNIT_UNFIT`, `TOO_MANY_GUESTS`.
+- `create_booking`, `staff_create`, `get_free_slots`: у елементі ще `people`, `beds`; `in_stay: true` = година разом із проживанням. Квиток на день не має `duration_min` і бронюється один.
+- `order_units(p_business_id, p_ids)`: порожній список повертає порядок за видом. `unit_ahead(p_id)`: скільки майбутніх бронювань тримають обʼєкт.
+- `stay_now(p_business_id)` → `{free: {unit_id: коли звільниться}}`. `app_stays` ще повертає `gaps` (прибирання). `unit_clean` звільняє решту часу на прибирання.
+- `join_stay_wait(p_business_id, p)`: лист, коли дати звільняться; скасувати: `leave_waitlist`.
+- Територія: `on, live, photo, items, osm, name, more[]` (ще до 5 карт); місце обʼєкта `map: {x, y, m}`.
+- Заїзд сьогодні можна бронювати до 21:00 мінус `min_notice_min`, якщо заклад просить попередити менше ніж за 12 годин.
+
 ## Друга мова сторінки запису
 `src/web/lang.js` підставляє англійський текст перед показом за словником `src/web/en.json` (окремий файл `en-<відбиток>.js`, вантажиться лише для English). Новий український рядок треба додати в en.json, інакше він лишиться українським. Для тексту, який написав заклад чи клієнт, став `translate="no"`.
 

@@ -1,9 +1,9 @@
 // Події: нові, скасовані, перенесені за 7 днів.
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { rpc, store } from '../../shared/api.js'; import { native } from '../../shared/config.js'; import { addDays, dm, relDay, time, nowIn } from '../../shared/dates.js';
-import { Empty, Icon, Skeleton, cx, toast } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx'; import { Retry } from './util.jsx';
+import { Empty, Icon, Skeleton, cx, toast } from '../../shared/ui.jsx'; import { Swipe } from '../../shared/gesture.jsx'; import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx'; import { Retry } from './util.jsx';
 
-let last = 0;
+let last = 0; const GONE = 'hdk.c.gone', keyOf = x => x.kind + x.visit_id + x.at;
 async function load(uid) {
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
   let t = store.get('hdk.news'), fresh = !t;
@@ -18,8 +18,9 @@ export function useNews(force) {
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   const run = useCallback(async () => { err(null); last = Date.now(); try { const r = await load(uid); store.set(k, r); live.current && set(r); } catch (x) { last = 0; live.current && err(x); } }, [uid]);
   useEffect(() => { if (force || Date.now() - last > 30000) run(); }, [rev, run]);
-  const items = [...(d?.items || [])].sort((a, b) => b.at < a.at ? -1 : 1), seen = store.get('hdk.c.seen') || '';
-  return { items: d && items, unread: items.filter(x => x.at > seen).length, seen, e, run };
+  const [gone, setGone] = useState(() => store.get(GONE) || []), drop = x => { const l = [keyOf(x), ...gone].slice(0, 200), was = gone; store.set(GONE, l); setGone(l); toast('Подію прибрано', ['Повернути', () => { store.set(GONE, was); setGone(was); }]); };
+  const items = (d?.items || []).filter(x => !gone.includes(keyOf(x))).sort((a, b) => b.at < a.at ? -1 : 1), seen = store.get('hdk.c.seen') || '';
+  return { items: d && items, unread: items.filter(x => x.at > seen).length, seen, e, run, drop };
 }
 /** Поки застосунок на екрані: нова подія одразу оновлює екран і дзвіночок, а в браузері ще й показує плашку.
  *  На телефоні з Android про подію каже сигнал (window.__news), тому сам застосунок питає рідше. */
@@ -48,7 +49,7 @@ export function News() {
   useEffect(() => { if (n.items?.length) store.set('hdk.c.seen', n.items[0].at); }, [n.items?.[0]?.at]);
   const days = {}; (n.items || []).forEach(x => { const l = nowIn(tz, new Date(x.at)); (days[l.slice(0, 10)] ||= []).push({ ...x, l }); });
   return <Screen back class="ln" title="Події" sub="Нові, перенесені та скасовані записи за останні 7 днів">{!n.items ? n.e ? <Retry e={n.e} onClick={n.run} /> : <Skeleton h={76} n={5} /> : !n.items.length ? <Empty icon="bell" title="За 7 днів нічого не змінилося" text="Щойно хтось запишеться, перенесе або скасує запис, це зʼявиться тут." /> :
-    Object.entries(days).map(([d, l]) => <section key={d}><h2 class="t1" style="margin:16px 4px 8px">{relDay(d, today)}{d < addDays(today, -1) && `, ${dm(d)}`}</h2><div class="col g8">{l.map(x => { if (x.kind === 'info') return <Info key={x.visit_id} x={x} isNew={x.at > was} />; const [i, t, bg, fg] = K[x.kind] || K.new, isNew = x.at > was; return <button type="button" key={x.kind + x.visit_id + x.at} class="vrow" style="background:var(--card);padding:14px;min-height:76px" onClick={() => go('visit', { id: x.visit_id })}>
+    Object.entries(days).map(([d, l]) => <section key={d}><h2 class="t1" style="margin:16px 4px 8px">{relDay(d, today)}{d < addDays(today, -1) && `, ${dm(d)}`}</h2><div class="col g8">{l.map(x => { const off = [{ icon: 'x', label: 'Прибрати', run: () => n.drop(x) }]; if (x.kind === 'info') return <Swipe key={x.visit_id} acts={off}><Info x={x} isNew={x.at > was} /></Swipe>; const [i, t, bg, fg] = K[x.kind] || K.new, isNew = x.at > was; return <Swipe key={x.kind + x.visit_id + x.at} acts={off}><button type="button" class="vrow" style="background:var(--card);padding:14px;min-height:76px" onClick={() => go('visit', { id: x.visit_id })}>
       <span class="av" style={{ width: 44, height: 44, background: bg, color: fg }}><Icon n={i} s={20} /></span><span class="grow"><span class="t2 cut" style="display:block">{x.client_name}</span><span class="sm dim" style="display:block">{t}: {dm(x.local_start)} о {time(x.local_start)}</span><span class="sm dim cut" style="display:block">{x.service}{me.businesses.length > 1 && `, ${x.business}`}</span></span>
-      <span class={cx('xs dim')} style="align-self:flex-start;display:flex;align-items:center;gap:6px;padding-top:3px">{isNew && <i role="img" aria-label="Нова подія" style="width:8px;height:8px;border-radius:9px;background:var(--red)" />}{time(x.l)}</span></button>; })}</div></section>)}</Screen>;
+      <span class={cx('xs dim')} style="align-self:flex-start;display:flex;align-items:center;gap:6px;padding-top:3px">{isNew && <i role="img" aria-label="Нова подія" style="width:8px;height:8px;border-radius:9px;background:var(--red)" />}{time(x.l)}</span></button></Swipe>; })}</div></section>)}</Screen>;
 }

@@ -77,4 +77,11 @@ export default async t => {
     const v2 = await stay(A, 20, 22); await tick(); await rpc(null, 'cancel_booking', { p_visit_id: v2.visit_id, p_token: v2.manage_token }); await tick(); eq((await outs()).length, 2, 'зайняли й знову звільнили: ще один'); const g = await rpc(null, 'get_wait', { p_token: o[0].info.token }); eq([g.stay, g.services, g.active], [true, 'Будиночок 7', true], 'сторінка очікування'); eq((await rpc(null, 'leave_waitlist', { p_token: o[0].info.token })).active, false, 'більше не чекаю');
     await stay(A, 20, 22); eq(await w({ unit_id: null, guests: 40 }).catch(e => e.message), { free: false }, 'будь-яке житло теж можна чекати');
   });
+
+  await section('2.2 заїзд сьогодні ввечері й скільки бронювань попереду', async () => {
+    const soon = (d, h, n) => one(`select internal.stay_soon($1::timestamp at time zone 'Europe/Kyiv', $2, 'Europe/Kyiv')`, [`${d} ${h}`, n]), late = await one(`select (now() at time zone 'Europe/Kyiv')::time >= '20:00'`);
+    eq([await soon(today, '00:01', 60), await soon(today, '00:01', 720), await soon(add(today, 1), '14:00', 60), await soon(add(today, -1), '14:00', 0)], [late, true, false, true], 'сьогодні ще можна до 20:00, але не там, де просять попередити заздалегідь');
+    const A = by('Будиночок 8'); eq((await rpc(null, 'stay_days', { p_business_id: B, p_unit_id: A.id, p_from: today, p_to: today })).days[0].free, await one(`select (now() at time zone 'Europe/Kyiv')::time <= '21:00'`), 'календар гостя каже те саме');
+    eq(await rpc(U, 'unit_ahead', { p_id: A.id }), 0, 'попереду нікого'); await stay(A, 24, 26); eq(await rpc(U, 'unit_ahead', { p_id: A.id }), 1, 'одне бронювання тримає'); await err(rpc(null, 'unit_ahead', { p_id: A.id }), ['42501', 'NOT_AUTHENTICATED', 'FORBIDDEN'], 'гостю зась'); await err(rpc(U, 'delete_unit', { p_id: A.id }), 'UNIT_HAS_STAYS', 'і не видаляється');
+  });
 };
