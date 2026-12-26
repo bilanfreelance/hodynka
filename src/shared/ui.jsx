@@ -6,7 +6,8 @@ import { initials, dayNum, wd, WD, daysInMonth, addDays } from './dates.js';
 
 export const cx = (...a) => a.filter(Boolean).join(' ');
 export const Icon = ({ n, s = 22, w = 1.6, ...p }) => <svg aria-hidden="true" width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width={w} stroke-linecap="round" stroke-linejoin="round" style="flex:none;display:block" dangerouslySetInnerHTML={{ __html: ICONS[n] || '' }} {...p} />;
-export const Spin = () => <span class="spin" role="status" aria-label="Завантаження" />;
+/** Завантаження: пелюстки логотипа, жовта біжить по колу, як стрілка годинника */
+export const Spin = ({ s = 22 }) => <svg class="spin" role="status" aria-label="Завантаження" width={s} height={s} viewBox="-100 -100 200 200">{P12.map(i => <path key={i} d={petal(56, 25)} transform={`rotate(${i * 30}) translate(0 -40)`} />)}<g><path d={petal(56, 25)} transform="translate(0 -40)" /></g></svg>;
 
 /** kind: pri | sec | card. onClick може бути async: кнопка сама блокується й показує очікування */
 export function Btn({ kind = 'pri', size, icon, children, onClick, disabled, class: c, busy, ...p }) {
@@ -71,14 +72,28 @@ export function useLoad(load, deps) {
 }
 
 // ---------- лілія та логотип ----------
-const petal = (l, w) => `M0 0C${w * .55} ${-l * .16} ${w} ${-l * .52} 0 ${-l}C${-w} ${-l * .52} ${-w * .55} ${-l * .16} 0 0Z`, half = (l, w) => `M0 0C${w * .55} ${-l * .16} ${w} ${-l * .52} 0 ${-l}Z`;
-/** check: намалювати галочку в серці квітки; bloom: розкрити один раз */
-export const Lily = ({ size = 320, back = 'var(--vio)', front = '#fff', fold = 'var(--lil2)', core = 'var(--lem)', turn = 0, check, bloom, stamen = 'var(--ti)', ...p }) => <svg aria-hidden="true" class={bloom ? 'bloom' : undefined} width={size} height={size} viewBox="-100 -100 200 200" {...p}>
-  {[0, 1, 2].map(k => <g key={'b' + k} transform={`rotate(${turn + 60 + k * 120})`}><path class="pt" d={petal(97, 42)} fill={back} style={{ animationDelay: k * 40 + 'ms' }} /></g>)}
-  {[0, 1, 2].map(k => <g key={'f' + k} transform={`rotate(${turn + k * 120})`}><g class="pt" style={{ animationDelay: 120 + k * 40 + 'ms' }}><path d={petal(99, 47)} fill={front} /><path d={half(99, 47)} fill={fold} /></g></g>)}
-  {stamen && [0, 1, 2, 3, 4, 5].map(k => <g key={k} transform={`rotate(${turn + 30 + k * 60})`}><path d={`M0 0V${-34 - 5 * (k % 2)}`} stroke={stamen} stroke-width="1.2" /><circle cy={-34 - 5 * (k % 2)} r="2.8" fill={stamen} /></g>)}
-  <circle r={check ? 17 : 12} fill={core} />{check && <path d="M-7 .5-2 5.5 7.500-5" fill="none" stroke="#1F1D26" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="24" style="animation:h-draw .35s .35s var(--ez) backwards" />}
+const petal = (l, w) => `M0 0C${w * .55} ${-l * .16} ${w} ${-l * .52} 0 ${-l}C${-w} ${-l * .52} ${-w * .55} ${-l * .16} 0 0Z`, P12 = Array.from({ length: 12 }, (_, i) => i);
+/** Квітка з пелюсток логотипа: дванадцять годин, одна жовта. check: галочка всередині; bloom: розкрити один раз; disc: на ліловому колі, як сам логотип;
+ *  open: скільки пелюсток уже розкрито (жовта розкривається останньою) */
+export const Lily = ({ size = 320, front = '#fff', core = 'var(--lem)', turn = 0, check, bloom, disc, open = 12, ...p }) => <svg aria-hidden="true" class={cx('lily', bloom && 'bloom')} width={size} height={size} viewBox="-100 -100 200 200" {...p}>
+  {disc && <circle r="100" fill="#6D50E0" />}<g transform={disc ? 'scale(.88)' : undefined}>{P12.map(i => { const k = (i + 9) % 12; return <g key={i} transform={`rotate(${turn + i * 30})`}><path class={cx('pt', k >= open && 'bud')} d={petal(56, 25)} fill={i === 2 ? core : front} style={{ animationDelay: k * 35 + 'ms' }} /></g>; })}</g>
+  {check && <><circle r="27" fill="var(--lem)" /><path d="M-11 1-3.5 8.5 11.5-8" fill="none" stroke="#1F1D26" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="32" style="animation:h-draw .35s .5s var(--ez) backwards" /></>}
 </svg>;
+const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
+/** Легка вібрація телефону: коротка на успіх, подвійна на «зайнято». Де її нема, нічого не станеться */
+export const buzz = (kind = 'ok') => { try { if (!calm()) navigator.vibrate?.(kind === 'no' ? [18, 50, 18] : 14); } catch { /* браузер не дозволив */ } };
+/** Додане летить туди, де рахується сума: від останнього дотику до підсумку */
+export function fly() {
+  if (calm() || !tap || typeof document === 'undefined') return; const to = [...document.querySelectorAll('.sb-f .il-all>:last-child,.bar .su-t')].find(e => e.offsetParent && e.getBoundingClientRect().width), r = to?.getBoundingClientRect(); if (!r) return;
+  const e = document.createElement('i'), x = r.left + r.width / 2 - tap.x, y = r.top + r.height / 2 - tap.y; e.className = 'flyer'; e.style.cssText = `left:${tap.x - 11}px;top:${tap.y - 11}px`; document.body.append(e);
+  const a = e.animate?.([{ transform: 'scale(.4)', opacity: 0 }, { transform: `translate(${x * .35}px,${y * .35 - 46}px) scale(1.15)`, opacity: 1, offset: .4 }, { transform: `translate(${x}px,${y}px) scale(.35)`, opacity: .6 }], { duration: 560, easing: 'cubic-bezier(.4,.1,.3,1)' }); if (a) a.onfinish = () => e.remove(); else e.remove(); setTimeout(() => e.remove(), 900);
+}
+/** Сума, що перебігає до нового значення, як лічильник */
+export function Roll({ v, f = x => x }) {
+  const [n, set] = useState(v), at = useRef(v);
+  useEffect(() => { const a = at.current; if (a === v || !Number.isFinite(a) || !Number.isFinite(v) || calm()) { at.current = v; set(v); return; } let id, t0; const step = t => { t0 ??= t; const k = Math.min(1, (t - t0) / 420), x = k === 1 ? v : Math.round(a + (v - a) * (1 - (1 - k) ** 3)); at.current = x; set(x); if (k < 1) id = requestAnimationFrame(step); }; id = requestAnimationFrame(step); return () => cancelAnimationFrame(id); }, [v]);
+  return <span aria-label={f(v)}>{f(n)}</span>;
+}
 /** Картка вибору: контур і порожній кружечок показують, що її можна натиснути */
 const TONE = ['var(--lil)', 'var(--blu)', 'var(--lem)'];
 export const Tile = ({ icon, title, text, on, i = 0, onClick }) => <button type="button" class="tl" aria-pressed={on} onClick={onClick} style={{ '--a': TONE[i % 3], animationDelay: i * 35 + 'ms' }}><span class="tl-i"><Icon n={icon} /></span><span class="tl-t"><span class="t1 cut">{title}</span><span class="xs cut">{text}</span></span><span class="tl-c"><Icon n="check" s={16} w={2.2} /></span></button>;

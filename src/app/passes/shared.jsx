@@ -15,7 +15,7 @@ export const certText = (p, b, today) => `Подарунковий сертиф�
 /** Картка сертифіката, яку не соромно показати */
 export function CertCard({ p }) {
   const { cfg, today } = useApp(), b = cfg.business, c = coverClass(b.cover);
-  return <section class={cx('ps-cert', c !== 'cv-photo' && c)} style={{ '--cfront': '#fff', ...(!b.cover || c === 'cv-photo' ? { '--cfold': '#ECEBFB' } : {}) }} aria-label="Подарунковий сертифікат"><Flower size={270} turn={18} style="position:absolute;right:-104px;top:-92px" />
+  return <section class={cx('ps-cert', c !== 'cv-photo' && c)} style="--cfront:#fff" aria-label="Подарунковий сертифікат"><Flower size={270} style="position:absolute;right:-104px;top:-92px" />
     <div class="ps-top"><div class="sm">Подарунковий сертифікат</div><div class="t1 cut">{b.name}</div></div>
     <div><div class="ps-sum">{money(p.amount, b.currency)}</div>{p.for_name && <div class="t2" style="margin-top:6px;overflow-wrap:anywhere">Для: {p.for_name}</div>}</div>
     <div class="ps-code"><b>{p.code}</b><span class="xs">{p.expires_on ? `до ${day(p.expires_on, today)}` : 'без терміну'}</span></div></section>;

@@ -10,13 +10,15 @@ export function hostOf(u, units, houses = []) {
 /** Входить у ціну свого житла: окремо часу не просить. Те саме правило, що internal.sole у базі */
 /** Лише до проживання і лише за добу: окремо на години не бронюють */
 export const dayOnlyStay = u => !u.shared && u.access === 'stay' && u.ticket === 'day';
+/** Беруть лише ті, хто проживає: окремого запису на години немає */
+export const stayOnly = (u, units) => u.by === 'hour' && u.access === 'stay' && units.some(x => x.by === 'night');
+/** Житло, біля якого стоїть обʼєкт і для чиїх гостей він */
+export const homeOf = (u, units) => u.for_units?.length === 1 ? units.find(x => x.id === u.for_units[0]) : undefined;
 export const isSole = u => u.by === 'hour' && !u.shared && u.access === 'stay' && !!u.guest_free && u.for_units?.length === 1;
 /** Чан за добу: гість бере його на все проживання */
 export const isWhole = u => !u.shared && u.ticket === 'day';
 /** Як це бере той, хто проживає: на години, за добу (разом із ночами), а буває, що і так, і так. Ціни для нього: stay_price і day_price, коли вони є */
 export const hourly = h => !!h.shared || h.ticket !== 'day', daily = h => !h.shared && (h.ticket === 'day' || h.day_price != null), hourPrice = h => h.stay_price ?? h.price, dayPrice = h => h.day_price ?? h.price;
-/** Чан на пʼять вечорів = один рядок ціни, а не пʼять: x = скільки разів */
-export const pack = lines => (lines || []).reduce((r, l) => { const x = l.unit && !l.whole && r.find(y => y.unit === l.unit && y.kind === l.kind && y.n === l.n && y.price === l.price && y.sum / y.x === l.sum && y.people === l.people); if (x) { x.x++; x.sum += l.sum; } else r.push({ ...l, x: 1 }); return r; }, []);
 /** Стоїть біля одного житла: у картці цього житла воно перше */
 export const isOwn = (h, stay) => h.by === 'hour' && !h.shared && h.access !== 'free' && h.for_units?.length === 1 && h.for_units[0] === stay.id;
 /** units без повторів → [{id, u | house + rooms, map, sats: [обʼєкти поруч]}]. map.own: власник відʼєднав чан на карті, тоді він стоїть окремо */

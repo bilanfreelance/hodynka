@@ -60,15 +60,15 @@ const free = (b, items, a, z = a) => rpc(null, 'get_free_slots', { p_business_id
 const C0 = await cfg(), [olena, mariia, iryna] = C0.staff.map(s => s.id), sv = Object.fromEntries(C0.services.map(s => [s.name, s])), brows = sv['Оформлення брів'], mani = sv['Манікюр з покриттям'];
 
 await section('Форма app_me і app_config', async () => {
-  const me = await rpc(OLENA, 'app_me'); eq([me.user, me.businesses.map(b => [b.name, b.slug, b.status, b.role, b.resource_id === olena, b.can_see_all, b.can_edit_schedule]), me.customer], [{ id: OLENA, name: 'Олена Гнатюк' }, [['Студія Лілея', 'studiia-lileia', 'active', 'owner', true, true, true]], null], 'app_me власниці');
-  eq(await rpc(MARTA, 'app_me'), { user: { id: MARTA, name: null }, businesses: [], customer: null, deleted: [] }, 'app_me новачка');
+  const me = await rpc(OLENA, 'app_me'); eq([me.user, me.businesses.map(b => [b.name, b.slug, b.status, b.role, b.resource_id === olena, b.can_see_all, b.can_edit_schedule]), me.customer], [{ id: OLENA, lang: 'uk', name: 'Олена Гнатюк' }, [['Студія Лілея', 'studiia-lileia', 'active', 'owner', true, true, true]], null], 'app_me власниці');
+  eq(await rpc(MARTA, 'app_me'), { user: { id: MARTA, lang: 'uk', name: null }, businesses: [], customer: null, deleted: [] }, 'app_me новачка');
   eq(Object.keys(C0).sort(), ['business', 'exceptions', 'hours', 'invites', 'levels', 'me', 'members', 'rooms', 'services', 'staff'], 'ключі config');
-  eq(Object.keys(C0.business).sort(), ['address', 'cancel_deadline_min', 'classes', 'contact_required', 'cover', 'currency', 'cycles', 'daily_limit', 'digest_on', 'extra', 'flood', 'id', 'location_id', 'logo', 'max_advance_days', 'max_open_per_client', 'min_notice_min', 'name', 'online_enabled', 'online_verify', 'phone', 'prepay_on', 'prepay_percent', 'return_days', 'reviews_on', 'setup', 'slug', 'sphere', 'status', 'trial_daily_limit', 'tz', 'waitlist_on', 'works'], 'ключі business');
+  eq(Object.keys(C0.business).sort(), ['address', 'cancel_deadline_min', 'classes', 'clean_by', 'contact_required', 'cover', 'currency', 'cycles', 'daily_limit', 'digest_on', 'extra', 'flood', 'id', 'location_id', 'logo', 'max_advance_days', 'max_open_per_client', 'min_notice_min', 'name', 'online_enabled', 'online_verify', 'phone', 'prepay_on', 'prepay_percent', 'return_days', 'reviews_on', 'setup', 'slug', 'sphere', 'status', 'trial_daily_limit', 'tz', 'waitlist_on', 'works'], 'ключі business');
   eq([C0.levels.map(l => l.name), C0.staff.map(s => s.name), C0.rooms.map(r => r.name)], [['Початківець', 'Майстер', 'Топ-майстер'], ['Олена Гнатюк', 'Марія Левчук', 'Ірина Савчук'], ['Кабінет 1', 'Кабінет 2', 'Кабінет 3']], 'порядок рівнів, майстрів, кабінетів');
   eq([mani.price, mani.duration_min, mani.needs_staff, Object.values(mani.levels).map(x => x.price).sort(), Object.keys(mani.staff).length, mani.room_ids.length], [450, 90, true, [450, 600, 750], 3, 3], 'послуга');
   eq([C0.hours.business['4'], C0.hours.business['7'], C0.hours.resources[olena]['6']], [[['10:00', '19:00']], [], [['10:00', '13:00'], ['14:00', '16:00']]], 'графік з перервою');
   eq([C0.staff[1].member, C0.members.length, C0.invites.length, C0.invites[0].name], [{ user_id: MARIIA, role: 'staff', can_see_all: false, can_edit_schedule: true }, 2, 1, 'Софія Мельник'], 'люди і запрошення');
-  const m = await cfg(MARIIA); eq([m.me, m.invites, m.members, m.staff.map(s => !!s.member)], [{ role: 'staff', resource_id: mariia, can_see_all: false, can_edit_schedule: true }, [], [], [false, true, false]], 'майстер не бачить запрошень і чужих доступів');
+  const m = await cfg(MARIIA); eq([m.me, m.invites, m.members, m.staff.map(s => !!s.member)], [{ role: 'staff', resource_id: mariia, can_see_all: false, can_edit_schedule: true, news: { visit: 'phone', cancel: 'phone' } }, [], [], [false, true, false]], 'майстер не бачить запрошень і чужих доступів');
 });
 
 await section('Календар і картка запису', async () => {

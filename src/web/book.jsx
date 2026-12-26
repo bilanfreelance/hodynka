@@ -6,7 +6,7 @@ import { able, bookUrl, call, copy, doers, durOf, EMBED, errVy, fromPrice, gcal,
 import { Flower, Photo, coverClass, isPhoto, photoUrl } from '../shared/photo.jsx';
 import { Tel } from './contacts.jsx'; import { BizHero, BizInfo, Clock, CodeBox, Fail, Field2, HowLong, Mark, Head, Phone, StaffPick, TimePick, Title, useNow, useWide, Who, Works } from './parts.jsx';
 import { bizSeo, seo } from './seo.js';
-import { Done, setFresh } from './visit.jsx'; import { Row, Total } from './lines.jsx'; import { wake } from './cheer.jsx';
+import { Done, setFresh } from './visit.jsx'; import { Row, Sum$, SumBox } from './lines.jsx'; import { wake } from './cheer.jsx';
 import { WaitJoin } from './extra/wait.jsx'; import { PromoAgree } from './extra/promo.jsx'; import { PayNote, prepaySum } from './extra/pay.jsx'; import { ReviewsShow } from './extra/review.jsx';
 import { StayPart } from './stay/load.jsx'; import { ClassFlow, ClassList, hasClasses, useClass } from './classes.jsx'; import { spent, warm } from './human.js'; import { cancelNote } from './lib.js'; import { EN } from './lang.js';
 import { CertField, FriendNote, ReviewLinks, StepHints, WithHint, certErr, plusClient, useFriend, useHints } from './extra/plus.jsx';
@@ -134,11 +134,9 @@ const Chosen = ({ biz, list, cost, dur, fee = () => 0 }) => <div style="border-t
 function Summary({ biz, slot, pick, list, dir, fee = () => 0, cost, whole, who, icon, same, mins }) {
   const clean = list.reduce((a, s) => a + fee(s), 0);
   const i = pick ? biz.staff.indexOf(pick) : 0, one = list.length === 1 && !clean, exact = list.reduce((a, s) => a + cost(s), clean) === slot.total;   // ціни рядків показуємо, лише коли вони сходяться з «Разом»
-  return <section class={cx('sum', dir)} aria-label="Ваш вибір">{isPhoto(biz.cover) ? <Photo src={photoUrl(biz.cover)} /> : <Flower size={520} turn={18} />}
-    <div class="row" style="align-items:flex-end;justify-content:space-between;gap:12px"><div><p class="sm d2">{full(slot.local)}</p><p class="hr">{slot.local.slice(11)}</p></div><p class="sm d2" style="margin-bottom:4px">до {endOf(slot)}</p></div>
-    <div style="margin-top:18px">{pick ? <Who name={pick.name} photo={pick.photo} i={i} bg="var(--card)" sub={[levelName(pick), biz.name].filter(Boolean).join(', ')} dim="var(--ti2)" /> : <><div class="t2">{biz.name}</div><div class="sm d2">{slot.staff.length > 1 ? 'Кожну послугу зробить вільний майстер' : biz.locations?.[0]?.address || ''}</div></>}</div>
-    <div class="ils"><ul>{list.map((s, i) => <Row key={i} icon={icon?.(s) || 'sparkle'} name={s.name} sub={[whole ? 'весь день' : same || one ? `${slot.local.slice(11)}–${one ? endOf(slot) : ends(slot, mins(s))}, ${len(mins(s))}` : len(mins(s)), who(s)].filter(Boolean).join(', ')} price={one || exact ? money(one ? slot.total : cost(s), biz.currency) : ''} />)}{clean > 0 && <Row icon="broom" name="Прибирання" price={money(clean, biz.currency)} />}</ul>{!one && <Total>{money(slot.total, biz.currency)}</Total>}</div>
-  </section>;
+  return <SumBox biz={biz} dir={dir} open={11} head={<><p class="sm d2">{full(slot.local)}</p><p class="hr">{slot.local.slice(11)}</p><p class="sm d2" style="margin-top:6px">до {endOf(slot)}</p></>} foot={<Sum$ v={slot.total} f={x => money(x, biz.currency)} />}>
+    <div class="sb-w">{pick ? <Who name={pick.name} photo={pick.photo} i={i} bg="var(--card)" sub={[levelName(pick), biz.name].filter(Boolean).join(', ')} dim="var(--ti2)" /> : <><div class="t2">{biz.name}</div><div class="sm d2">{slot.staff.length > 1 ? 'Кожну послугу зробить вільний майстер' : biz.locations?.[0]?.address || ''}</div></>}</div>
+    <ul>{list.map((s, i) => <Row key={i} icon={icon?.(s) || 'sparkle'} name={s.name} sub={[whole ? 'весь день' : same || one ? `${slot.local.slice(11)}–${one ? endOf(slot) : ends(slot, mins(s))}, ${len(mins(s))}` : len(mins(s)), who(s)].filter(Boolean).join(', ')} price={one || exact ? money(one ? slot.total : cost(s), biz.currency) : ''} />)}{clean > 0 && <Row icon="broom" name="Прибирання" price={money(clean, biz.currency)} />}</ul></SumBox>;
 }
 
 /** stay (лише проживання): {p, fail(e), agree}: замість create_booking викликаємо create_stay */

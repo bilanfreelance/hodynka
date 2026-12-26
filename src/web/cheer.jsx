@@ -20,5 +20,5 @@ export function chime() {
 export function Cheer({ title, text }) {
   const [s, set] = useState('in');
   useEffect(() => { chime(); const a = setTimeout(() => set('out'), 4600), b = setTimeout(() => set(null), 5000); return () => { clearTimeout(a); clearTimeout(b); }; }, []);
-  return s && createPortal(<div class={'cheer ' + s} aria-hidden="true"><div><span class="ch-f"><i /><i /><Lily size={52} back="var(--vio)" front="#fff" fold="var(--lil2)" stamen={null} check bloom /></span><span class="ch-t"><b>{title}</b><span>{text}</span></span></div></div>, document.body);
+  return s && createPortal(<div class={'cheer ' + s} aria-hidden="true"><div><span class="ch-f"><i /><i /><Lily size={52} disc check bloom /></span><span class="ch-t"><b>{title}</b><span>{text}</span></span></div></div>, document.body);
 }

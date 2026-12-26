@@ -35,12 +35,12 @@
 .su-day{background:var(--mut)}.su-hm{padding:0 20px 16px;color:var(--ink2);display:grid;gap:4px}
 /* підсумок */
 .su-l{display:flex;justify-content:space-between;gap:14px;padding:5px 0;font-size:15px;line-height:20px;font-weight:500}.su-l>span:last-child{white-space:nowrap;font-weight:600}.su-l small{display:block;font-size:12px;line-height:16px;opacity:.75}.su-all{font-size:18px;line-height:24px;font-weight:600;margin-top:6px;padding-top:12px;border-top:1px solid var(--line)}
-.su-sum .su-dt{font-size:34px;line-height:38px;letter-spacing:-.05em;margin:4px 0 6px}.su-sum .su-ls{margin:14px 0 0;border-top:1px solid var(--card);padding-top:8px}.su-sum .su-all{border-top-color:var(--card)}.su-sum>.sm:last-child{margin-top:10px}
+.sum .su-dt{font-size:34px;line-height:38px;letter-spacing:-.05em;margin:4px 0 6px}
 /* сторінка бронювання */
 .su-in{align-items:stretch!important}.su-in>div{flex:1;min-width:0}.su-in>div+div{border-left:1px solid var(--line);padding-left:16px}.su-in span{display:block}
 .su-arr{border-radius:28px;background:var(--blu);color:var(--ti);padding:20px;margin-top:8px}.su-ap{margin-top:12px}.su-ap h3{margin-bottom:4px}.su-wait{display:flex;gap:10px;border-radius:18px;background:var(--card);color:var(--ink);padding:12px 14px;margin-top:12px;font-size:14px;line-height:19px;font-weight:500}.su-code{display:flex;align-items:center;gap:12px;border-radius:18px;background:var(--lem);color:var(--ti);padding:8px 8px 8px 16px;margin-top:8px}.su-code .xs,.su-code b{display:block}.su-code b{font-size:22px;line-height:28px;font-weight:600;overflow-wrap:anywhere;letter-spacing:-.01em}
 @media(max-width:374px){.su-q>button{padding:8px 12px}.scal small{font-size:10px}.su-box{padding:12px}.su-pl{flex-direction:column;align-items:stretch}}
-@media(min-width:900px){.stay .body>.sech,.stay section>.sech{margin-top:28px}.stay .body>.sech:first-child{margin-top:8px}.su-sum .su-dt{font-size:52px;line-height:54px}.su-arr{padding:28px;margin-top:0;margin-bottom:8px}.sheet:has(.scal){max-width:520px}}
+@media(min-width:900px){.stay .body>.sech,.stay section>.sech{margin-top:28px}.stay .body>.sech:first-child{margin-top:8px}.sum .su-dt{font-size:44px;line-height:46px}.su-arr{padding:28px;margin-top:0;margin-bottom:8px}.sheet:has(.scal){max-width:520px}}
 @media(min-width:1120px){.su-ks{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));align-items:start}}
 /* карта ліворуч, усе інше праворуч (від 900 px) */
 .lay.tm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 24px;max-width:1840px;padding:16px 24px 0;align-items:start}
@@ -61,8 +61,8 @@
 .tm-pl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}.tm-pl>.sm{width:100%}.tm-pl .chip{height:36px;padding:0 12px;font-size:14px;background:var(--mut)}
 .su-ex{margin-top:8px}.su-e{margin:16px 4px 8px}
 .pk2{display:grid;gap:12px}
+.su-for{margin:0 4px 6px;font-size:14px;line-height:18px;font-weight:600;color:var(--ink2)}
 .su-tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 calc(var(--px,16px)*-1) 12px;padding:2px var(--px,16px)}.su-tabs>button{flex:none;display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 16px 6px 8px;border-radius:18px;background:var(--card);text-align:left;box-shadow:inset 0 0 0 1.5px var(--line)}.su-tabs>button[aria-pressed=true]{background:var(--lil);color:var(--ti);box-shadow:none}.su-tabs>button.add{padding:6px 16px}.su-tabs>button.bad{box-shadow:inset 0 0 0 2px var(--red)}.su-tabs b,.su-tabs small{display:block;white-space:nowrap}.su-tabs b{font-size:14px;line-height:18px;font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis}.su-tabs small{font-size:12px;line-height:16px;opacity:.75}
-.su-s2{display:block;padding-top:12px;margin-top:12px;border-top:1px solid rgba(31,29,38,.12)}.su-s2:first-child{border:0;margin:0;padding:0}
 .pt{display:grid;gap:8px;margin:0 0 12px}.pt a,.pt .su-c{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:20px;background:var(--card);color:var(--ink);text-decoration:none}
 .su-more{margin:20px 0 8px}
 .su-n{display:block;margin-top:2px;color:var(--vio)}

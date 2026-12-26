@@ -12,7 +12,9 @@ export const useWide = q => { const [w, set] = useState(() => matchMedia(q).matc
 export const useNow = tz => { const [n, set] = useState(() => nowIn(tz)); useEffect(() => { const f = () => set(nowIn(tz)); f(); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [tz]); return n; };
 
 export const Title = ({ children, class: c, focus }) => { const r = useRef(); useEffect(() => { if (focus) r.current?.focus({ preventScroll: true }); }, []); return <h1 ref={r} tabIndex={-1} class={c || 'h2'}>{children}</h1>; };
-export const Head = ({ back, label = 'Назад', title, count, focus }) => <header class={cx('hd', !back && 'solo')}>{back && <Round icon="back" label={label} onClick={back} />}<Title focus={focus}>{title}</Title>{count && <span class="sm dim">{count}</span>}<Call /></header>;
+/** «2 з 4» → скільки пелюсток уже розкрито: квітка розцвітає разом із бронюванням */
+export const petals = c => { const [a, z] = String(c).match(/\d+/g) || [1, 1]; return Math.round(a / z * 11); };
+export const Head = ({ back, label = 'Назад', title, count, focus }) => <header class={cx('hd', !back && 'solo')}>{back && <Round icon="back" label={label} onClick={back} />}<Title focus={focus}>{title}</Title>{count && <span class="sm dim cnt-f"><Lily size={26} disc open={petals(count)} />{count}</span>}<Call /></header>;
 
 const isLong = t => t.length > 18 || t.split(/\s+/).some(w => w.length > 8);
 /** «Час<br />заброньовано» → «Час заброньовано» */
@@ -35,7 +37,7 @@ function useFit(title) {
   return r;
 }
 export const Hero = ({ pill, title, sub, foot, class: c, back, lily = {}, live, photo, extra }) => { const long = typeof title === 'string' && isLong(title), h = useFit(title); return <section class={cx('hero', c, long && 'long')}>
-  {photo ? <><Photo src={photo} />{lily.check && <Flower {...lily} style={{ width: 132, height: 132, right: 16, top: 16 }} />}</> : <Flower size={372} turn={18} {...lily} />}
+  {photo ? <><Photo src={photo} />{lily.check && <Flower {...lily} style={{ width: 132, height: 132, right: 16, top: 16 }} />}</> : <Flower size={372} {...lily} />}
   <div class="row g12" style={{ minHeight: 32, alignItems: extra ? 'center' : 'flex-start' }}>{back && <Round class="only-m" icon="back" label={back[0]} onClick={back[1]} />}{extra}{pill && <p class="pill">{pill}</p>}<Call /><button type="button" class="lang" lang={EN ? 'uk' : 'en'} aria-label={EN ? 'Українською' : 'In English'} onClick={() => setLang(EN ? 'uk' : 'en')}>{EN ? 'УКР' : 'EN'}</button></div>
   <div class="txt" role={live ? 'status' : undefined}><h1 ref={h} class={cx('big', long && 'm')}>{title}</h1>{sub && <p class="sm" style="margin-top:12px;color:var(--ti2)">{sub}</p>}{foot && <div class="foot">{foot}</div>}</div>
 </section>; };
@@ -67,7 +69,7 @@ export const Fail = ({ e, retry }) => <div class="none" role="alert"><Icon n={e.
 export function StaffPick({ biz, list, team, who, onPick, dur }) {
   const cur = biz.currency, staffed = list.filter(s => s.staff.length), sum = st => list.reduce((a, s) => a + priceBy(s, st, dur[s.id]), 0), low = Math.min(...list.length ? [list.reduce((a, s) => { const t = biz.staff.filter(x => s.staff.includes(x.id)).map(x => priceBy(s, x, dur[s.id])); return a + (t.length ? Math.min(...t) : priceBy(s, null, dur[s.id])); }, 0)] : [0]);
   return <div role="group" aria-label="Майстер" class={cx('staff', team.length > 3 && 'many')}>
-    <button type="button" aria-pressed={who === 'any'} aria-label={'Будь-хто вільний, від ' + money(low, cur)} onClick={() => onPick('any')}><span class="av" style="width:48px;height:48px;background:var(--lil)"><Lily size={40} front="var(--card)" stamen={null} core="none" /></span><span class="nm">Будь-хто</span><span class="lv">вільний</span><span class="pr">від {money(low, cur)}</span></button>
+    <button type="button" aria-pressed={who === 'any'} aria-label={'Будь-хто вільний, від ' + money(low, cur)} onClick={() => onPick('any')}><span class="av" style="width:48px;height:48px;background:var(--lil)"><Lily size={40} /></span><span class="nm">Будь-хто</span><span class="lv">вільний</span><span class="pr">від {money(low, cur)}</span></button>
     {team.map(m => { const no = !able(m, staffed), i = biz.staff.indexOf(m), l = levelName(m); return <button type="button" key={m.id} disabled={no} aria-pressed={who === m.id} aria-label={[m.name, l, no ? 'не виконує обрані послуги' : money(sum(m), cur)].filter(Boolean).join(', ')} onClick={() => onPick(m.id)}><span class="av" style={{ width: 48, height: 48, fontSize: 16, background: tint(i)[0], color: tint(i)[1], boxShadow: tint(i)[3] !== 'transparent' ? `inset 0 0 0 1px ${tint(i)[3]}` : null }}>{initials(m.name)}{m.photo && <Face photo={m.photo} />}</span><span class="nm cut">{m.name.split(/\s+/)[0]}</span><span class="lv cut">{l || '\u00a0'}</span><span class="pr">{no ? 'не виконує' : money(sum(m), cur)}</span></button>; })}
   </div>;
 }
@@ -108,7 +110,7 @@ export function TimePick({ biz, sl, today, last, day, setDay, slot, setSlot, nee
   const groups = [['Ранок', 0, 720], ['День', 720, 1020], ['Вечір', 1020, 1441]].map(([t, a, b]) => [t, x.list.filter(s => { const m = mins(s.local); return m >= a && m < b; })]).filter(g => g[1].length);
   const head = <h3 class="t1" aria-live="polite">{cur ? full(cur) : 'Шукаємо вільний день'}</h3>;
   const times = <>{x.busy ? <div style="margin-top:20px" aria-busy="true"><Skeleton h={48} n={3} /></div> : x.e ? <Fail e={x.e} retry={sl.retry} /> : x.list.length ? whole ? <p class="note" style="margin-top:16px" key={cur}><Icon n="clock" s={20} /><span>{`З ${x.list[0].local.slice(11, 16)} до ${localEnd(x.list[0])}: приходьте й виходьте будь-коли.`}</span></p> : <div key={cur}>{groups.map(([t, list]) => <section class="grp" key={t}><h3>{t}</h3><div class="times">{list.map(s => <button type="button" key={s.at} aria-pressed={slot?.at === s.at} style={{ animationDelay: Math.min(k++ * 18, 260) + 'ms' }} onClick={() => setSlot(s)}>{s.local.slice(11, 16)}</button>)}</div></section>)}</div>
-    : <div class="none" role="status"><Lily size={56} back="var(--line)" front="var(--mut)" fold="var(--bg)" core="none" stamen={null} /><h3 class="t1" style="margin-top:16px">{nf === null ? 'Вільного часу немає' : cur === today ? 'На сьогодні часу немає' : whole ? `На ${dm(cur)} місць немає` : `На ${dm(cur)} часу немає`}</h3>
+    : <div class="none" role="status"><Lily size={56} front="var(--line)" core="var(--fl)" /><h3 class="t1" style="margin-top:16px">{nf === null ? 'Вільного часу немає' : cur === today ? 'На сьогодні часу немає' : whole ? `На ${dm(cur)} місць немає` : `На ${dm(cur)} часу немає`}</h3>
       <p class="p dim" style="margin:6px 0 20px">{nf === undefined ? 'Шукаємо найближчий вільний день.' : nf ? whole ? <>Найближчий вільний день: {full(nf).toLowerCase()}.</> : <>Потрібно {nb(need)} поспіль. Найближчий такий день: {full(nf).toLowerCase()}.</> : <>До {dm(last)} немає {nb(need)} поспіль. {others ? 'Подивіться, хто ще вільний.' : 'Спробуйте менше послуг за один візит або зателефонуйте.'}</>}</p>
       {nf ? <Btn class="dark m" onClick={() => pick(nf)}>Наступний вільний день</Btn> : nf === undefined ? <Spin /> : others ? <Btn class="dark m" onClick={others}>Показати всіх майстрів</Btn> : change ? <Btn class="dark m" onClick={change}>Змінити послуги</Btn> : biz.phone && <a class="btn dark m" href={'tel:' + biz.phone}><Icon n="phone" s={20} />Подзвонити</a>}</div>}
     {cur && x.list.length > 0 && <Clock tz={biz.tz} at={(slot || x.list[0]).at} />}</>;

@@ -29,7 +29,7 @@ function Home() {
     </div></div></div>;
 }
 /** Чужий сайт не має показувати керування записом у себе: інакше клієнта можна змусити натиснути «Скасувати» наосліп */
-const Guard = () => { useEffect(() => seo({ title: 'Мої записи' }), []); return <div class="lay" style="justify-content:center"><div class="none" style="align-items:center;text-align:center;padding:32px 24px"><Lily size={72} core="none" stamen={null} front="var(--lil2)" fold="var(--lil)" /><h1 class="h2" style="margin-top:16px">Ваш запис відкриється окремо</h1><p class="p dim" style="margin:8px 0 20px">Щоб ніхто не керував ним замість вас, на інших сайтах ця сторінка не показується.</p><a class="btn pri" href={location.href} {...outside}>Відкрити у новій вкладці</a></div></div>; };
+const Guard = () => { useEffect(() => seo({ title: 'Мої записи' }), []); return <div class="lay" style="justify-content:center"><div class="none" style="align-items:center;text-align:center;padding:32px 24px"><Lily size={72} disc /><h1 class="h2" style="margin-top:16px">Ваш запис відкриється окремо</h1><p class="p dim" style="margin:8px 0 20px">Щоб ніхто не керував ним замість вас, на інших сайтах ця сторінка не показується.</p><a class="btn pri" href={location.href} {...outside}>Відкрити у новій вкладці</a></div></div>; };
 
 let inPage = false;                                  // політику відкрили зі сторінки: «закрити» = крок назад
 function App({ start }) {
@@ -51,6 +51,6 @@ if (!FRAMED && !q.get('b') && (code || bad)) {
   const RESEND = 'Це посилання відкрилося в іншому браузері або вже використане. Надішліть лист ще раз і відкрийте посилання тут';
   if (bad) mount(why === 'otp_expired' ? 'Посилання застаріло або вже використане. Надішліть лист ще раз' : 'Не вдалося увійти. Спробуйте ще раз');
   else if (!store.get('hdk.pkce')) mount(RESEND);
-  else { render(<div class="lay" style="align-items:center;justify-content:center"><Spin /></div>, root); finishGoogle(url).then(() => '', e => e.code === 'OFFLINE' || e.status >= 500 ? errVy(e) : RESEND).then(m => { render(null, root); mount(m); }); }
+  else { render(<div class="lay" style="align-items:center;justify-content:center"><Spin s={56} /></div>, root); finishGoogle(url).then(() => '', e => e.code === 'OFFLINE' || e.status >= 500 ? errVy(e) : RESEND).then(m => { render(null, root); mount(m); }); }
 } else mount();
 });

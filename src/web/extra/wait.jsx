@@ -49,7 +49,7 @@ function Join({ biz, items, list, who, day, today, last, f, setF, close }) {
     } catch (e) { setErr((e.code === 'BAD_INPUT' ? /phone/.test(e.detail) ? 'Перевірте номер телефону' : /email/.test(e.detail) ? 'Перевірте адресу пошти' : errVy(e) : errVy(e)) + '.'); }
     finally { setBusy(false); }
   };
-  if (done) return <div class="wt-done" role="status"><Lily size={72} bloom core="none" stamen={null} check /><h3 class="h2" ref={top} tabIndex={-1} style="margin-top:16px;outline:0">{done.merged ? 'Ви вже в черзі' : 'Ви в листі очікування'}</h3>
+  if (done) return <div class="wt-done" role="status"><Lily size={72} disc bloom check /><h3 class="h2" ref={top} tabIndex={-1} style="margin-top:16px;outline:0">{done.merged ? 'Ви вже в черзі' : 'Ви в листі очікування'}</h3>
     <p class="p dim" style="margin-top:8px">{mail ? <>Щойно зʼявиться вільний час, надішлемо лист на <b class="wt-b">{mail.toLowerCase()}</b>. Записатися можна буде одразу з листа.</> : 'Щойно зʼявиться вільний час, вам зателефонують із закладу.'} Чекаємо {span(from, to)}, {PART[part]}.</p>
     <Btn class="full" style="margin-top:20px;width:100%" onClick={close}>Зрозуміло</Btn></div>;
   const shift = n => { const d = addDays(from, n); setFrom(d < today ? today : d > last ? last : d); };

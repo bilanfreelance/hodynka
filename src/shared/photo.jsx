@@ -9,7 +9,7 @@ export const isPhoto = c => !!c && c.includes('/');
 /** Клас задає кольори --c… для всього, що всередині */
 export const coverClass = c => !c ? '' : isPhoto(c) ? 'cv-photo' : 'cv-' + c;
 
-export const Flower = p => <Lily back="var(--cback,var(--vio))" front="var(--cfront,var(--card))" fold="var(--cfold,var(--lil2))" core="var(--ccore,var(--lem))" stamen="var(--cst,var(--ti))" {...p} />;
+export const Flower = p => <Lily front="var(--cfront,#fff)" core="var(--ccore,var(--lem))" {...p} />;
 /** Фото із затемненням під текстом. Якщо файл не відкрився, лишається рівне темне тло */
 export function Photo({ src }) {
   const [ok, set] = useState(false);

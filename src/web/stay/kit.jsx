@@ -1,7 +1,7 @@
 // Спільне для сторінки оренди: назви, картинка місця, правила, рядки ціни, запити
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { explain, packed } from '../../shared/price.js'; import { useEffect, useRef, useState } from 'preact/hooks';
 import { ICONS } from '../../shared/icons.js'; import { kindIcon } from '../../shared/kinds.js'; import { Row } from '../lines.jsx'; import { photoUrl } from '../../shared/photo.jsx'; import { Icon, Round, cx } from '../../shared/ui.jsx'; import { addDays, cnt, diffDays, dm, dur as len, hm, mins, money, WDF, wd } from '../../shared/dates.js';
-import { call, errVy, nb, outside, span } from '../lib.js'; import { Viewer } from '../parts.jsx'; import { SLEEP, dayPrice, daily, hourPrice, hourly, isOwn, isSole, isWhole, pack } from '../../shared/territory-groups.js';
+import { call, errVy, nb, outside, span } from '../lib.js'; import { Viewer } from '../parts.jsx'; import { SLEEP, dayPrice, daily, hourPrice, hourly, isOwn, isSole, isWhole } from '../../shared/territory-groups.js';
 
 const TONE = { cabin: 'lil', flat: 'blu', bed: 'lem', bunk: 'lil', dome: 'blu', tent: 'lem', sauna: 'lil', tub: 'blu', gazebo: 'lem', pool: 'lil', lake: 'blu', hall: 'blu', studio: 'lem', office: 'lil', court: 'blu', other: 'lil', spot: 'lem' };
 export { kindIcon };
@@ -76,10 +76,10 @@ const LINE = { night: 0, weekend: 'moon', season: 0, extend: 0, late: 'clock', g
 /** «3 січня, 18:00–21:00, 3 год» */
 const stretch = h => { const s = h.local_start || h.start, m = mins(s) + h.duration_min; return `${dm(s)}, ${s.slice(11, 16)}–${hm(m % 1440)}, ${len(h.duration_min)}`; };
 /** hours: обрані години, [{unit_id, start | local_start, duration_min, whole}]; тоді під назвою видно день і час, а не лише «3 год» */
-export const Lines = ({ lines, cur, all, stay, hours = [] }) => <ul>{pack(lines).map((l, i) => {
-  const h = l.unit && all?.find(x => x.id === l.unit), mine = l.whole ? [] : hours.filter(x => !x.whole && x.unit_id === l.unit && x.duration_min === Math.round(l.n * 60)), crowd = l.people && cnt(l.people, 'людина', 'людини', 'людей'), timed = l.kind === 'hour' || l.people || l.unit && l.kind === 'included' && !l.whole;
-  const sub = l.at ? [at(l.at), l.staff].filter(Boolean).join(', ') : timed ? mine.length === l.x ? [crowd, ...mine.map(stretch)].filter(Boolean) : [crowd, `${String(l.n).replace('.', ',')} год`, l.x > 1 && cnt(l.x, 'раз', 'рази', 'разів')].filter(Boolean).join(', ') : many(l) ? many(l) + money(l.price, cur) : '';
-  return <Row key={i} icon={h ? kindIcon(h) : (LINE[l.kind] ?? (l.kind === 'included' ? 'check' : 'plus')) || kindIcon(stay || 'home')} name={h && stay ? nameIn(h, stay, all) : l.t} sub={sub} soft={l.kind === 'included'} price={l.kind === 'included' ? l.people && l.price === 0 ? 'безкоштовно' : 'входить у ціну' : money(l.sum, cur)} />;
+export const Lines = ({ lines, cur, all, stay, hours = [] }) => <ul>{packed(lines).map((l, i) => {
+  const h = l.unit && all?.find(x => x.id === l.unit), e = explain(l, cur), name = h && stay ? nameIn(h, stay, all) : l.t, mine = l.whole ? [] : hours.filter(x => !x.whole && x.unit_id === l.unit && x.duration_min === Math.round(l.n * 60)), crowd = l.people && !(e.exact && l.people > 1) && cnt(l.people, 'людина', 'людини', 'людей'), timed = l.kind === 'hour' || l.people || l.unit && l.kind === 'included' && !l.whole;
+  const sub = e.when.length ? [...e.when, crowd, ...e.how].filter(Boolean) : l.at ? [at(l.at), l.staff].filter(Boolean).join(', ') : timed ? mine.length === l.x ? [crowd, ...mine.map(stretch)].filter(Boolean) : [crowd, `${String(l.n).replace('.', ',')} год`, l.x > 1 && cnt(l.x, 'раз', 'рази', 'разів')].filter(Boolean).join(', ') : [l.kind === 'season' && l.t, many(l) && many(l) + money(l.price, cur)].filter(Boolean);
+  return [<Row key={i} icon={h ? kindIcon(h) : (LINE[l.kind] ?? (l.kind === 'included' ? 'check' : 'plus')) || kindIcon(stay || 'home')} name={l.kind === 'season' ? 'Проживання' : name} sub={sub} soft={l.kind === 'included'} price={l.kind === 'included' ? l.people && l.price === 0 ? 'безкоштовно' : 'входить у ціну' : money(e.sum, cur)} />, e.fee > 0 && <Row key={i + 'f'} icon="broom" name={`Прибирання: ${name}`} sub={l.x > 1 ? `${l.x} × ${money(e.fee / l.x, cur)}` : null} price={money(e.fee, cur)} />];
 })}</ul>;
 /** Коротко під сумою: «2 ночі + прибирання 500 ₴» */
 export const brief = (r, n, cur) => { const c = r.lines?.find(l => l.kind === 'clean'), g = r.lines?.find(l => l.kind === 'guest'); return [nights(n), g && 'додаткові гості', c && 'прибирання ' + nb(money(c.sum, cur))].filter(Boolean).join(' + '); };

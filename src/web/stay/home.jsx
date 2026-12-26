@@ -5,7 +5,7 @@ import { EN, setLang } from '../lang.js'; import { nb, openNow, place } from '..
 import { ICONS } from '../../shared/icons.js'; import { AMEN, Feats, inPrice, kindIcon, nameIn, Near, Photos, Pic, brief, fits, rateIn, room, shortIn, why } from './kit.jsx'; import { HourRows, onlyDay, split, weekText } from './extras.jsx'; import { notNow } from './places.jsx';
 
 /** Шапка на всю ширину: логотип, назва, чи відчинено, мова, «Мої записи». Тло: фото закладу або квітка в його кольорі */
-export const Band = ({ biz, off }) => <header class="tm-h">{isPhoto(biz.cover) ? <Photo src={photoUrl(biz.cover)} /> : <Flower size={330} turn={18} />}
+export const Band = ({ biz, off }) => <header class="tm-h">{isPhoto(biz.cover) ? <Photo src={photoUrl(biz.cover)} /> : <Flower size={330} />}
   {biz.logo && <BizLogo biz={biz} s={76} class="hl" />}<div class="grow"><h1 class="tm-n">{biz.name}</h1>{place(biz) && <p class="sm" translate="no">{place(biz)}</p>}</div>
   <div class="tm-t">{(off || openNow(biz.hours, biz.tz)) && <p class="pill">{off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz)}</p>}<Call /><a class="pill" {...(EMBED ? { href: BASE + '#me', ...outside } : href(BASE + '#me'))}><Icon n="user" s={18} />Мої записи</a><button type="button" class="lang" lang={EN ? 'uk' : 'en'} aria-label={EN ? 'Українською' : 'In English'} onClick={() => setLang(EN ? 'uk' : 'en')}>{EN ? 'УКР' : 'EN'}</button></div></header>;
 

@@ -16,6 +16,11 @@ export default async t => {
     await save({ id: N, name: 'Сосна', guests: 5, rules: { pets: true }, amenities: ['net'] }); us = await units(); eq(us.filter(u => u.resource_id === H.resource_id).map(u => [u.name, u.guests, u.rules.pets, u.amenities[0], u.price]), [['Сосна', 5, true, 'net', 2000], ['Сосна', 5, true, 'net', 500]], 'спільне однакове, ціни різні');
     await save({ id: H.id, note: 'Біля озера', price: 600 }); us = await units(); eq(us.filter(u => u.resource_id === H.resource_id).map(u => [u.note, u.price]), [['Біля озера', 2000], ['Біля озера', 600]], 'і з боку годин');
     await err(save({ id: N, pair: { price: -1 } }), 'BAD_INPUT', 'погана ціна годин'); await err(save({ id: N, pair: { name: 'x', price: 1 } }), 'BAD_INPUT', 'назва лише спільна'); await err(save({ id: T.id, drop: true }), 'BAD_INPUT', 'останній спосіб не прибрати');
+    for (const x of ['cabin', 'flat', 'bed', 'bunk', 'dome', 'tent', 'sauna', 'tub', 'gazebo', 'pool', 'hall', 'studio', 'office', 'court', 'other']) {                                     // форма надсилає всі умови способу, навіть порожні
+      const nights = { price: 100, price_weekend: null, cleaning: 0, deposit: 0, extra_guest: 0, guests_in: 2, min_nights: 1, min_nights_weekend: 1, gap_min: 60, check_in: '14:00', check_out: '12:00' }, hrs = { price: 50, stay_price: null, day_price: null, price_weekend: null, cleaning: 0, min_hours: 1, max_hours: 8, gap_min: 60 };
+      for (const by of ['night', 'hour']) for (const both of [false, true]) { const own = by === 'night' ? nights : hrs, body = { kind: x, name: `Проба ${x}`, guests: 2, ...own, ...(both && { pair: by === 'night' ? hrs : nights }) }; const id = (await save({ ...body, by })).id; await save({ ...body, id }); await rpc(U, 'delete_unit', { p_id: id }); }
+    }
+    ok(true, 'кожен вид у кожному способі зберігається без змін');
     const p = await rpc(null, 'get_public_business', { p_slug: 'dim-hodyny' }); eq(p.units.filter(u => u.pair).length, 4, 'сторінка гостя знає про пару'); ok(p.units.every(u => !('door_code' in u)), 'без кодів');
   });
 
