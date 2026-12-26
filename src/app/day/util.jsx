@@ -159,6 +159,8 @@ export function TimeSheet({ value, date, today, onPick, onClose }) { const [t, s
 export function SlotPicker({ sig, load, value, onChange, date, setDate, closed, wait, min }) {
   const { today, now, cfg } = useApp(), max = addDays(today, 365), lo = min || today;
   const [from, setFrom] = useState(() => { const n = diffDays(today, date); return addDays(today, n - ((n % 7) + 7) % 7); }), [s, set] = useState({}), [sheet, open] = useState(), n = useRef(0), box = useRef({});
+  // День обрали ззовні (у сітці поруч): показуємо його тиждень
+  useEffect(() => { const k = diffDays(from, date); if (k < 0 || k > 6) setFrom(addDays(from, Math.floor(k / 7) * 7)); }, [date]);
   const run = async () => { const id = ++n.current, k = sig + from; if (!sig) return set({}); if (box.current[k]) return set({ d: box.current[k] }); set({ busy: true }); try { const d = await load(from, addDays(from, 6)); box.current[k] = d; if (id === n.current) set({ d }); } catch (e) { if (id === n.current) set({ e }); } };
   useEffect(() => { run(); }, [sig, from]);
   const pickDay = d => { setDate(d); if (value && value.local.slice(0, 10) !== d) onChange(null); const k = diffDays(from, d); if (k < 0 || k > 6) setFrom(addDays(from, Math.floor(k / 7) * 7)); };
