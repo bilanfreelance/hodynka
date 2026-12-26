@@ -58,7 +58,7 @@
 
 /* сьогодні */
 .desk .p-today .btn.s{max-width:360px}.desk .p-today .td-l+.btn{max-width:none}
-.td2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px;align-items:start}.td2>div>:first-child{margin-top:20px!important}.td-l{background:var(--card);border-radius:28px;padding:18px 20px 12px}.desk .p-today .td-l+.btn{background:var(--mut)}
+.td2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px;align-items:start}.td2>div>:first-child{margin-top:20px!important}.tiles+.td-l{margin-top:12px}.td-l{background:var(--card);border-radius:28px;padding:18px 20px 12px}.desk .p-today .td-l+.btn{background:var(--mut)}
 .desk .open>.p-today .td2{grid-template-columns:minmax(0,1fr)}@media(min-width:1700px){.desk .open>.p-today .td2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 
 /* клієнти: список | картка | запис */
