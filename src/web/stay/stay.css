@@ -83,3 +83,4 @@
 .scal .scr+.scr{margin-top:4px}
 .tm .hd .callb{display:none}
 .scal .sc.s>.on,.scal .sc.e>.on{background:none!important}.scal .sc.s:not(.e)::before{border-radius:18px 0 0 18px}.scal .sc.e:not(.s)::before{border-radius:0 18px 18px 0}.scal .sc.m:first-child::before,.scal .sc.e:first-child::before{border-top-left-radius:18px;border-bottom-left-radius:18px;left:2px}.scal .sc.m:last-child::before,.scal .sc.s:last-child::before{border-top-right-radius:18px;border-bottom-right-radius:18px;right:2px}.scal .sc:is(.s,.e)>.on b{font-weight:700}
+.tm-pl .chip[aria-pressed=true],.su-hr .chip[aria-pressed=true]{color:var(--ink);background:var(--lil2);box-shadow:inset 0 0 0 1.5px var(--vio)}

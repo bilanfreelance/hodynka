@@ -52,7 +52,7 @@ export function Actions({ a, u, onClose, deep, stuck }) {
   if (ask) return <Remove a={a} u={u} stuck={stuck} onClose={onClose} onHide={hide} onDone={deep || onClose} />;
   return <Sheet title={u.name} onClose={onClose}><div class="card b-list" style="padding:4px 16px">
     {!deep && <Go icon="edit" label="Змінити" sub="Ціна, фото, правила, як доїхати й зайти" onClick={() => { onClose(); a.go('place', { id: u.id }); }} />}
-    {!deep && u.access !== 'free' && <Go icon="coins" label="Змінити ціну" sub={`Зараз ${money(u.price, a.cfg.business.currency)} ${u.shared && u.ticket === 'day' ? 'за день' : PER[u.by]}`} onClick={() => setCost(u.price)} />}
+    {!deep && u.access !== 'free' && !(u.access === 'stay' && u.guest_free) && <Go icon="coins" label="Змінити ціну" sub={`Зараз ${money(u.price, a.cfg.business.currency)} ${u.ticket === 'day' ? u.shared ? 'за день' : 'за добу' : PER[u.by]}`} onClick={() => setCost(u.price)} />}
     <Go icon="copy" label="Створити схоже" sub="Те саме, лише з іншою назвою" onClick={() => { onClose(); a.go('place', { from: u.id }, { replace: !!deep }); }} />
     {!deep && <Go icon={u.hidden ? 'check' : 'lock'} label={u.hidden ? 'Показати гостям' : 'Сховати від гостей'} sub={u.hidden ? 'Знову можна буде бронювати' : 'Нових бронювань не буде, наявні залишаться'} onClick={hide} />}
     <Go icon="trash" label="Видалити" sub="Назавжди" onClick={() => set(true)} /></div></Sheet>;
