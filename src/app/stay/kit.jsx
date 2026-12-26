@@ -9,7 +9,7 @@ export const KINDS = {
   bed: ['bed', 'night', 'bed', 'Кімната', 'Номер у готелі чи садибі', 'Номер', 2], bunk: ['bunk', 'night', 'bunk', 'Ліжко в хостелі', 'Кожне бронюють окремо', 'Ліжко', 1],
   dome: ['dome', 'night', 'dome', 'Купол', 'Глемпінг', 'Купол', 2], tent: ['tent', 'night', 'tent', 'Намет', 'Або ділянка в кемпінгу', 'Намет', 2],
   sauna: ['sauna', 'hour', 'sauna', 'Сауна', 'Або баня', 'Сауна', 6], tub: ['tub', 'hour', 'tub', 'Чан', 'Купіль просто неба', 'Чан', 6],
-  gazebo: ['gazebo', 'hour', 'gazebo', 'Альтанка', 'Для відпочинку й мангалу', 'Альтанка', 10], pool: ['pool', 'hour', 'pool', 'Басейн', 'На компанію', 'Басейн', 10],
+  gazebo: ['gazebo', 'hour', 'gazebo', 'Альтанка', 'Для відпочинку й мангалу', 'Альтанка', 10], pool: ['pool', 'hour', 'pool', 'Басейн', 'На компанію або для всіх', 'Басейн', 10],
   hall: ['hall', 'hour', 'hall', 'Зал', 'Танці, свята, події', 'Зал', 20], studio: ['studio', 'hour', 'studio', 'Студія', 'Фото, звук, творчість', 'Студія', 6],
   office: ['office', 'hour', 'door', 'Кабінет', 'Прийом, зустрічі, робота', 'Кабінет', 3], court: ['court', 'hour', 'court', 'Корт', 'Теніс, падел, майданчик', 'Корт', 4],
   other: ['other', 'night', 'home', 'Інше', 'Усе, що здаєш в оренду', 'Обʼєкт', 2],
@@ -22,8 +22,17 @@ export const toneOf = u => TONE[Object.keys(KINDS).indexOf(kindOf(u)) % 3];
 export const PER = { night: 'за ніч', hour: 'за годину' };
 export const BY = { night: 'Подобово', hour: 'Погодинно' };
 
-export const AMENITIES = [['net', 'Wi-Fi'], ['parking', 'Парковка'], ['pot', 'Кухня'], ['shower', 'Душ'], ['flame', 'Камін'], ['grill', 'Мангал'], ['snow', 'Кондиціонер'], ['tv', 'Телевізор'], ['washer', 'Пральна'], ['view', 'Краєвид'], ['pool', 'Басейн'], ['tree', 'Зелений двір']];
-export const RULES = [['pets', 'paw', 'З тваринами'], ['kids', 'kid', 'З дітьми'], ['smoking', 'smoke', 'Курити'], ['party', 'music', 'Вечірки']];
+export const AMENITIES = [['net', 'Wi-Fi'], ['parking', 'Парковка'], ['pot', 'Кухня'], ['shower', 'Душ'], ['flame', 'Камін'], ['grill', 'Мангал'], ['snow', 'Кондиціонер'], ['tv', 'Телевізор'], ['washer', 'Пральна'], ['view', 'Краєвид'], ['pool', 'Басейн'], ['tree', 'Зелений двір'], ['heat', 'Підігрів'], ['lounger', 'Лежаки'], ['towel', 'Рушники'], ['cup', 'Чай і кава'], ['music', 'Музика'], ['wc', 'Туалет']];
+const HOME = ['net', 'parking', 'pot', 'shower', 'wc', 'flame', 'grill', 'snow', 'tv', 'washer', 'view', 'pool', 'tree'], ROOM = ['net', 'parking', 'wc', 'snow', 'heat', 'tv', 'music', 'shower', 'cup'];
+const HAS = { tent: ['parking', 'shower', 'wc', 'grill', 'flame', 'net', 'view', 'pot', 'pool', 'tree'], pool: ['heat', 'lounger', 'shower', 'towel', 'wc', 'cup', 'music', 'parking', 'view'], sauna: ['shower', 'towel', 'wc', 'cup', 'flame', 'pool', 'music', 'net', 'parking'], tub: ['heat', 'towel', 'shower', 'wc', 'cup', 'view', 'music', 'tree', 'parking'], gazebo: ['grill', 'flame', 'wc', 'parking', 'music', 'net', 'pot', 'view', 'tree'], hall: ROOM, studio: ROOM, office: ROOM, court: ROOM };
+/** Що може бути в обʼєкті цього виду: басейну не пропонуємо басейн. Уже позначене лишаємо на видноті */
+export const amenitiesOf = (k, on = []) => { const l = HAS[k] || HOME; return AMENITIES.filter(([x]) => l.includes(x) || on.includes(x)).sort((a, b) => (l.indexOf(a[0]) + 99) % 99 - (l.indexOf(b[0]) + 99) % 99); };
+/** Види, які бувають спільними: приходять різні люди, кожен по квитку */
+export const SHARE = ['pool', 'sauna', 'other'];
+export const MANY = { cabin: 'Будиночки', flat: 'Квартири', bed: 'Номери', bunk: 'Ліжка', dome: 'Куполи', tent: 'Намети', sauna: 'Сауни', tub: 'Чани', gazebo: 'Альтанки', pool: 'Басейни', hall: 'Зали', studio: 'Студії', office: 'Кабінети', court: 'Корти', other: 'Інше' };
+/** Обʼєкти за видами, у тому порядку, у якому вони стоять */
+export const byKind = l => { const m = new Map(); l.forEach(u => { const k = kindOf(u); m.has(k) ? m.get(k).push(u) : m.set(k, [u]); }); return [...m]; };
+export const RULES = [['pets', 'paw', 'З тваринами'], ['kids', 'kid', 'З дітьми'], ['smoking', 'smoke', 'Курити'], ['party', 'music', 'Вечірки'], ['drinks', 'cup', 'Алкоголь']];
 
 export const nights = n => cnt(n, 'ніч', 'ночі', 'ночей'), people = n => cnt(n, 'гість', 'гості', 'гостей'), upTo = n => `до ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'гостя' : 'гостей'}`, places = n => cnt(n, 'обʼєкт', 'обʼєкти', 'обʼєктів');
 export const sign = (cur = 'UAH') => money(0, cur).split(/[\s\u00a0]/).pop();
