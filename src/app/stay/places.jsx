@@ -2,7 +2,7 @@
 import './places.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Screen } from '../frame.jsx'; import { Btn, Empty, Field, Icon, Round, Segmented, Sheet, Spin, cx, toast, useBack } from '../../shared/ui.jsx';
-import { ApiError, files } from '../../shared/api.js'; import { photoUrl } from '../../shared/config.js'; import { cnt, dur, hm, mins, money } from '../../shared/dates.js'; import { shrink } from '../../shared/photo.jsx';
+import { ApiError, files } from '../../shared/api.js'; import { photoUrl } from '../../shared/config.js'; import { cnt, dur, hm, mins, money, wd } from '../../shared/dates.js'; import { shrink } from '../../shared/photo.jsx';
 import { AddBtn, Confirm, DurChips, Go, Sec, Switch, Times, attempt, fresh, oops, rpc, say, useGuard, useLive, usePick, weekDay, withCfg } from '../biz/lib.jsx'; import { BigPrice, Fold } from '../biz/services.jsx';
 import { AMENITIES, BY, Chips, KINDS, PER, RULES, Step, Sum, TONE, UnitPic, iconOf, keysBy, kindOf, lastNo, nextName, nights, places, sign, stemOf, upTo, uuid, wrong } from './kit.jsx'; import { objectOf, objectsOf, unitsOf } from './tidy.js'; import { DaySheet, Week, dayText } from '../biz/schedule.jsx';
 import { EXTRAS } from './extras.jsx';
@@ -107,6 +107,12 @@ function Form({ a, src, copy, k, onKinds }) {
   const up = x => setF(o => ({ ...o, ...x })), un = x => setF(o => ({ ...o, n: { ...o.n, ...x } })), uh = x => setF(o => ({ ...o, h: { ...o.h, ...x } })), dirty = !ok && JSON.stringify(f) !== JSON.stringify(init), [leave, guard] = useGuard(dirty); useBack(() => onKinds(), !!onKinds && !dirty);
   const night = f.how !== 'hour', hour = f.how !== 'night', both = night && hour, { n, h } = f, stem = stemOf(f.name), from = lastNo(units, stem), u = { ...(src || {}), kind: f.kind, photos: f.photos }, extra = N(n.extra_guest) || 0, turn = mins(n.check_in) - mins(n.check_out);
   const E = { name: !f.name.trim() && 'Впиши назву', price: night && n.price === '' && 'Впиши ціну за ніч. Якщо безкоштовно, постав 0', hprice: hour && h.price === '' && 'Впиши ціну за годину. Якщо безкоштовно, постав 0', link: f.link.trim() && !LINK.test(f.link.trim()) && 'Посилання не схоже на справжнє. Скопіюй його ще раз або впиши @назву з Instagram' }, bad = x => tried && E[x];
+  /** Інший вид. Новому обʼєкту міняємо й звичне для виду (як здаєш, назва, гості, години), але лише те, чого власник не чіпав. У збереженого лишаємо все як є */
+  const toKind = x => setF(o => {
+    if (old || x === o.kind) return { ...o, kind: x };
+    const A = KINDS[o.kind], B = KINDS[x], g = o.guests === A[6] ? B[6] : o.guests, was = hourOf(null, o.kind), std = hourOf(null, x), T = ['min_hours', 'max_hours', 'gap_min'];
+    return { ...o, kind: x, how: o.how === A[1] ? B[1] : o.how, name: stemOf(o.name) === A[5] ? nextName(units, B[5]) : o.name, guests: g, n: { ...o.n, guests_in: Math.min(o.n.guests_in, g) }, h: T.every(t => o.h[t] === was[t]) ? { ...o.h, ...Object.fromEntries(T.map(t => [t, std[t]])) } : o.h };
+  });
   const pics = usePhotos(a, f.photos, x => up({ photos: x }), setBusy);
   const save = async () => {
     if (busy) return toast('Зачекай, фото ще завантажується'); if (wrong(E, setTried)) return;
@@ -124,6 +130,7 @@ function Form({ a, src, copy, k, onKinds }) {
   const guide = join(tag(f.arrival.trim(), 'дорога'), tag(f.door_code.trim(), 'код дверей'), tag(f.wifi_name.trim() || f.wifi_pass.trim(), 'Wi-Fi')), cap = s => s && s[0].toUpperCase() + s.slice(1), ban = join(tag(!f.rules.kids, 'без дітей'), tag(f.rules.pets, 'можна з тваринами'), tag(f.rules.quiet, `тиша з ${f.rules.quiet}`));
   const Gap = ({ v, quick, text, set }) => <><h3 class="pl-h">Перерва після гостей</h3><DurChips label="Перерва після гостей" value={v} zero zeroText="Без перерви" max={24} quick={quick} onChange={set} /><p class="sm dim pl-p">{text}</p></>;
   return <Screen title={old ? KINDS[f.kind][3] : copy ? 'Створити схоже' : `Нове: ${KINDS[f.kind][3].toLowerCase()}`} back={dirty || !onKinds ? leave : onKinds} class="b-scr1 ln" right={old && <Round icon="more" s={20} label="Дії" onClick={() => dirty ? toast('Спершу збережи зміни') : setAct(true)} />} bar={<Btn style="width:100%" onClick={save}>{old ? 'Зберегти' : f.count > 1 ? `Додати ${places(f.count)}` : 'Додати'}</Btn>}>{pics.input}
+    <div class="card b-list" style="margin-bottom:8px;padding:4px 16px"><Go icon={KINDS[f.kind][2]} label={KINDS[f.kind][3]} sub="Що здаєш. Натисни, щоб змінити" onClick={() => setKinds(true)} /></div>
     <section class="sv-v" aria-label="Так побачать гості"><span class="xs">Так побачать гості</span><div><UnitPic u={u} s={60} /><span class="grow"><span class={cx('t2', !f.name.trim() && 'dim')} style="display:block;overflow-wrap:anywhere">{f.name.trim() || 'Назва'}</span><span class="sm dim" style="display:block;margin-top:2px">{upTo(f.guests)}</span></span><span class="pl-pr">{[night && [n.price, 'за ніч'], hour && [h.price, 'за годину']].filter(Boolean).map(([v, t]) => <><b class={v === '' ? 'dim' : undefined}>{v === '' ? 'Ціна' : money(+v, cur)}</b><span class="xs dim">{t}</span></>)}</span></div></section>
     {f.hidden && <p class="b-note" style="margin-top:8px"><b style="font-weight:600">Приховано.</b> Гості цього не бачать. Увімкни «Показувати гостям» унизу, коли все готово.</p>}
     {copy && <p class="b-note" style="margin-top:8px">Усе скопійовано з «{src.name}», крім коду дверей{src.map ? ' і точки на карті' : ''}. Зміни, що треба.</p>}
@@ -159,10 +166,10 @@ function Form({ a, src, copy, k, onKinds }) {
         <h3 class="pl-h">За 24 години до початку й до самого кінця</h3><div class="col g8"><Field label="Код дверей або де ключ" value={f.door_code} maxLength={60} autocomplete="off" placeholder="Наприклад, 4711#" onInput={v => up({ door_code: v })} /><Field label="Назва Wi-Fi" value={f.wifi_name} maxLength={60} autoCapitalize="none" autocomplete="off" onInput={v => up({ wifi_name: v })} /><Field label="Пароль Wi-Fi" value={f.wifi_pass} maxLength={100} autoCapitalize="none" autoCorrect="off" autocomplete="off" spellcheck={false} onInput={v => up({ wifi_pass: v })} /></div>
         <p class="sm dim pl-p">Якщо гість ще не вніс передоплату або скасував бронювання, він нічого з цього не побачить. Твоя команда бачить усе завжди.</p></Fold>
     </div>
-    <div class="card b-list" style="margin-top:8px;padding:4px 16px"><Switch label="Показувати гостям" sub={f.hidden ? 'Приховано. Бронювання додаєш лише ти й команда' : 'Гості бачать і бронюють самі'} checked={!f.hidden} onChange={v => up({ hidden: !v })} />{(old || copy) && <Go icon={KINDS[f.kind][2]} label={KINDS[f.kind][3]} sub="Змінити вид" onClick={() => setKinds(true)} />}</div>
+    <div class="card b-list" style="margin-top:8px;padding:4px 16px"><Switch label="Показувати гостям" sub={f.hidden ? 'Приховано. Бронювання додаєш лише ти й команда' : 'Гості бачать і бронюють самі'} checked={!f.hidden} onChange={v => up({ hidden: !v })} /></div>
     {old && <p class="sm dim" style="margin:14px 16px 0;line-height:20px">Нові ціни й умови діють для нових бронювань. Уже оформлені не зміняться.</p>}
     {guard}{act && <Actions a={a} u={old} deep={() => toList(a)} onClose={() => setAct(false)} />}
-    {kinds && <Sheet title="Вид" sub="Від нього залежить лише іконка й група в списку" onClose={() => setKinds(false)}><KindGrid on={f.kind} onPick={x => { up({ kind: x }); setKinds(false); }} /></Sheet>}
+    {kinds && <Sheet title="Що здаєш?" sub={old ? 'Зміниться лише іконка. Ціни й умови лишаться' : 'Звичні назву й спосіб здачі підставимо самі'} onClose={() => setKinds(false)}><KindGrid on={f.kind} onPick={x => { toKind(x); setKinds(false); }} /></Sheet>}
   </Screen>;
 }
 
