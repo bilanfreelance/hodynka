@@ -11,6 +11,11 @@ export const useWide = q => { const [w, set] = useState(() => matchMedia(q).matc
 /** Час на годиннику закладу; оновлюється при поверненні на вкладку */
 export const useNow = tz => { const [n, set] = useState(() => nowIn(tz)); useEffect(() => { const f = () => set(nowIn(tz)); f(); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [tz]); return n; };
 
+/** Скільки лишилося до заїзду чи візиту: слова й скільки пелюсток уже розкрито (в останній день розкриті всі) */
+export const countdown = (start, now, stay) => {
+  const d = diffDays(now.slice(0, 10), start.slice(0, 10)), m = mins(start.slice(11, 16)) - mins(now.slice(11, 16)); if (d < 0 || !d && m <= 0) return null;
+  return { open: Math.max(2, 12 - d), text: d > 1 ? `${stay ? 'До заїзду' : 'До візиту'} ${cnt(d, 'день', 'дні', 'днів')}` : d ? stay ? 'Заїзд завтра' : 'Візит завтра' : `${stay ? 'Заїзд' : 'Візит'} через ${len(m)}` };
+};
 export const Title = ({ children, class: c, focus }) => { const r = useRef(); useEffect(() => { if (focus) r.current?.focus({ preventScroll: true }); }, []); return <h1 ref={r} tabIndex={-1} class={c || 'h2'}>{children}</h1>; };
 /** «2 з 4» → скільки пелюсток уже розкрито: квітка розцвітає разом із бронюванням */
 export const petals = c => { const [a, z] = String(c).match(/\d+/g) || [1, 1]; return Math.round(a / z * 11); };

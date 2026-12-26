@@ -16,9 +16,9 @@ function Chosen({ list, ...p }) {
 }
 /** Один погодинний обʼєкт у картці житла: назва, ціна, одна кнопка й обраний час. bad(x): чому цей час не підходить */
 export function HourRow({ biz, h, u, mine, add, drop, bad }) {
-  const cur = biz.currency, inc = inPrice(h, u), name = nameIn(h, u, biz.units), day = onlyDay(h), wk = inc && h.shared && weekText(h, biz);
+  const cur = biz.currency, inc = inPrice(h, u), name = nameIn(h, u, biz.units), day = onlyDay(h), wk = inc && h.shared && weekText(h, biz), beds = inc && h.loungers > 0 && h.lounger_price > 0;
   return <div class={cx('ex-h', inc && 'gift')}><div class="ex-r"><span class="su-ci"><Icon n={kindIcon(h)} s={20} /></span><span class="grow"><b class="t2">{name}</b><span class="sm dim">{inc ? h.shared ? 'Входить у проживання' : 'Входить у ціну' : rateIn(h, u, cur)}</span>{wk && <span class="sm dim">{wk}</span>}{inc && h.loungers > 0 && <span class="sm dim">{h.lounger_price > 0 ? `Лежаки: ${nb(money(h.lounger_price, cur))} за кожен` : 'Лежаки безкоштовно'}</span>}</span>
-    {inc ? <Icon n="check" s={20} class="ex-ok" /> : <button type="button" class="chip" aria-label={`${name}: ${day ? mine.length ? 'додано, прибрати' : 'додати' : 'обрати час'}`} aria-pressed={day ? mine.length > 0 : undefined} onClick={() => add(h)}><Icon n={day ? mine.length ? 'check' : 'plus' : 'clock'} s={18} />{day ? mine.length ? 'Додано' : 'Додати' : mine.length ? 'Ще час' : 'Обрати час'}</button>}</div>
+    {beds ? <button type="button" class="chip" aria-label={`${name}: обрати лежаки`} onClick={() => add(h)}><Icon n="plus" s={18} />{mine.length ? 'Ще лежаки' : 'Взяти лежаки'}</button> : inc ? <Icon n="check" s={20} class="ex-ok" /> : <button type="button" class="chip" aria-label={`${name}: ${day ? mine.length ? 'додано, прибрати' : 'додати' : 'обрати час'}`} aria-pressed={day ? mine.length > 0 : undefined} onClick={() => add(h)}><Icon n={day ? mine.length ? 'check' : 'plus' : 'clock'} s={18} />{day ? mine.length ? 'Додано' : 'Додати' : mine.length ? 'Ще час' : 'Обрати час'}</button>}</div>
     <Chosen list={mine} name={name} drop={drop} bad={bad} /></div>;
 }
 /** Свій чан першим, далі спільне, що входить у проживання */

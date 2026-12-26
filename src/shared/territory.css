@@ -39,3 +39,5 @@
 .tr-pin.pale:not(.on) .tr-dot{background:var(--mut);color:var(--ink2);box-shadow:none}.tr-pin.pale:not(.on) .tr-dot svg{opacity:.6}.tr-pin.pale:not(.on) .tr-tag{background:var(--mut);color:var(--ink2);box-shadow:none}
 /* обране місце мʼяко відгукується */
 .tr-pin.on .tr-dot{animation:tr-pop .32s var(--ez)}@keyframes tr-pop{40%{transform:scale(1.14)}}
+
+.tr-ring{position:absolute;inset:-5px;width:calc(100% + 10px);height:calc(100% + 10px);transform:rotate(-90deg);z-index:1;pointer-events:none}.tr-ring circle{fill:none;stroke:var(--card);stroke-width:7}.tr-ring circle+circle{stroke:var(--vio);stroke-linecap:round;transition:stroke-dasharray .8s var(--ez)}.s-out .tr-ring circle+circle{stroke:#C9A400}

@@ -1,7 +1,7 @@
 // Крок «Ваше проживання»: про місце, пакети, додаткові послуги, сауна чи чан на годину. Ціну щоразу рахує база
 import { useMemo, useState } from 'preact/hooks';
 import { ICONS } from '../../shared/icons.js'; import { Btn, Icon, Round, Segmented, Sheet, Skeleton, cx } from '../../shared/ui.jsx'; import { addDays, cnt, diffDays, dayNum, dur as len, full, money, wd, WD } from '../../shared/dates.js';
-import { errVy, nb, range, useSlots } from '../lib.js'; import { Count, AMEN, Crowd, freeFor, isDay, nameIn, rateIn, room, Fields, Near, Photos, Pic, at, cancelText, fits, plus, rulesOf, why } from './kit.jsx'; import { HourRows, Services, split } from './extras.jsx';
+import { errVy, nb, range, useSlots } from '../lib.js'; import { Count, AMEN, Crowd, freeFor, isDay, nameIn, rateIn, room, Fields, Near, Photos, Pic, arriveText, at, cancelText, fits, plus, rulesOf, why } from './kit.jsx'; import { HourRows, Services, split } from './extras.jsx';
 
 import { HowLong } from '../parts.jsx'; import { daily, dayPrice, hourPrice, hourly } from '../../shared/territory-groups.js'; import { perPiece, pieces } from '../../shared/piece.js'; import { MEALS, MealDays, chosen, mealDays, portions } from '../../shared/meals.jsx';
 const PER = { once: '', night: ' за добу', guest: ' з гостя', guest_night: ' з гостя за добу' };
@@ -12,7 +12,7 @@ const ico = n => ICONS[n] ? n : 'sparkle';
 
 export const Rules = ({ u }) => <ul class="su-r">{rulesOf(u).map(([i, t, ok]) => <li key={i} class={ok ? '' : 'no'}><Icon n={i} s={20} />{t}</li>)}</ul>;
 /** Умови одним списком: у картці місця й у шторці «правила проживання» */
-export const Terms = ({ u, q, now, cur }) => <dl class="su-d"><div><Icon n="key" /><dt>Заїзд</dt><dd>з {q?.check_in || u.check_in}</dd></div><div><Icon n="door" /><dt>Виїзд</dt><dd>до {q?.check_out || u.check_out}</dd></div>
+export const Terms = ({ u, q, now, cur }) => <dl class="su-d"><div><Icon n="key" /><dt>Заїзд</dt><dd>{q?.from === now.slice(0, 10) ? arriveText(now.slice(0, 10), q.check_in, now, q.ready).replace('Заїзд с', 'С') : <>з {q?.check_in || u.check_in}</>}</dd></div><div><Icon n="door" /><dt>Виїзд</dt><dd>до {q?.check_out || u.check_out}</dd></div>
   <div><Icon n="repeat" /><dt>Змінити чи скасувати</dt><dd>{q ? cancelText(q.cancel_until, now) : 'за правилами закладу'}</dd></div>{(q?.deposit ?? u.deposit) > 0 && <div><Icon n="lock" /><dt>Застава</dt><dd>{money(q?.deposit ?? u.deposit, cur)}<small>Не входить у суму. Повертають після виїзду, якщо все ціле</small></dd></div>}</dl>;
 /** all: [{u, q}], у кожного будиночка свої правила */
 export const RulesSheet = ({ all, now, cur, biz, onClose }) => <Sheet title="Правила проживання" sub={all.length === 1 ? all[0].u.name : null} onClose={onClose}>{all.map(({ u, q }) => <section key={u.id} style={all.length > 1 ? 'margin-bottom:20px' : null}>{all.length > 1 && <h3 class="t1" style="margin:0 4px 8px">{u.name}</h3>}<Terms u={u} q={q} now={now} cur={cur} /><Rules u={u} /></section>)}{all.some(x => x.q?.prepay) && <p class="p dim" style="margin-top:16px">Щоб підтвердити бронювання, треба сплатити {money(all.reduce((s, x) => s + (x.q?.prepay?.amount || 0), 0), cur)} онлайн.</p>}{biz.phone && <p class="p dim" style="margin-top:12px">Маєте питання? Зателефонуйте в заклад: <a class="lnk" href={'tel:' + biz.phone}>{nb(biz.phone)}</a></p>}</Sheet>;
@@ -43,7 +43,7 @@ function Meals({ list, cur, adds, set, inPack, guests, from, to }) {
 /** Час сауни, чана чи послуги в межах проживання. svc: послуга замість обʼєкта. Живуть довше: той самий час можна одразу взяти й в інші дні */
 export function HourSheet({ biz, h: unit, svc, w, picks, taken = [], left = 0, add, onClose, guests = 1, stay }) {
   const h = svc ? { id: svc.id, service_id: svc.id, gap_min: 0, cleaning: 0 } : unit, both = !svc && hourly(h) && daily(h), [way, setWay] = useState('hour'), cur = biz.currency, today = w.today, nightsN = diffDays(w.from, w.to), name = svc ? svc.name : nameIn(h, stay, biz.units);
-  const whole = !svc && isDay(h), free = svc ? svc.stay_free : stay && freeFor(h, stay), [mob, setMob] = useState({ p: Math.min(guests, h.crowd || guests), b: 0 }), crowd = h.shared ? { people: mob.p, beds: mob.b } : {};
+  const whole = !svc && isDay(h), free = svc ? svc.stay_free : stay && freeFor(h, stay), [mob, setMob] = useState({ p: Math.min(guests, h.crowd || guests), b: free && h.loungers > 0 && h.lounger_price > 0 ? 1 : 0 }), crowd = h.shared ? { people: mob.p, beds: mob.b } : {};
   const s = !svc && biz.services.find(x => x.id === h.service_id), r = svc ? { min: svc.duration_min, max: svc.duration_min, step: 60 } : s && range(s) || { min: h.min_hours * 60, max: h.max_hours * 60, step: 60 };
   const [m, setM] = useState(Math.min(r.max, Math.max(r.min, left || r.min))), ds = useMemo(() => Array.from({ length: Math.min(60, nightsN + 1) }, (_, i) => addDays(w.from, i)), [w.from, w.to]);
   const [day, setDay] = useState(null), [slot, setSlot] = useState(null), [more, setMore] = useState([]), sl = useSlots({ p_business_id: biz.id, p_items: [{ service_id: h.service_id, in_stay: true, ...(whole || svc ? {} : { duration_min: m }), ...crowd }] }, today, w.to);
@@ -60,7 +60,7 @@ export function HourSheet({ biz, h: unit, svc, w, picks, taken = [], left = 0, a
     {day1 ? <p class="p" style="padding:4px 4px 12px">{`Лише ваш на весь час проживання: ${cnt(nightsN, 'доба', 'доби', 'діб')} по ${nb(money(dayPrice(h), cur))}. Час обирати не треба.`}</p> : <>
     {left > 0 && <p class="note warn" style="margin-bottom:12px"><Icon n="gift" s={20} /><span>У ваш пакет уже входить {nb(len(left))}. Довше можна з доплатою.</span></p>}
     {h.shared && <Crowd u={h} v={mob} set={x => { setMob(x); setSlot(null); }} cur={cur} max={guests} />}
-    {!whole && r.max > r.min && <HowLong r={r} value={m} set={x => { setM(x); setSlot(null); }} price={x => left > 0 ? null : free ? '0 ₴' : nb(money(priceOf(x), cur))} />}
+    {!whole && r.max > r.min && <HowLong r={r} value={m} set={x => { setM(x); setSlot(null); }} price={x => left > 0 ? null : free ? nb(money(mob.b * (h?.lounger_price || 0), cur)) : nb(money(priceOf(x), cur))} />}
     <div class="su-days" role="group" aria-label="День">{ds.map(d => { const q = of(d); return <button type="button" key={d} class={cx(!q.busy && !q.e && !q.list.length && 'none')} aria-label={full(d)} aria-pressed={d === auto} onClick={() => { setDay(d); setSlot(null); setMore([]); }}><small>{WD[wd(d) - 1]}</small><b>{dayNum(d)}</b></button>; })}</div>
     <h3 class="t2" style="margin:16px 4px 10px">{full(auto)}</h3>
     {x.e ? <p class="err" role="alert">{errVy(x.e)}. <button type="button" class="lnk" onClick={sl.retry}>Спробувати ще</button></p> : x.busy || wait ? <Skeleton h={48} n={2} /> : x.list.length ? <div class={cx('times', whole && 'whole')}>{x.list.map(t => <button type="button" key={t.at} aria-pressed={slot?.at === t.at} onClick={() => pick(t)}>{whole ? `${t.local.slice(11, 16)} – ${plus(t.local, lenOf(t)).slice(11, 16)}` : t.local.slice(11, 16)}</button>)}</div>

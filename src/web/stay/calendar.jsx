@@ -1,6 +1,6 @@
 // Календар проживання: приїзд і виїзд, зайняті ночі, ціна ночі. Рядок бази = ніч, що починається цього дня; виїхати можна й у зайнятий день
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Btn, Icon, Round, Sheet, cx } from '../../shared/ui.jsx'; import { addDays, addMonths, dayNum, daysInMonth, diffDays, dm, full, money, monthTitle, wd, WD, WDF } from '../../shared/dates.js';
+import { Btn, Icon, Round, Sheet, buzz, cx } from '../../shared/ui.jsx'; import { addDays, addMonths, dayNum, daysInMonth, diffDays, dm, full, money, monthTitle, wd, WD, WDF } from '../../shared/dates.js';
 import { call, span } from '../lib.js'; import { useWide } from '../parts.jsx'; import { errStay, nights } from './kit.jsx';
 
 const box = new Map(), FRESH = 60000, month0 = d => d.slice(0, 8) + '01';
@@ -31,7 +31,7 @@ export function RangeCal({ days, from, to, set, today, last, cur, any, one }) {
   const out = d => open && d > from && clear(days, from, d), past = d => d < today || d > last && !out(d), ok = d => !past(d) && days.day(d)?.free !== false;
   const pick = d => {
     setAt(d); setNote('');
-    if (!open || d <= from || !out(d)) { if (!ok(d)) return !past(d) && setNote(open && d > from ? 'Між цими датами є зайнята ніч. Оберіть раніший день виїзду' : 'Ця ніч уже зайнята. Оберіть інший день'); return set(open && d === from ? null : d, null); }
+    if (!open || d <= from || !out(d)) { if (!ok(d)) return !past(d) && (buzz('no'), setNote(open && d > from ? 'Між цими датами є зайнята ніч. Оберіть раніший день виїзду' : 'Ця ніч уже зайнята. Оберіть інший день')); return set(open && d === from ? null : d, null); }
     const n = diffDays(from, d), need = least(days, from, d); if (n < need) return setNote(`На ці дати потрібно щонайменше ${nights(need)}`);
     set(from, d);
   };

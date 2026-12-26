@@ -39,6 +39,14 @@ export const rulesOf = u => { const r = u.rules || {}; return [['paw', r.pets ? 
 export const wdShort = d => WDF[wd(d) - 1].toLowerCase();
 /** «9 січня о 14:00» із місцевого часу */
 export const at = l => `${dm(l)} о\u00a0${l.slice(11, 16)}`;
+/** Заїзд словами. Сьогодні ввечері «з 14:00» збиває з пантелику, тому кажемо, що можна будь-коли, а «вже зараз» лише коли житло прибране */
+export const arriveText = (from, ci, now, ready) => from !== now.slice(0, 10) ? `Заїзд з ${ci}` : now.slice(11, 16) < ci ? `Заїзд сьогодні, будь-коли після ${ci}` : ready === false ? 'Заїзд сьогодні. Зараз тут ще прибирають, точний час підкаже заклад' : 'Заїзд сьогодні, можна вже зараз';
+/** О котрій приблизно приїдуть: лише для заїзду сьогодні. Години від найближчої й до півночі */
+export function ArriveAt({ now, ci, value, set }) {
+  const from = Math.max(mins(ci), Math.ceil((mins(now.slice(11, 16)) + 15) / 30) * 30), l = Array.from({ length: 48 }, (_, i) => from + i * (i < 4 ? 30 : 60) - (i < 4 ? 0 : 120)).filter(m => m < 1440).map(m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  if (!l.length) return null;
+  return <section class="su-arv" aria-label="Коли вас чекати"><h2 class="t1">О котрій вас чекати?</h2><p class="sm dim">Приблизно, щоб вас зустріли. Можна пропустити.</p><div class="su-arc" role="group" aria-label="Година приїзду">{l.map(t => <button type="button" class="chip" key={t} aria-pressed={value === t} onClick={() => set(value === t ? null : t)}>{t}</button>)}</div></section>;
+}
 export const cancelText = (until, now) => !until || until.slice(0, 16) <= now ? 'Лише через заклад' : 'Самостійно до ' + at(until);
 export const plus = (local, min) => { const m = mins(local) + min; return addDays(local.slice(0, 10), Math.floor(m / 1440)) + `T${String(Math.floor(m % 1440 / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 

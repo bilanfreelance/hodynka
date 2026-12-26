@@ -1,6 +1,6 @@
 import { Fragment } from 'preact'; import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { rpc, uid, getSession, sendCode, store, verifyCode } from '../shared/api.js';
-import { Btn, Face, Icon, Lily, Round, Segmented, Sheet, Skeleton, cx, Empty } from '../shared/ui.jsx';
+import { Btn, Face, Icon, Lily, Round, Segmented, Sheet, Skeleton, buzz, cx, Empty } from '../shared/ui.jsx';
 import { addDays, cnt, dm, full, money, dur as len, nowIn, WDF, wd } from '../shared/dates.js';
 import { able, bookUrl, call, copy, doers, durOf, EMBED, errVy, fromPrice, gcal, go, href, levelName, mailErr, nb, outside, phoneErr, phoneFull, phoneParse, range, remember, route, saveIcs, savedNext, tell, useBiz, useSlots, varies, visitUrl, BASE } from './lib.js';
 import { Flower, Photo, coverClass, isPhoto, photoUrl } from '../shared/photo.jsx';
@@ -140,7 +140,7 @@ function Summary({ biz, slot, pick, list, dir, fee = () => 0, cost, whole, who, 
 }
 
 /** stay (лише проживання): {p, fail(e), agree}: замість create_booking викликаємо create_stay */
-export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pin, dir, finish, lost, reload, drop, stay, rent, cls, top, note, crew }) {
+export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pin, dir, finish, lost, reload, drop, stay, rent, cls, top, note, crew, ask: extra }) {
   const [tried, setTried] = useState(false), [err, setErr] = useState(null), [price, setPrice] = useState(null), key = useRef({}), busy = useRef(false), need = biz.contact_required, by = need === 'any' ? f.by : need, [ask, setAsk] = useState(false), trap = useRef();
   // Заклад увімкнув підтвердження пошти: спершу код із листа, потім запис. Хто вже ввійшов, код не вводить
   const [must, setMust] = useState(false), prove = (biz.verify || must) && !(acct && getSession()), mailMust = prove && !getSession();
@@ -168,7 +168,7 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
       spent(); finish(v);
     } catch (e) {
       if ((stay || cls)?.fail(e)) return;
-      if (TIME_ERR.includes(e.code)) { drop(); lost(2, errVy(e) + '. Оберіть, будь ласка, інший: ваші контакти збережено.'); }
+      if (TIME_ERR.includes(e.code)) { buzz('no'); drop(); lost(2, errVy(e) + '. Оберіть, будь ласка, інший: ваші контакти збережено.'); }
       else if (SETUP_ERR.includes(e.code)) { drop(); reload(); lost(1, errVy(e) + '.'); }
       else if (e.code === 'PRICE_CHANGED' && +e.detail > 0) { drop(); setPrice(slot.total); setSlot({ ...slot, total: +e.detail }); reload(); }
       else if (e.code === 'BAD_INPUT') { setTried(true); setErr(/phone/.test(e.detail) ? 'Перевірте номер телефону.' : /email/.test(e.detail) ? 'Перевірте адресу пошти.' : 'Перевірте введені дані.'); }
@@ -187,7 +187,7 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
       {by === 'phone' && mailF}
       {!cls && <Field2 id="note" icon={<Mark n="edit" ok={!!f.comment.trim()} a="var(--lil2)" />} as="textarea" rows={Math.min(5, Math.max(1, Math.ceil(f.comment.length / 34)))} maxLength={500} label="Коментар, необовʼязково" placeholder={!stay && !rent && biz.staff.length ? 'Що варто знати майстру' : 'Що варто знати закладу'} value={f.comment} onInput={v => put({ comment: v })} />}
       <CertField biz={biz} f={f} put={put} show={show} />
-    </div>
+    </div>{extra}
     <label class={cx('ok', show && !f.agree && 'bad')} style="margin-top:8px"><input id="agree" type="checkbox" checked={f.agree} onChange={e => put({ agree: e.currentTarget.checked })} aria-invalid={show && !f.agree || undefined} /><i><Icon n="check" s={18} w={2.2} /></i><span>{stay?.agree || 'Погоджуюся на обробку моїх даних.'} <a class="lnk" href={EMBED ? BASE + '#privacy' : '#privacy'} {...(EMBED ? outside : {})}>{stay ? 'обробкою моїх даних' : 'Докладніше'}</a></span></label>
     {show && !f.agree && <p class="err" role="alert" style="padding:0 4px 0 42px">Поставте позначку: без згоди ми не можемо зберегти {stay || rent ? 'бронювання' : 'запис'}</p>}
     <PromoAgree f={f} put={put} />

@@ -79,7 +79,7 @@ export const Lily = ({ size = 320, front = '#fff', core = 'var(--lem)', turn = 0
   {disc && <circle r="100" fill="#6D50E0" />}<g transform={disc ? 'scale(.88)' : undefined}>{P12.map(i => { const k = (i + 9) % 12; return <g key={i} transform={`rotate(${turn + i * 30})`}><path class={cx('pt', k >= open && 'bud')} d={petal(56, 25)} fill={i === 2 ? core : front} style={{ animationDelay: k * 35 + 'ms' }} /></g>; })}</g>
   {check && <><circle r="27" fill="var(--lem)" /><path d="M-11 1-3.5 8.5 11.5-8" fill="none" stroke="#1F1D26" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="32" style="animation:h-draw .35s .5s var(--ez) backwards" /></>}
 </svg>;
-const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
+export const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
 /** Легка вібрація телефону: коротка на успіх, подвійна на «зайнято». Де її нема, нічого не станеться */
 export const buzz = (kind = 'ok') => { try { if (!calm()) navigator.vibrate?.(kind === 'no' ? [18, 50, 18] : 14); } catch { /* браузер не дозволив */ } };
 /** Додане летить туди, де рахується сума: від останнього дотику до підсумку */

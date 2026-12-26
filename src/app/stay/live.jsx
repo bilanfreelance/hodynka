@@ -6,6 +6,8 @@ import { Ava, Menu, MonthSheet, Retry, dayTitle, openAt, tel } from '../day/util
 import { Count, DatesField, ICON, guestsOn, UnitDot, WARN, nightsText, range, upTo, useStays, whoText } from './dates.jsx'; import { BlockUnit, StayGo } from './grid.jsx'; import { cleanDone } from './clean.jsx'; import { objectsOf } from './tidy.js';
 import './live.css';
 
+/** Частка часу, що лишилася: погодинному від усього запису, житлу лише в день виїзду (від півночі до години виїзду) */
+const left = (now, a, b) => { const M = x => diffDays('2024-01-01', x.slice(0, 10)) * 1440 + mins(x.slice(11, 16)); return Math.min(1, Math.max(0, (M(b) - M(now)) / Math.max(1, M(b) - M(a)))); };
 const short = d => `${dayNum(d)}.${d.slice(5, 7)}`, alive = v => v.stay && !['cancelled', 'no_show', 'waitlisted'].includes(v.status);
 /** Що стоїть на карті: житло з чаном поруч, будівля з номерами, окремі обʼєкти */
 export const mapped = cfg => layout(objectsOf(cfg), cfg.business.houses || []).filter(n => n.map);
@@ -24,13 +26,13 @@ export function stateOf(u, d, day, cfg, now) {
     const inn = stays.find(v => v.stay.from < day || v.stay.from === day && v.stay.state === 'in'), arr = stays.find(v => v.stay.from === day && v !== inn), s = inn?.stay;
     if (live && s && s.state === 'booked' && s.to > day) return out({ st: 'today', v: inn, t: 'Ще не приїхали', say: `Мали заїхати ${dm(s.from)}` });
     if (s && s.to > day) return out(live ? { st: 'in', v: inn, t: `Живуть до ${short(s.to)}`, say: `Живуть до ${dm(s.to)}` } : { st: 'booked', v: inn, t: `Зайнято до ${short(s.to)}`, say: `Заброньовано до ${dm(s.to)}` });
-    if (live && s && s.to === day && s.state === 'in') { const h = s.late_out || s.check_out; return out({ st: 'out', v: inn, after: arr, t: `Виїзд до ${h}`, say: `Виїзд сьогодні до ${h}` }); }
+    if (live && s && s.to === day && s.state === 'in') { const h = s.late_out || s.check_out; return out({ st: 'out', ring: left(now, `${day}T00:00`, `${day}T${h}`), v: inn, after: arr, t: `Виїзд до ${h}`, say: `Виїзд сьогодні до ${h}` }); }
     if (off) return out({ st: 'closed', off, t: 'Закрито', say: off.reason ? `Закрито: ${off.reason}` : 'Закрито' });
     if (dirty) return out({ st: 'clean', after: arr, t: arr ? `Прибрати до ${arr.stay.check_in}` : 'Прибрати', say: arr ? `Прибрати до ${arr.stay.check_in}, сьогодні заїзд` : 'Треба прибрати' });
     if (arr) return out({ st: live ? 'today' : 'booked', v: arr, t: `Заїзд о ${arr.stay.check_in}`, say: `${live ? 'Заїзд сьогодні' : 'Заїзд'} від ${arr.stay.check_in}` });
   } else if (off) return out({ st: 'closed', off, t: 'Закрито', say: off.reason ? `Закрито: ${off.reason}` : 'Закрито' });
   if (u.shared) { const on = live ? hours.filter(h => h.local_start <= now && h.local_end > now) : hours, n = on.reduce((s, h) => s + (h.people || 1), 0), all = u.crowd && n >= u.crowd; return out({ st: all && live ? 'busy' : 'free', people: n, t: live ? n ? u.crowd ? `Зараз ${n} з ${u.crowd}` : `Зараз ${n}` : 'Вільно' : n ? `Записано ${n}` : 'Вільно', say: n ? `${live ? 'Зараз тут' : 'Записано'} ${cnt(n, 'людина', 'людини', 'людей')}${u.crowd ? ` з ${u.crowd}` : ''}` : live ? 'Зараз нікого' : 'Записів немає' }); }
-  if (live && cur) return out({ st: 'busy', cur, ...(x => ({ t: x, say: x }))(cur.local_end > eve ? `Зайнято до ${short(cur.local_end.slice(0, 10))}` : `Зайнято до ${time(cur.local_end)}`) });
+  if (live && cur) return out({ st: 'busy', cur, ring: left(now, cur.local_start, cur.local_end), ...(x => ({ t: x, say: x }))(cur.local_end > eve ? `Зайнято до ${short(cur.local_end.slice(0, 10))}` : `Зайнято до ${time(cur.local_end)}`) });
   if (u.by === 'hour') {
     const gap = live && L(d.gaps).find(g => g.local_start <= now && g.local_end > now); if (gap || dirty) return out({ st: 'clean', gap: !!gap, t: gap ? `Прибирання до ${time(gap.local_end)}` : 'Прибрати', say: gap ? `Прибирання до ${time(gap.local_end)}` : 'Треба прибрати' });
     const open = openAt(cfg, u.resource_id, day), m = mins(now); if (!open.length || live && !later && m >= open[open.length - 1][1]) return out({ st: 'closed', t: 'Зачинено', say: open.length ? `На сьогодні зачинено, працює до ${hm(open[open.length - 1][1])}` : 'Цього дня не працює' });
@@ -53,7 +55,7 @@ const houseState = (rooms, S) => { const l = rooms.map(u => S[u.id]), n = k => l
 /** Сама карта зі станами. pick(u): торкнулись обʼєкта; будівля спершу показує свої номери */
 function MapOf({ S, sel, pick, fill, over, label = 'Карта території' }) {
   const { cfg } = useApp(), nodes = mapped(cfg), [T, m, tabs] = useSheets(cfg.business.territory, nodes, sel), all = nodes.filter(n => (n.map.m || null) === m), [house, setHouse] = useState(null), h = nodes.find(n => n.id === house);
-  const pin = u => { const s = S?.[u.id], o = over?.(u), b = s && ['in', 'busy'].includes(s.st); return { icon: ICON(u), name: u.name, st: s?.st, lit: b && !['pool', 'tub', 'sauna'].includes(u.kind), puff: b && s.st === 'busy' && { tub: 'steam', sauna: 'smoke' }[u.kind], broom: s?.st === 'clean', busy: o?.off, hot: o?.on, sel: sel === u.id, class: u.hidden ? 'dimmed' : '', onClick: () => pick(u) }; };
+  const pin = u => { const s = S?.[u.id], o = over?.(u), b = s && ['in', 'busy'].includes(s.st); return { icon: ICON(u), name: u.name, st: s?.st, ring: s?.ring, lit: b && !['pool', 'tub', 'sauna'].includes(u.kind), puff: b && s.st === 'busy' && { tub: 'steam', sauna: 'smoke' }[u.kind], broom: s?.st === 'clean', busy: o?.off, hot: o?.on, sel: sel === u.id, class: u.hidden ? 'dimmed' : '', onClick: () => pick(u) }; };
   const row = u => over ? over(u).t : S[u.id].t, sum = n => { if (!over) return houseState(n.rooms, S); const l = n.rooms.map(over), on = l.filter(o => o.on).length; return { t: on ? `Вільно ${on} з ${l.length}` : 'Зайнято', on: on > 0, off: !on }; };
   const pins = all.map(n => { const base = { id: n.id, rank: rankOf(n), x: n.map.x, y: n.map.y, extra: plusText(n.sats), sats: n.sats.map(u => ({ id: u.id, p: { ...pin(u), broom: false, lit: false } })) }; if (n.u) return { ...base, label: n.u.name, sub: row(n.u), keep: sel === n.id || n.sats.some(u => u.id === sel), p: pin(n.u) }; const s = sum(n); return { ...base, label: n.house.name, sub: s.t, keep: house === n.id, p: { icon: 'hotel', st: s.st, busy: s.off, hot: s.on, sel: house === n.id, lit: /^Живуть/.test(s.t), broom: s.st === 'clean', onClick: () => setHouse(n.id) } }; });
   return <div class={cx('lv-m', fill && 'fill')}>{tabs}<Territory key={m} t={T} live zoom fill={fill} keep={all.map(n => [n.map.x, n.map.y])} photo={T?.photo && photoUrl(T.photo)} pad={tabs ? 52 : 0} role="group" aria-label={label} pins={pins} />

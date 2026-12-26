@@ -74,11 +74,13 @@ const RULES = [
   ['max_advance_days', 'Запис відкрито\nна найближчі', [7, 14, 30, 60, 90, 180, 365], v => cnt(v, 'день', 'дні', 'днів'), 'На скільки днів уперед видно вільний час'],
   ['contact_required', 'Клієнт має\nлишити', ['phone', 'email', 'any'], v => CONTACT[v] || v, 'Щоб ти міг звʼязатися. «Одне з двох»: телефон або пошту, на вибір клієнта'],
 ];
+/** Лише для закладів із житлом: до котрої години приймаємо бронювання на сьогоднішню ніч */
+const TODAY = ['today_until', 'Заселитися сьогодні\nможна забронювати до', [null, '16:00', '18:00', '20:00', '21:00', '22:00', '23:00'], v => v || 'Закриття', '«Закриття»: поки заклад відчинено за графіком. Після цієї години сьогоднішня дата на сторінці стає недоступною. Ти в застосунку можеш заселити будь-коли'];
 function Rules({ a }) {
-  const [k, set] = useState(null), b = a.cfg.business, r = RULES.find(x => x[0] === k), El = a.isAdmin ? 'button' : 'div';
-  const pick = async v => { if (v === b[k] || await attempt(async () => { await rpc('save_business', { p_business_id: a.biz.id, p: { [k]: v } }); await a.reload(); }, 'Збережено')) set(null); };
-  return <><Sec>Правила онлайн-запису</Sec><section aria-label="Правила онлайн-запису" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">{RULES.map(([key, l, , f]) => <El type={a.isAdmin ? 'button' : undefined} class={cx('b-rule', a.isAdmin && 'press')} key={key} onClick={a.isAdmin ? () => set(key) : undefined}><span class="xs dim" style="white-space:pre-line">{l}</span><span class="h2">{f(b[key])}</span></El>)}</section>
-    {r && <Sheet title={r[1].replace('\n', ' ')} sub={r[4]} onClose={() => set(null)}><Pick opts={[...new Set([...r[2], b[k]])].sort((x, y) => x - y)} value={b[k]} f={r[3]} onPick={pick} /></Sheet>}</>;
+  const [k, set] = useState(null), b = a.cfg.business, rules = (a.cfg.business.units || []).some(u => u.by === 'night') ? [...RULES, TODAY] : RULES, r = rules.find(x => x[0] === k), El = a.isAdmin ? 'button' : 'div';
+  const pick = async v => { if (v === b[k] || await attempt(async () => { await (k === 'today_until' ? rpc('save_today_until', { p_business_id: a.biz.id, p_time: v }) : rpc('save_business', { p_business_id: a.biz.id, p: { [k]: v } })); await a.reload(); }, 'Збережено')) set(null); };
+  return <><Sec>Правила онлайн-запису</Sec><section aria-label="Правила онлайн-запису" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">{rules.map(([key, l, , f]) => <El type={a.isAdmin ? 'button' : undefined} class={cx('b-rule', a.isAdmin && 'press')} key={key} onClick={a.isAdmin ? () => set(key) : undefined}><span class="xs dim" style="white-space:pre-line">{l}</span><span class="h2">{f(b[key])}</span></El>)}</section>
+    {r && <Sheet title={r[1].replace('\n', ' ')} sub={r[4]} onClose={() => set(null)}><Pick opts={k === 'today_until' ? [...new Set([...r[2], b[k] ?? null])].sort((x, y) => x === null ? -1 : y === null ? 1 : x < y ? -1 : 1) : [...new Set([...r[2], b[k]])].sort((x, y) => x - y)} value={b[k] ?? null} f={r[3]} onPick={pick} /></Sheet>}</>;
 }
 export function Pick({ opts, value, f, onPick }) { const [w, set] = useState(null); return <div class="b-chips">{opts.map(v => <button type="button" class="chip" key={String(v)} disabled={w !== null} aria-pressed={(w !== null ? w[0] : value) === v} onClick={async () => { set([v]); try { await onPick(v); } finally { set(null); } }}>{f(v)}</button>)}</div>; }
 
