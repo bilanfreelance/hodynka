@@ -73,10 +73,13 @@ export const files = {
 
 /** Спершу кеш, потім свіже. cb(data, {stale}) може спрацювати двічі. Повертає свіже або кидає, якщо й кешу нема. */
 export async function cached(key, load, cb) {
-  const k = 'hdk.c.' + key, old = store.get(k); if (old != null) cb(old, { stale: true });
+  const k = 'hdk.c.' + key, old = store.get(k); if (old != null) { cb(old, { stale: true }); mark(key, 1); }
   try { const v = await load(); store.set(k, v); cb(v, { stale: false }); return v; }
-  catch (e) { if (old == null || e.code !== 'OFFLINE') throw e; return old; }
+  catch (e) { if (old == null || e.code !== 'OFFLINE') throw e; return old; } finally { if (old != null) mark(key, -1); }
 }
+/** Показуємо збережене, а свіже ще їде: поки так, дії з цими даними недоступні. watchStale(f): f(чи чекаємо на календар або проживання) */
+const waits = new Map(), ears = new Set(), mark = (k, n) => { if (!/^(cal|stays)\./.test(k)) return; const v = (waits.get(k) || 0) + n; v > 0 ? waits.set(k, v) : waits.delete(k); ears.forEach(f => f(waits.size > 0)); };
+export const watchStale = f => { ears.add(f); f(waits.size > 0); return () => ears.delete(f); };
 export const uid = () => [...crypto.getRandomValues(new Uint8Array(20))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 // ---------- вхід ----------

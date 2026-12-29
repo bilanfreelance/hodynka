@@ -134,7 +134,7 @@ update public.services set name = name where name like '%"%"%';
 -- ---------- поломки й догляд ----------
 create table internal.snags (id uuid primary key default gen_random_uuid(), business_id uuid not null references public.businesses on delete cascade, unit_id uuid, visit_id uuid, text text not null, photo text, who text, guest boolean not null default false, at timestamptz not null default clock_timestamp(), done_at timestamptz);
 create index snags_open on internal.snags (business_id, at desc);
-create table internal.cares (id uuid primary key, business_id uuid not null references public.businesses on delete cascade, unit_id uuid, name text not null, every int not null check (every between 1 and 1100), last_on date not null, created_at timestamptz not null default clock_timestamp());
+create table internal.cares (id uuid primary key, business_id uuid not null references public.businesses on delete cascade, unit_id uuid, name text not null, every int not null check (every between 1 and 1100), last_on date not null, told date, created_at timestamptz not null default clock_timestamp());
 create index cares_biz on internal.cares (business_id);
 alter table internal.snags enable row level security; alter table internal.cares enable row level security;
 
@@ -174,6 +174,19 @@ begin
   insert into internal.cares (id, business_id, unit_id, name, every, last_on) values (i, p_business_id, u, c.name, c.every, c.last_on) on conflict (id) do update set unit_id = excluded.unit_id, name = excluded.name, every = excluded.every, last_on = excluded.last_on;
   return public.app_care(p_business_id);
 end $$;
+-- О девʼятій ранку того дня, коли час подбати: одне нагадування
+create function internal.tick_care() returns void language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
+declare c record;
+begin
+  for c in update internal.cares k set told = l.d from (select b.id, (now() at time zone b.tz)::date d, extract(hour from now() at time zone b.tz) h from public.businesses b) l
+    where l.id = k.business_id and l.h between 9 and 20 and k.last_on + k.every = l.d and k.told is distinct from l.d returning k.* loop
+    perform internal.tell_kind(c.business_id, 'info', null, c.unit_id, 'clock', 'Час подбати: ' || c.name, (select name from public.units where id = c.unit_id), 'care');
+  end loop;
+end $$;
+select internal.patch('internal.notify_tick()', $p$'tick_qr']$p$, $p$'tick_qr', 'tick_care']$p$);
+-- «Що нового» розрізняє бронювання житла й погодинні записи
+select internal.patch('public.get_news(text, timestamptz, boolean, boolean)', $p$'business_id', q.business_id, 'local_start',$p$, $p$'business_id', q.business_id, 'stay', (select jsonb_build_object('unit', u.name, 'kind', u.kind, 'from', s.from_d, 'to', s.to_d) from public.stays s join public.units u on u.id = s.unit_id where s.visit_id = q.vid), 'local_start',$p$);
+insert into internal.phrases (uk, en) values ('Щось зламано: {}', 'Something is broken: {}'), ('Гість просить допомоги: {}', 'A guest needs help: {}'), ('Час подбати: {}', 'Time to take care: {}'), ('Гість змінив бронювання: {}', 'The guest changed the booking: {}'), ('Гість прибрав із запису: {}', 'The guest removed from the visit: {}'), ('{}, було {}, стало {}', '{}, was {}, now {}'), ('Дивись фото', 'See the photo') on conflict do nothing;
 -- Гість із QR-сторінки або зі свого бронювання: «Щось не так»
 create function public.guest_snag(p_visit_id uuid, p_text text, p_token text default null) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, internal, pg_temp as $$
 declare v public.visits := internal.lock_visit(p_visit_id); via_ text := internal.more_gate(v, p_token); s public.stays; t text := left(btrim(coalesce(p_text, '')), 300); n text;
@@ -261,7 +274,7 @@ do $$ declare f record; begin
     execute format('revoke all on function %s from public, anon, authenticated', f.s); execute format('grant execute on function %s to authenticated, service_role', f.s);
     if f.n = 'guest_snag' then execute format('grant execute on function %s to anon', f.s); end if;
   end loop;
-  for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'internal'::regnamespace and p.proname in ('pays', 'part_settle', 'income', 'pub_season', 'copy_of', 'copy_all', 'quotes') loop
+  for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'internal'::regnamespace and p.proname in ('pays', 'part_settle', 'income', 'pub_season', 'copy_of', 'copy_all', 'quotes', 'tick_care') loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.s);
   end loop;
 end $$;
