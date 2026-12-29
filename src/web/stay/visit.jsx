@@ -30,7 +30,7 @@ function Details({ v, biz, token }) {
     {s.deposit > 0 && s.deposit_state !== 'returned' && <div class="r"><Icon n="lock" style="color:var(--ink2);flex:none" /><span>Застава {money(s.deposit, v.currency)} окремо від суми. {s.deposit_state === 'held' ? 'Заклад її отримав і поверне після виїзду' : 'Повертають після виїзду, якщо все ціле'}</span></div>}
     {v.address && <a class="r" href={go} {...outside}><Icon n="pin" style="color:var(--ink2);flex:none" /><span class="grow"><span class="t2" style="display:block">{v.business}</span><span class="dim">{v.address}</span></span><Icon n="arrow" s={18} /></a>}
     {v.client_comment && <div class="r"><Icon n="chat" style="color:var(--ink2);flex:none" /><span style="overflow-wrap:anywhere">{v.client_comment}</span></div>}
-  </section>{due && <CardDue c={due} cur={v.currency} />}<Party v={v} token={token || v.manage_token} /></>;
+  </section>{due && <CardDue c={due} cur={v.currency} v={v} token={token || v.manage_token} tz={biz?.tz} />}<Party v={v} token={token || v.manage_token} /></>;
 }
 
 /** Карта: де саме ваше місце. Також для окремого запису в сауну чи басейн */

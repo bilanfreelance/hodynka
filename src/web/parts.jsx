@@ -5,7 +5,7 @@ import { calm, useBack, Face, Icon, Lily, Round, Btn, Avatar, Sheet, MonthGrid, 
 import { BizLogo, Flower, Photo, photoUrl, isPhoto } from '../shared/photo.jsx';
 import { addDays, addMonths, cnt, diffDays, dm, dur as len, dayNum, full, hm, mins, monday, money, monthTitle, nowIn, wd, WDF, WD, initials } from '../shared/dates.js';
 import { able, city, EMBED, errVy, levelName, mapUrl, nb, openNow, otherClock, place, priceBy, showPhone, weekRows } from './lib.js';
-import { Call } from './contacts.jsx';
+import { DayCal } from './daycal.jsx'; import { Call } from './contacts.jsx';
 
 export const useWide = q => { const [w, set] = useState(() => matchMedia(q).matches); useEffect(() => { const m = matchMedia(q), f = () => set(m.matches); m.addEventListener ? m.addEventListener('change', f) : m.addListener(f); return () => m.removeEventListener ? m.removeEventListener('change', f) : m.removeListener(f); }, [q]); return w; };
 /** Час на годиннику закладу; оновлюється при поверненні на вкладку */
@@ -91,13 +91,8 @@ const status = (biz, sl, d, today, last) => { if (d < today || d > last) return 
 const WORD = { past: 'недоступно', off: 'вихідний', full: 'немає вільного часу', wait: 'завантажуємо' };
 
 export function Month({ biz, sl, today, last, near, sel, onPick }) {
-  const [m, setM] = useState((sel || near || today).slice(0, 8) + '01'), first = today.slice(0, 8) + '01', end = last.slice(0, 8) + '01';
-  const seen = useRef(sel); if (sel && sel !== seen.current) { seen.current = sel; if (sel.slice(0, 7) !== m.slice(0, 7)) setM(sel.slice(0, 8) + '01'); }
-  const c = sl.month(m);
-  return <div class="cal"><div class="mhd"><Round icon="back" label="Попередній місяць" disabled={m <= first} onClick={() => setM(addMonths(m, -1))} /><div class="t1" aria-live="polite">{monthTitle(m)} {m.slice(0, 4)}</div><Round icon="next" label="Наступний місяць" disabled={m >= end} onClick={() => setM(addMonths(m, 1))} /></div>
-    <div key={m} style={{ animation: 'h-fade .2s', opacity: !c.by && c.busy ? .55 : 1, transition: 'opacity .2s' }} aria-busy={!c.by && !!c.busy}><MonthGrid month={m} cell={(d, on, n) => { if (!on) return <span style="height:48px" />; const s = status(biz, sl, d, today, last), free = s.k === 'free'; return <button type="button" class={cx('mon', free && 'free', s.k === 'off' && 'off', s.k === 'full' && 'full', d === near && 'near')} disabled={!free} aria-pressed={free && d === sel} aria-label={`${full(d)}, ${free ? 'є вільний час, ' + cnt(s.n, 'варіант', 'варіанти', 'варіантів') : WORD[s.k]}${d === near ? ', найближчий вільний день' : ''}`} onClick={() => onPick(d)}><span>{n}</span></button>; }} /></div>
-    {c.e && !c.by && <p class="err" role="alert" style="padding:8px 4px 0">{errVy(c.e)}. <button type="button" class="lnk" onClick={sl.retry}>Спробувати ще</button></p>}
-    <div class="leg" aria-hidden="true"><span><i style="background:var(--lem)" />найближчий</span><span><i style="background:var(--lil)" />є час</span><span><i style="width:12px;height:2px;background:var(--ink2);box-shadow:none" />зайнято</span>{weekRows(biz.hours) && <span><i style="background:var(--hatch)" />вихідний</span>}</div></div>;
+  const at = d => { const k = status(biz, sl, d, today, last).k; return k === 'free' || k === 'full' || k === 'off' || k === 'past' ? k : 'wait'; }, bad = [sel || near || today].map(d => sl.month(d.slice(0, 8) + '01')).find(c => c.e && !c.by);
+  return <><DayCal {...{ today, last, day: sel, at }} set={onPick} />{bad && <p class="err" role="alert" style="padding:8px 4px 0">{errVy(bad.e)}. <button type="button" class="lnk" onClick={sl.retry}>Спробувати ще</button></p>}</>;
 }
 function MonthSheet({ onClose, onPick, sel, near, sl, ...p }) {
   const [d, set] = useState(sel && sl.day(sel).list.length ? sel : near || null), n = d ? sl.day(d).list.length : 0;
@@ -116,7 +111,7 @@ export function TimePick({ biz, sl, today, last, day, setDay, slot, setSlot, nee
   if (cur && !(cur >= strip.current && diffDays(strip.current, cur) < 7)) strip.current = diffDays(today, cur) < 7 ? today : monday(cur);
   const x = cur ? sl.day(cur) : { list: [], busy: true }, inline = EMBED === 'inline';
   const after = cur && !x.busy && !x.list.length && !x.e ? sl.nearest(addDays(cur, 1)) : null, nf = after === null ? near : after;
-  const pick = d => { setDay(d); setSlot(null); };
+  const pick = d => { setDay(d); setSlot(null); if (wide) setTimeout(() => document.querySelector('.pick .dayh')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); };
   // Квиток на весь день: час один, тож обираємо лише день
   useEffect(() => { if (whole && x.list.length === 1 && slot?.at !== x.list[0].at) setSlot(x.list[0]); }, [whole, cur, x.list.length]);
   let k = 0;

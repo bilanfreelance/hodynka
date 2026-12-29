@@ -33,8 +33,8 @@ export function hourAt(h, stay) {
   const lo = Math.min(...l.map(x => x.p)), hi = Math.max(...l.map(x => x.p)); return { lo, hi, why: lo === hi && l.every(x => x.why === l[0].why) ? l[0].why : '' };
 }
 export const perH = (h, stay, cur, end = ' за\u00a0годину') => { const x = hourAt(h, stay); return `${x.lo < x.hi ? 'від ' : ''}${nb(money(x.lo, cur))}${end}${x.why ? ` (${x.why})` : ''}`; };
-/** Чиє це: лише цього житла, спільна зона на ваш час чи спільне для всіх одразу */
-export const whose = (h, stay) => h.kind === 'spot' ? '' : h.shared || h.access === 'free' ? 'Спільне, для всіх гостей одночасно' : stay && isOwn(h, stay) ? 'Лише для вашого житла' : h.access === 'stay' && h.for_units?.length === 1 ? '' : 'Спільна зона, але у ваш час лише для вас';
+/** Підпис лише там, де поруч справді будуть інші гості: басейн, пляж */
+export const whose = h => h.kind === 'spot' ? '' : h.shared || h.access === 'free' ? 'Для всіх гостей' : '';
 /** Коли саме взято: «1 січня о 10:00» або «час пізніше» */
 export const whenOf = l => { const t = l.filter(x => x.start), s = t[0] && dm(t[0].start) + ', ' + t[0].start.slice(11, 16); return s ? `додано: ${s}${t.length > 1 ? ` і ще ${t.length - 1}` : ''}` : l.some(x => x.later) ? 'додано, час пізніше' : 'додано на всі дні'; };
 /** «100 ₴ з людини за годину». Безкоштовний і без запису: так і кажемо */
@@ -53,7 +53,9 @@ const NEXT = { cabin: 'будиночка', flat: 'квартири', bed: 'но
 export const nameIn = (h, stay, all) => !stay || !isOwn(h, stay) || /(^|\s)біля\s/i.test(h.name) ? h.name : `${all.some(x => x.id !== h.id && isOwn(x, stay) && bare(x.name) === bare(h.name)) ? h.name : bare(h.name)} біля ${NEXT[stay.kind] || 'житла'}`;
 /** «Замовити чан»: як звати погодинне в проханні */
 const WHAT = { tub: 'чан', sauna: 'сауну', gazebo: 'альтанку', pool: 'басейн', court: 'корт', hall: 'зал', studio: 'студію' };
-export const orderText = (h, more) => more ? 'Замовити ще' : WHAT[h.kind] ? `Замовити ${WHAT[h.kind]}` : 'Замовити';
+export const orderText = (h, more) => more ? 'Додати ще' : WHAT[h.kind] ? `Додати ${WHAT[h.kind]}` : 'Додати';
+/** Назва на плитці з плюсом: «Додати сауну»; власну назву («Чан біля ставка») лишаємо */
+export const addText = h => WHAT[h.kind] && h.name.trim().split(/\s+/).length === 1 ? `Додати ${WHAT[h.kind]}` : h.name;
 /** Скільки це коштує: люди × час + лежаки. m = {p: людей, b: лежаків} */
 export const crowdSum = (u, min, m) => Math.round(u.price * (isDay(u) ? 1 : min / 60) * (m?.p || 1)) + (m?.b || 0) * (u.lounger_price || 0);
 export const crowdText = (p, b) => [p && cnt(p, 'людина', 'людини', 'людей'), b > 0 && cnt(b, 'лежак', 'лежаки', 'лежаків')].filter(Boolean).join(', ');
@@ -135,7 +137,7 @@ export const Lines = ({ lines, cur, all, goods, stay, hours = [], pack0 = lines.
 /** Коротко під сумою: «2 ночі, з додатковими гостями» */
 export const brief = (r, n, cur) => { const g = r.lines?.find(l => l.kind === 'guest'); return [nights(n), g && 'з додатковими гостями'].filter(Boolean).join(', '); };
 
-const WHY = { DATES_TAKEN: 'На ці дати вже зайнято', TOO_SOON: 'До заїзду лишилося замало часу', TOO_FAR: 'Так далеко бронювання ще не відкрито', KIDS_NOT_ALLOWED: 'Тут приймають лише дорослих', PETS_NOT_ALLOWED: 'З тваринами тут не приймають', SLOT_TAKEN: 'Обраний час уже зайняли', OUTSIDE_HOURS: 'У цей час тут не приймають', OUTSIDE_STAY: 'Обраний час не потрапляє в дати проживання', BEDS_TAKEN: 'Стільки вільних лежаків на цей час немає', UNIT_UNFIT: 'Це місце лише для гостей іншого будиночка' };
+const WHY = { LATER_KEPT: 'Останній вільний час тримаємо для гостей, які живуть тут. Спробуйте інший час або день', LATER_SOON: 'До цього часу лишилося замало годин. Оберіть пізніший', DATES_TAKEN: 'На ці дати вже зайнято', TOO_SOON: 'До заїзду лишилося замало часу', TOO_FAR: 'Так далеко бронювання ще не відкрито', KIDS_NOT_ALLOWED: 'Тут приймають лише дорослих', PETS_NOT_ALLOWED: 'З тваринами тут не приймають', SLOT_TAKEN: 'Обраний час уже зайняли', OUTSIDE_HOURS: 'У цей час тут не приймають', OUTSIDE_STAY: 'Обраний час не потрапляє в дати проживання', BEDS_TAKEN: 'Стільки вільних лежаків на цей час немає', UNIT_UNFIT: 'Це місце лише для гостей іншого будиночка' };
 export const why = (r, u) => r.why === 'LATER_FULL' ? `${r.hint}: вільного часу на ваші дати майже немає. Приберіть ці години або оберіть час одразу` : r.why === 'MIN_NIGHTS' ? `На ці дати потрібно щонайменше ${nights(+(r.hint || r.min_nights))}` : r.why === 'TOO_MANY_GUESTS' ? `Тут уміщується не більше ніж ${r.hint || u?.guests}` : r.why === 'PACKAGE_NIGHTS' ? `Цей пакет діє від ${r.hint} ${+r.hint === 1 ? 'ночі' : 'ночей'}` : WHY[r.why] || 'Ці дати недоступні';
 const ERR = { ...WHY, LATER_FULL: 'На ці години вільного часу вже немає. Приберіть їх або оберіть час одразу', UNKNOWN_UNIT: 'Цього обʼєкта вже немає', ADDON_UNFIT: 'Перелік додаткових послуг щойно змінився', PACKAGE_UNFIT: 'Цей пакет більше не діє', AGREE_REQUIRED: 'Потрібна ваша згода з правилами', VISIT_PAID: 'Бронювання вже оплачено, тому змінити його може лише заклад', WAITS_PREPAY: 'Спершу завершіть оплату', PREPAID_MORE: 'Ви вже сплатили більше за нову суму. Зменшити бронювання може лише заклад', TOO_LATE: 'Онлайн змінити бронювання вже не можна', WRONG_STATUS: 'Це бронювання вже змінено', VERSION_CONFLICT: 'Бронювання щойно змінили. Показуємо свіжі дані' };
 export const errStay = e => ERR[e?.code] || errVy(e);

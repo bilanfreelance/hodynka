@@ -46,8 +46,8 @@ function Card({ u, r, n, cur, on, hot, pick, near, pets, hov, tell, own }) {
 const Groups = ({ list, card, biz }) => { const by = []; list.forEach(x => { const k = houseOf(biz, x.u)?.name || KINDS[x.u.kind], g = by.find(q => q[0] === k); g ? g[1].push(x) : by.push([k, [x]]); }); return by.map(([k, l]) => <section key={k} class="su-gr">{(by.length > 1 || biz.houses?.some(h => h.name === k)) && <h2 class="t1">{k}</h2>}<div class="su-ks">{l.map(card)}</div></section>); };
 
 /** s = відповідь stay_search. wide: карта стоїть збоку, тут лише список */
-export function Places({ biz, s, nightsN, units, hours, g, wide, view, setView, sel, setSel, near, toHour, hov, hot, good = () => true, mapNode, tell, cart }) {
-  const cur = biz.currency, map = hasMap(biz, [...units, ...hours]), list = listOf(s, units, g).filter(x => good(x.u));
+export function Places({ biz, s, list0, nightsN, units, hours, g, wide, view, setView, sel, setSel, near, toHour, hov, hot, good = () => true, mapNode, tell, cart }) {
+  const cur = biz.currency, map = hasMap(biz, [...units, ...hours]), list = (list0 || listOf(s, units, g)).filter(x => good(x.u));
   const free = list.filter(x => x.r.free), gap = x => Math.min(...(x.r.near || []).map(q => Math.abs(diffDays(s.d.from, q.from))), 999), busy = list.filter(x => !x.r.free).sort((a, b) => gap(a) - gap(b));
   const asMap = map && !wide && view !== 'list', off = list.filter(x => !(houseOf(biz, x.u) || x.u).map), wait = !s.d || s.busy, pets = samePets(units);
   const first = useRef(null); useEffect(() => { if (wide && sel && first.current !== sel) document.getElementById('u-' + sel)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); first.current = sel; }, [sel]);

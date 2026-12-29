@@ -4219,5 +4219,19 @@
 "Погодинне до проживання":"Hourly extras with a stay",
 "Гість може обрати час пізніше":"Guests can pick the time later",
 "Години чана, сауни чи альтанки одразу входять у суму й передоплату, а день і час гість обирає сам на своїй сторінці":"Hours of a hot tub, sauna or gazebo go into the total and prepayment right away, and the guest picks the day and time on their page",
-"День і час гість обирає одразу, під час бронювання":"The guest picks the day and time while booking"
+"День і час гість обирає одразу, під час бронювання":"The guest picks the day and time while booking",
+"За скільки годин обирати час":"How far ahead to pick the time",
+"Щоб ти встиг нагріти чан чи сауну":"So you have time to heat the tub or sauna",
+"Будь-коли":"Any time",
+"Повертати гроші за невикористане":"Refund unused hours",
+"Гість не обрав час: перед виїздом нагадаємо тобі зняти ці години з рахунку":"If the guest picks no time, we'll remind you before check-out to take these hours off the bill",
+"Гість не обрав час: години лишаються оплаченими. Гість бачить це до бронювання":"If the guest picks no time, the hours stay paid. The guest sees this before booking",
+"2 години":"2 hours",
+"6 годин":"6 hours",
+"Звільняти місце, якщо не оплачено":"Free the place if not paid",
+"Час вийшов, а {} не переказав: бронювання скасується саме, і місце знову вільне. Натисне «Я переказав», то чекатиме на твою перевірку":"If the {} hasn't paid in time, the booking is cancelled and the place is free again. If they tap “I've sent the transfer”, it waits for your check",
+"Бронювання само не скасується. На «Сьогодні» зʼявиться завдання «Перевір, чи прийшла передоплата»":"The booking won't cancel itself. A task “Check the prepayment” will appear on Today",
+"Місце тримаємо до оплати":"The place is held until paid",
+"Невикористані години знято з рахунку":"Unused hours taken off the bill",
+"Зняти з рахунку":"Take off the bill"
 }

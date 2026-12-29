@@ -57,7 +57,7 @@ function Queue({ v, token, set }) {
 /** Свої контакти закладу лише для тих, хто забронював: охорона вночі, адміністратор */
 const Own = ({ v }) => v.contacts?.length > 0 && <div class="r own" style="display:block"><p class="sm dim">Контакти для вас</p><OwnContacts list={v.contacts} /></div>;
 /** Передоплата на картку для послуг: в оренді її показує памʼятка про заїзд */
-function CardNote({ v, token }) { const [c, set] = useState(null); useEffect(() => { let on = true; const f = () => call('stay_info', { p_visit_id: v.visit_id, ...(token ? { p_token: token } : {}) }).then(d => on && set(d.card), () => {}); f(); return () => { on = false; }; }, [v.visit_id, v.version, v.status]); return c ? <CardDue c={c} cur={v.currency} /> : null; }
+function CardNote({ v, token, tz }) { const [c, set] = useState(null); useEffect(() => { let on = true; const f = () => call('stay_info', { p_visit_id: v.visit_id, ...(token ? { p_token: token } : {}) }).then(d => on && set(d.card), () => {}); f(); return () => { on = false; }; }, [v.visit_id, v.version, v.status]); return c ? <CardDue c={c} cur={v.currency} v={v} token={token} tz={tz} /> : null; }
 const Links = ({ v, url }) => <div style="display:flex;justify-content:center;flex-wrap:wrap;margin-top:8px"><a class="quiet" href={gcal(v)} target="_blank" rel="noopener">У Google Календар</a>{url && <button type="button" class="quiet" onClick={async () => toast(await copy(url) ? 'Посилання на запис скопійовано' : 'Не вдалося скопіювати')}><Icon n="link" s={18} />Копіювати посилання</button>}</div>;
 
 /** «2–7 січня» або «4 січня о 10:00» */
@@ -133,7 +133,7 @@ export function Visit({ id, token, move, yes }) {
       {K && !past && !asked && !hold && v.stay.state === 'booked' && v.stay.from <= now.slice(0, 10) && <div class="q-n here"><h2 class="t1">Уже на місці?</h2><p class="p">Торкніться, і заклад одразу побачить, що ви приїхали.</p><Btn class="m dark full" onClick={async () => { try { const r = await call('guest_here', { p_visit_id: id, ...(mine ? { p_token: mine } : {}) }); set({ ...v, ...r }); reload(); toast('Вітаємо! Заклад уже знає'); } catch (x) { toast(errVy(x)); reload(); } }}><Icon n="check" s={20} />Ми приїхали</Btn></div>}
       {v.yes && !past && !asked && !hold && !queue && <p class="note" style="margin-bottom:12px;background:var(--lem);color:var(--ti)"><Icon n="check" s={20} /><span>Ви підтвердили, що будете. Заклад це бачить.</span></p>}
       <VisitPlus v={v} biz={biz} token={mine} only={hold || asked} head={<><Det v={v} biz={biz} token={mine} />{!past && !asked && !hold && !queue && <Links v={v} url={token && visitUrl(id, token)} />}</>}>
-        {!v.stay && !queue && !past && !asked && !hold && biz?.more?.card && !biz.units?.some(u => v.items.some(i => i.service_id === u.service_id)) && <CardNote v={v} token={mine} />}
+        {!v.stay && !queue && !past && !asked && !hold && biz?.more?.card && !biz.units?.some(u => v.items.some(i => i.service_id === u.service_id)) && <CardNote v={v} token={mine} tz={biz.tz} />}
         {Arrival && !asked && !hold && <Arrival v={v} biz={biz} token={mine} over={past} />}
         {K && !past && !hold && !asked && <StayMore id={id} token={mine} changed={reload} biz={biz} Goods={Goods} />}
         {Spot && !past && !hold && !asked && <Spot v={v} biz={biz} />}</VisitPlus>
