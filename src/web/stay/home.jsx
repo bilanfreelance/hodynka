@@ -19,9 +19,11 @@ export function Ways({ value, pick, night, hour }) {
 }
 
 /** Відбір: показуємо лише те, що є хоч в одного й не в усіх, інакше кнопка нічого не змінює */
-const WISH = [['pets', 'paw', 'З тваринами', u => u.rules?.pets], ['smoking', 'smoke', 'Можна курити', u => u.rules?.smoking], ['drinks', 'cup', 'Можна зі своїм алкоголем', u => u.rules?.drinks], ['party', 'music', 'Можна святкувати', u => u.rules?.party]];
+const WISH = [['pets', 'paw', 'З тваринами', u => u.rules?.pets], ['smoking', 'smoke', 'Можна курити', u => u.rules?.smoking], ['drinks', 'cup', 'Можна зі своїм алкоголем', u => u.rules?.drinks], ['party', 'music', 'Можна святкувати', u => u.rules?.party], ['kids', 'kid', 'Можна з дітьми', u => u.rules?.kids !== false]];
 export const wishesOf = units => { const n = f => units.filter(f).length, some = f => n(f) > 0 && n(f) < units.length, tags = [...new Set(units.flatMap(u => u.tags || []))]; return [...WISH, ...Object.keys(AMEN).map(a => ['a:' + a, a, AMEN[a], u => u.amenities.includes(a)]), ...tags.map(t => ['t:' + t, 'sparkle', t, u => (u.tags || []).includes(t)])].filter(w => some(w[3])); };
 export const fitsWish = (list, on) => u => list.every(([k, , , f]) => !on.includes(k) || f(u));
+/** Погодинне: ще й за кількістю гостей, бо їх тут окремо не питають */
+export const wishesHour = units => [...[...new Set(units.filter(u => !u.shared && u.guests).map(u => u.guests))].sort((a, b) => a - b).slice(1).slice(-3).map(n => ['g:' + n, 'users', `Від ${n} гостей`, u => u.shared || u.guests >= n]), ...wishesOf(units)];
 /** Відбір у тому самому рядку, що й вкладки (children) чи поля дат: кругла кнопка, вибір розкривається нижче. Без них: кнопка словом */
 export function Wishes({ list, on, set, left, of, children }) {
   const [open, show] = useState(false); if (!list.length) return children ? <div class="fl"><div class="fl-r">{children}</div></div> : null; const flip = k => set(on.includes(k) ? on.filter(x => x !== k) : [...on, k]), n = on.length > 0 && <b class="fl-n">{on.length}</b>, seen = open ? list : list.filter(w => on.includes(w[0]));

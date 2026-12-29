@@ -10,6 +10,8 @@ const HOME = { cabin: ['Оберіть дати й будиночок', 'Обе�
 export const homeWords = night => { const k = night[0]?.kind, [start, pick, more, first] = night.every(u => u.kind === k) && HOME[k] || ANY; return { start, pick, more, first }; };
 export const NIGHTS = ['ніч', 'ночі', 'ночей'], GUESTS = ['гість', 'гості', 'гостей'];
 export const nights = n => cnt(n, ...NIGHTS);
+/** «3 будиночки», а де житло різне, «3 обʼєкти» */
+export const homesOf = (night, n) => cnt(n, ...(night.every(u => u.kind === 'cabin') ? ['будиночок', 'будиночки', 'будиночків'] : ['обʼєкт', 'обʼєкти', 'обʼєктів']));
 export const people = (g, k) => [cnt(g - k, 'дорослий', 'дорослі', 'дорослих'), k > 0 && cnt(k, 'дитина', 'дитини', 'дітей')].filter(Boolean).join(', ');
 /** Скільки вміщує: «До 4 гостей» */
 export const fits = n => n === 1 ? 'Для 1 гостя' : `До ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'гостя' : 'гостей'}`;
@@ -115,7 +117,7 @@ export function Guests({ g, set, max, noKids, more }) {
     {g.a + g.k >= max && <p class="sm dim" style="padding:12px 0 4px">{more || `Тут уміщується не більше ніж ${max}.`}</p>}</div>;
 }
 /** Два поля зверху, як у макеті: дати й гості */
-export const Fields = ({ from, to, g, onDates, onGuests }) => <div class="su-q"><button type="button" aria-haspopup="dialog" onClick={onDates}><span class="xs dim">Дати</span><span class="t2 cut">{from && to ? `${span(from, to)}, ${nights(diffDays(from, to))}` : 'Оберіть дати'}</span></button><button type="button" aria-haspopup="dialog" onClick={onGuests}><span class="xs dim">Гості</span><span class="t2 cut" aria-label={people(g.a + g.k, g.k)}>{g.k ? cnt(g.a + g.k, 'гість', 'гості', 'гостей') : people(g.a, 0)}</span></button></div>;
+export const Fields = ({ from, to, g, onDates, onGuests, who }) => <div class="su-q" style={onGuests ? null : 'grid-template-columns:1fr'}><button type="button" aria-haspopup="dialog" onClick={onDates}><span class="xs dim">Дати</span><span class="t2 cut">{from && to ? `${span(from, to)}, ${nights(diffDays(from, to))}` : 'Оберіть дати'}</span></button>{onGuests && <button type="button" aria-haspopup="dialog" onClick={onGuests}><span class="xs dim cut">{who ? `Гості, ${who}` : 'Гості'}</span><span class="t2 cut" aria-label={people(g.a + g.k, g.k)}>{g.k ? cnt(g.a + g.k, 'гість', 'гості', 'гостей') : people(g.a, 0)}</span></button>}</div>;
 
 /** Рядки ціни з бази: «Проживання: 2 × 2 200 ₴» */
 const many = l => l.price != null && l.price > 0 && (l.n !== 1 || l.kind === 'hour') ? `${String(l.n).replace('.', ',')}${['night', 'weekend', 'season', 'whole'].includes(l.kind) ? ' ' + cnt(l.n, ...(l.whole ? ['доба', 'доби', 'діб'] : NIGHTS)).split(' ')[1] : l.kind === 'hour' ? ' год' : ''} × ` : '';
