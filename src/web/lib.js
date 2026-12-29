@@ -151,7 +151,8 @@ export const varies = (biz, s) => (l => l.length ? new Set(l.map(x => priceBy(s,
 /** Чи виконує майстер усе обране (послуги без майстра, як-от зал, не рахуються) */
 export const able = (st, list) => list.every(s => !s.staff.length || s.staff.includes(st.id));
 export const place = biz => biz.address || biz.locations?.[0]?.address || '';
-export const mapUrl = (name, addr) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr + ' ' + name);
+/** Маршрут, коли точки на карті немає. Є номер будинку: ведемо рівно за адресою, бо назва збиває пошук. Лише село чи місто: шукаємо заклад за назвою */
+export const mapUrl = (name, addr) => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(/\d/.test(addr) ? addr : `${name}, ${addr}`);
 
 // ---------- графік ----------
 export const WDS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
