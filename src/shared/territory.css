@@ -63,7 +63,6 @@
 .tr-pin.pic.on .tr-dot{background:var(--card)}.tr-pin.hot.on .tr-dot,.tr-pin.pic.hot.on .tr-dot{box-shadow:0 4px 14px rgba(31,29,38,.16)}.tr-pin.pic.hot.done:not(.on) .tr-dot{box-shadow:0 6px 18px rgba(31,29,38,.24)}
 @media(hover:hover) and (pointer:fine){.tr-pin:is(.on,.done):hover .tr-dot,.tr-pin.pic:is(.on,.done):hover .tr-dot,.tr-pin.sat:is(.on,.done):hover .tr-dot{transform:none}.tr-pin.sat.on:hover .tr-dot{box-shadow:none}.tr-pin.sat.done:not(.on):hover .tr-dot{box-shadow:0 0 0 2.5px var(--vio)}.tr-pin:is(.on,.done):hover .tr-b{transform:scale(1.06)}}
 /* реалістична карта: готова картинка місцевості, під нею мала розмита, поки велика вантажиться. На широкому екрані краї мʼяко тануть у тлі */
-.tr.real{background:#6b7a4a}.tr.real.night{background:#15202e}.tr-real{opacity:0;transition:opacity .35s}.tr-real.on{opacity:1}.tr.real .tr-bg.blur{filter:blur(28px) saturate(.9);transform:scale(1.15)}
+.tr.real{background:#6b7a4a}.tr.real.night{background:#15202e}.tr-real{opacity:0;transition:opacity .35s}.tr-real.on{opacity:1}
 .tr.real .tr-tag{box-shadow:0 2px 10px rgba(0,0,0,.28)}.tr.real .tr-dot{box-shadow:0 4px 16px rgba(0,0,0,.34)}
-.tr.real .fx,.tr.real .tr-f:has(>.fx)>.tr-bg{-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}.tr.real .fy,.tr.real .tr-f:has(>.fy)>.tr-bg{-webkit-mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent)}
 @media(prefers-reduced-motion:reduce){.tr-real{transition:none}}
