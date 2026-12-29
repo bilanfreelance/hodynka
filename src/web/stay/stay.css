@@ -45,7 +45,6 @@
 @media(min-width:900px){.lay.stay{max-width:1440px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tm-map{position:sticky;top:24px;height:calc(100vh - 48px);min-height:480px;max-height:1100px}.tm-map .tr{border-radius:36px}}
 /* тонкий рядок із назвою закладу */
 .bd-h{display:flex;align-items:center;gap:8px;min-height:48px;margin-bottom:12px}.bd-h>.grow{min-width:0;padding-left:4px}.bd-h h1{font-size:20px;line-height:24px;letter-spacing:-.035em}.bd-h .callb{margin:0;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:99px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font-size:14px;font-weight:600}.bd-m>span{display:none}@media(min-width:1120px){.bd-h .bd-m{width:auto;padding:0 18px 0 14px}.bd-m>span{display:inline}}@media(max-width:374px){.bd-h .callb{width:40px}}
-.bd-h+.row-b{margin:0 0 12px!important}
 /* вкладки «Подобово / Погодинно» й кругла кнопка відбору */
 .fl{margin-bottom:12px}.fl-r{display:flex;align-items:stretch;gap:8px}.fl-r.one{margin-bottom:12px}.fl-r>.su-q{flex:1;min-width:0;margin:0}.fl-r>.chip{box-shadow:inset 0 0 0 1.5px var(--line)}
 .wy{position:relative;flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:26px;background:var(--mut)}.wy>i{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:22px;background:var(--ink);transition:transform .5s cubic-bezier(.5,1.35,.4,1)}.wy.hour>i{transform:translateX(100%)}.wy>button{position:relative;min-width:0;height:56px;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--ink2);text-align:left;transition:color .3s}.wy>button[aria-pressed=true]{color:var(--inv)}.wy>button>span{min-width:0}.wy b{display:block;font-size:16px;line-height:20px;font-weight:600;letter-spacing:-.03em}.wy small{display:block;font-size:12px;line-height:16px;font-weight:500;opacity:.8}
@@ -132,7 +131,7 @@
 .su-two{display:grid;gap:8px}
 .ab-r{display:flex;gap:8px;flex-wrap:wrap}.ab-r .chip{height:44px;padding:0 14px;box-shadow:inset 0 0 0 1.5px var(--line)}.bd-h{flex-wrap:wrap}.bd-h>.ab-r{flex:1 0 100%}.main .body>.ab-r{margin-bottom:12px}
 .ab-s>section>h2,.ab-s .sech h2{display:none}.ab-s>section{margin-top:0}
-@media(min-width:1180px){.bd-h{flex-wrap:nowrap}.bd-h>.grow{order:0}.bd-h>.ab-r{order:1;flex:none;flex-wrap:nowrap}.bd-h>.callb{order:2}}
+@media(min-width:1180px){.bd-h{flex-wrap:nowrap}.bd-h>.grow{order:0}.bd-h>.ab-r{order:1;flex:none;flex-wrap:nowrap}.bd-h>.callb{order:2}.bd-h>.grow{min-width:136px}}
 
 /* просторий календар: ціна читається окремо від дати, місяці поруч на компʼютері й один під одним на телефоні */
 .scal>.sc-u{margin:12px 0 4px;padding:10px 14px;border-radius:16px;background:var(--lil2);font-size:14px;line-height:19px;font-weight:500}.sc-t{text-align:center;padding:4px 0 12px}.scal .sc>button{height:56px;gap:1px}.scal .sc small{font-size:12px;line-height:15px;letter-spacing:-.02em}

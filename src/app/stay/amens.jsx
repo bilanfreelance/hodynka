@@ -31,5 +31,5 @@ export function Amens({ a, kind, unit, value, live, set }) {
 /** Прибирання: входить у ціну або окремим рядком. Порожнє чи нуль означає «входить» */
 export function CleanFee({ value, unit, sub, onInput }) {
   const [own, setOwn] = useState(+value > 0);
-  return <div class="pl-cl"><span class="t2" style="display:block;font-weight:500;margin-bottom:8px">Прибирання</span><Segmented label="Прибирання" value={own} options={[[false, 'Входить у ціну'], [true, 'Окрема доплата']]} onChange={x => { setOwn(x); if (!x) onInput(''); }} />{own ? <Sum label="Скільки" sub={sub} value={value} unit={unit} onInput={onInput} /> : <p class="sm dim pl-p">Гість побачить: «Прибирання входить у ціну».</p>}</div>;
+  return <div class="pl-cl"><span class="t2" style="display:block;font-weight:500;margin-bottom:8px">Прибирання</span><Segmented label="Прибирання" value={own} options={[[false, 'Входить у ціну'], [true, 'Окрема доплата']]} onChange={x => { setOwn(x); if (!x) onInput(''); }} />{own ? <><Sum label="Скільки" sub={sub} value={value} unit={unit} onInput={onInput} /><p class="sm dim pl-p">Одразу додаємо до суми, а окремим рядком гість бачить його лише в підсумку.</p></> : <p class="sm dim pl-p">Гості нічого про прибирання не бачать, воно вже в ціні.</p>}</div>;
 }

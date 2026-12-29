@@ -33,8 +33,6 @@ export function hourAt(h, stay) {
   const lo = Math.min(...l.map(x => x.p)), hi = Math.max(...l.map(x => x.p)); return { lo, hi, why: lo === hi && l.every(x => x.why === l[0].why) ? l[0].why : '' };
 }
 export const perH = (h, stay, cur, end = ' за\u00a0годину') => { const x = hourAt(h, stay); return `${x.lo < x.hi ? 'від ' : ''}${nb(money(x.lo, cur))}${end}${x.why ? ` (${x.why})` : ''}`; };
-/** «прибирання 200 ₴ один раз»: кажемо поруч із ціною, а не в кінці */
-export const cleanText = (u, cur) => u.guest_free || u.access === 'free' ? '' : u.cleaning > 0 ? `+ ${nb(money(u.cleaning, cur))} прибирання, один раз` : 'прибирання входить у ціну';
 /** Чиє це: лише цього житла, спільна зона на ваш час чи спільне для всіх одразу */
 export const whose = (h, stay) => h.kind === 'spot' ? '' : h.shared || h.access === 'free' ? 'Спільне, для всіх гостей одночасно' : stay && isOwn(h, stay) ? 'Лише для вашого житла' : h.access === 'stay' && h.for_units?.length === 1 ? '' : 'Спільна зона, але у ваш час лише для вас';
 /** Коли саме взято: «1 січня о 10:00» або «час пізніше» */
@@ -123,7 +121,6 @@ export const Fields = ({ from, to, g, onDates, onGuests, who }) => <div class="s
 const many = l => l.price != null && l.price > 0 && (l.n !== 1 || l.kind === 'hour') ? `${String(l.n).replace('.', ',')}${['night', 'weekend', 'season', 'whole'].includes(l.kind) ? ' ' + cnt(l.n, ...(l.whole ? ['доба', 'доби', 'діб'] : NIGHTS)).split(' ')[1] : l.kind === 'hour' ? ' год' : ''} × ` : '';
 /** all, stay: щоб «Чан 2» у підсумку теж звався «Чан біля будиночка» */
 const LINE = { night: 0, weekend: 'moon', season: 0, extend: 0, late: 'clock', guest: 'user', clean: 'broom', package: 'gift', discount: 'percent', service: 'sparkle' };
-const lodged = l => l.some(x => ['night', 'weekend', 'season'].includes(x.kind)) && !l.some(x => x.kind === 'clean');
 const goodPic = a => !a ? 'plus' : a.meal ? mealIcon(a) : ICONS[a.icon] ? a.icon : 'plus';
 /** «3 січня, 18:00–21:00, 3 год» */
 const stretch = h => { const s = h.local_start || h.start, m = mins(s) + h.duration_min; return `${dm(s)}, ${s.slice(11, 16)}–${hm(m % 1440)}, ${len(h.duration_min)}`; };
@@ -134,9 +131,9 @@ export const Lines = ({ lines, cur, all, goods, stay, hours = [], pack0 = lines.
   const pk = l.kind === 'included' && !l.unit && l.n > 0 && (l.meal ? portions(l.n) : l.piece ? pieces(l.n, l.piece) : l.n > 1 && `× ${l.n}`);
   const sub = l.later ? [...e.how, lines.filter(x => x.from_later && x.unit === l.unit).reduce((s, x) => s + x.min, 0) >= l.min ? 'Час уже обрано' : `${nb(len(l.min))}, час оберете пізніше`] : l.from_later && l.sum > 0 ? [...(mine.length === l.x ? mine.map(stretch) : e.when), 'Доплата: цього дня година дорожча'] : pk ? pk : l.kind === 'guest' && l.g ? `${cnt(l.g, 'гість', 'гості', 'гостей')} × ${nights(l.k)} × ${money(l.price, cur)}` : e.when.length ? [...e.when, crowd, ...e.how].filter(Boolean) : l.at ? [at(l.at), l.staff].filter(Boolean).join(', ') : timed ? mine.length === l.x ? [crowd, ...mine.map(stretch)].filter(Boolean) : [crowd, `${String(l.n).replace('.', ',')} год`, l.x > 1 && cnt(l.x, 'раз', 'рази', 'разів')].filter(Boolean).join(', ') : [[days, l.kind === 'season' && l.t].filter(Boolean).join(', '), many(l) && many(l) + money(l.price, cur)].filter(Boolean);
   return [<Row key={i} icon={h ? kindIcon(h) : (LINE[l.kind] ?? (l.kind === 'included' ? 'check' : goodPic(goods?.find(x => x.name === l.t)))) || kindIcon(stay || 'home')} name={l.kind === 'season' ? 'Проживання' : name} sub={sub} soft={l.kind === 'included'} price={l.kind === 'included' ? l.people && l.price === 0 ? 'безкоштовно' : l.from_later ? 'уже враховано' : pack0 && (pk || timed) ? 'у пакеті' : 'входить у ціну' : money(e.sum, cur)} />, e.fee > 0 && <Row key={i + 'f'} icon="broom" name={`Прибирання: ${name}`} sub={l.x > 1 ? `${l.x} × ${money(e.fee / l.x, cur)}` : null} price={money(e.fee, cur)} />];
-})}{lodged(lines) && <Row icon="broom" name="Прибирання" soft price="входить у ціну" />}</ul>;
-/** Коротко під сумою: «2 ночі, прибирання 200 ₴ вже в сумі» */
-export const brief = (r, n, cur) => { const c = r.lines?.find(l => l.kind === 'clean'), g = r.lines?.find(l => l.kind === 'guest'); return [nights(n), g && 'з додатковими гостями', r.lines && (c ? `прибирання ${nb(money(c.sum, cur))} вже в сумі` : 'прибирання входить у ціну')].filter(Boolean).join(', '); };
+})}</ul>;
+/** Коротко під сумою: «2 ночі, з додатковими гостями» */
+export const brief = (r, n, cur) => { const g = r.lines?.find(l => l.kind === 'guest'); return [nights(n), g && 'з додатковими гостями'].filter(Boolean).join(', '); };
 
 const WHY = { DATES_TAKEN: 'На ці дати вже зайнято', TOO_SOON: 'До заїзду лишилося замало часу', TOO_FAR: 'Так далеко бронювання ще не відкрито', KIDS_NOT_ALLOWED: 'Тут приймають лише дорослих', PETS_NOT_ALLOWED: 'З тваринами тут не приймають', SLOT_TAKEN: 'Обраний час уже зайняли', OUTSIDE_HOURS: 'У цей час тут не приймають', OUTSIDE_STAY: 'Обраний час не потрапляє в дати проживання', BEDS_TAKEN: 'Стільки вільних лежаків на цей час немає', UNIT_UNFIT: 'Це місце лише для гостей іншого будиночка' };
 export const why = (r, u) => r.why === 'LATER_FULL' ? `${r.hint}: вільного часу на ваші дати майже немає. Приберіть ці години або оберіть час одразу` : r.why === 'MIN_NIGHTS' ? `На ці дати потрібно щонайменше ${nights(+(r.hint || r.min_nights))}` : r.why === 'TOO_MANY_GUESTS' ? `Тут уміщується не більше ніж ${r.hint || u?.guests}` : r.why === 'PACKAGE_NIGHTS' ? `Цей пакет діє від ${r.hint} ${+r.hint === 1 ? 'ночі' : 'ночей'}` : WHY[r.why] || 'Ці дати недоступні';
