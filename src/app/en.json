@@ -4249,5 +4249,10 @@
 "зайнято на години":"taken by the hour",
 "Погодинно":"Hourly",
 "Головна":"Main",
-"Підготовлено":"Prepared"
+"Підготовлено":"Prepared",
+"За графіком закрито":"Closed by schedule",
+"Записати все одно":"Book anyway",
+"Гості не можуть записатися на цей день. Змінити години роботи можна в «Графіку».":"Guests cannot book this day. You can change the opening hours in Schedule.",
+"Закрити без збереження?":"Close without saving?",
+"Зміни в бронюванні ще не збережено.":"The changes to the booking are not saved yet."
 }

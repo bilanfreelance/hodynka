@@ -170,7 +170,7 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
   const nameE = f.name.trim().length > 1 ? '' : f.name.trim() ? 'Імʼя закоротке, напишіть повністю' : 'Напишіть, як до вас звертатися', phE = by === 'phone' ? phoneErr(f.phone) : '', emE = by === 'email' || mailMust || f.email.trim() ? mailErr(f.email) : '', put = p => { setErr(null); setF(x => ({ ...x, ...p })); };
   const join = async () => { await rpc('register_customer', { p_name: f.name.trim(), p_phone: by === 'phone' ? phoneFull(f.phone) : null, p_email: getSession()?.user?.email || null }); acct = true; };
   // Нижня панель закриває низ сторінки: поле з помилкою ставимо вище за неї, разом із її поясненням
-  const toErr = id => setTimeout(() => { const el = document.getElementById(id); if (!el) return; el.focus({ preventScroll: true }); (el.closest('.fld,.ok')?.parentElement || el).scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+  const toErr = id => setTimeout(() => { const el = document.getElementById(id); if (!el) return; el.focus({ preventScroll: true }); (el.closest('.ok') || el.closest('.fld')?.parentElement || el).scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
   const again = useRef(); useEffect(() => { warm(biz.id).catch(() => {}); }, []);
   const send = again.current = async () => {
     if (busy.current) return; wake();                       // звук дозволено лише від дотику, тож готуємо його тут
@@ -216,7 +216,7 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
       <CertField biz={biz} f={f} put={put} show={show} />
     </div>{extra}
     <label class={cx('ok', show && !f.agree && 'bad')} style="margin-top:8px"><input id="agree" type="checkbox" checked={f.agree} onChange={e => put({ agree: e.currentTarget.checked })} aria-invalid={show && !f.agree || undefined} /><i><Icon n="check" s={18} w={2.2} /></i><span>{stay?.agree || 'Погоджуюся з'} <a class="lnk" href={EMBED ? BASE + '#privacy' : '#privacy'} {...(EMBED ? outside : {})}>обробкою моїх даних</a></span></label>
-    {show && !f.agree && <p class="err" role="alert" style="padding:0 4px 0 42px">Поставте позначку: без згоди ми не можемо зберегти {stay || rent ? 'бронювання' : 'запис'}</p>}
+    {show && !f.agree && <p class="err" role="alert" style="padding:0 4px 32px 42px">Поставте позначку: без згоди ми не можемо зберегти {stay || rent ? 'бронювання' : 'запис'}</p>}
     <PromoAgree f={f} put={put} />
     {!cls?.wait && <PayNote biz={biz} total={slot.total} parts={slot.parts} stay={!!stay} />}
     {(note || cls && !cls.wait && cancelNote(biz, slot, null, cls.course)) && <p class="note" style="margin-top:12px"><Icon n="clock" s={20} /><span>{note || cancelNote(biz, slot, null, cls.course)}</span></p>}

@@ -55,7 +55,7 @@ export const Hero = ({ pill, title, sub, foot, class: c, back, lily = {}, live, 
   <div class="txt" role={live ? 'status' : undefined}><h1 ref={h} class={cx('big', long && 'm')}>{title}</h1>{sub && <p class="sm" style="margin-top:12px;color:var(--ti2)">{sub}</p>}{foot && <div class="foot">{foot}</div>}</div>
 </section>; };
 
-export const BizHero = ({ biz, foot, off, open }) => <Hero title={biz.name} sub={place(biz)} pill={off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz) || null} foot={foot} photo={isPhoto(biz.cover) && photoUrl(biz.cover)} extra={biz.logo && <BizLogo biz={biz} s={64} class="hl" />} lily={open ? { open } : {}} />;
+export const BizHero = ({ biz, foot, off, open }) => <Hero title={biz.name} sub={place(biz)} pill={off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz, biz.more?.shut) || null} foot={foot} photo={isPhoto(biz.cover) && photoUrl(biz.cover)} extra={biz.logo && <BizLogo biz={biz} s={64} class="hl" />} lily={open ? { open } : {}} />;
 export { BizInfo } from './contacts.jsx';
 
 /** Портфоліо: стрічка фото, натискання відкриває на весь екран */

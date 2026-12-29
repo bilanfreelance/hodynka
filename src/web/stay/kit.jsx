@@ -6,8 +6,14 @@ import { call, errVy, nb, outside, span, weekRows } from '../lib.js'; import { V
 const TONE = { cabin: 'lil', flat: 'blu', bed: 'lem', bunk: 'lil', dome: 'blu', tent: 'lem', sauna: 'lil', tub: 'blu', gazebo: 'lem', pool: 'lil', lake: 'blu', hall: 'blu', studio: 'lem', office: 'lil', court: 'blu', other: 'lil', spot: 'lem' };
 export { kindIcon };
 /** Як звати житло в проханнях: «Оберіть дати й будиночок». Різне житло разом: просто «житло» */
-const HOME = { cabin: ['Оберіть дати й будиночок', 'Оберіть будиночок', 'Додати ще будиночок', 'Спершу оберіть будиночок'], flat: ['Оберіть дати й квартиру', 'Оберіть квартиру', 'Додати ще квартиру', 'Спершу оберіть квартиру'], bed: ['Оберіть дати й номер', 'Оберіть номер', 'Додати ще номер', 'Спершу оберіть номер'], dome: ['Оберіть дати й купол', 'Оберіть купол', 'Додати ще купол', 'Спершу оберіть купол'], tent: ['Оберіть дати й намет', 'Оберіть намет', 'Додати ще намет', 'Спершу оберіть намет'] }, ANY = ['Оберіть дати й житло', 'Оберіть житло', 'Додати ще житло', 'Спершу оберіть житло'];
-export const homeWords = night => { const k = night[0]?.kind, [start, pick, more, first] = night.every(u => u.kind === k) && HOME[k] || ANY; return { start, pick, more, first }; };
+const HOME = { cabin: ['Оберіть дати й будиночок', 'Оберіть будиночок', 'Додати ще будиночок', 'Спершу оберіть будиночок', 'Вільних будиночків більше немає'], flat: ['Оберіть дати й квартиру', 'Оберіть квартиру', 'Додати ще квартиру', 'Спершу оберіть квартиру', 'Вільних квартир більше немає'], bed: ['Оберіть дати й номер', 'Оберіть номер', 'Додати ще номер', 'Спершу оберіть номер', 'Вільних номерів більше немає'], dome: ['Оберіть дати й купол', 'Оберіть купол', 'Додати ще купол', 'Спершу оберіть купол', 'Вільних куполів більше немає'], tent: ['Оберіть дати й намет', 'Оберіть намет', 'Додати ще намет', 'Спершу оберіть намет', 'Вільних наметів більше немає'] }, ANY = ['Оберіть дати й житло', 'Оберіть житло', 'Додати ще житло', 'Спершу оберіть житло', 'Вільного житла більше немає'];
+export const homeWords = night => { const k = night[0]?.kind, [start, pick, more, first, none] = night.every(u => u.kind === k) && HOME[k] || ANY; return { start, pick, more, first, none }; };
+/** «на території «Пляж»», «на територіях «Пляж», «Ліс»» */
+export const onMaps = l => `${l.length > 1 ? 'на територіях' : 'на території'} ${l.map(x => `«${x.name}»`).join(', ')}`;
+/** Сума за дати. about: порахована не на всіх гостей, тож «від» */
+export const sumOf = (r, cur) => (r.about ? 'від ' : '') + nb(money(r.total, cur));
+/** Скільки коштує саме житло на ці дати, без додаткового */
+export const stayCost = q => (q?.lines || []).filter(l => !l.unit && ['night', 'weekend', 'season', 'guest', 'clean', 'discount'].includes(l.kind)).reduce((s, l) => s + (l.sum || 0), 0);
 export const NIGHTS = ['ніч', 'ночі', 'ночей'], GUESTS = ['гість', 'гості', 'гостей'];
 export const nights = n => cnt(n, ...NIGHTS);
 /** «3 будиночки», а де житло різне, «3 обʼєкти» */
@@ -30,7 +36,7 @@ export function dayRate(h, stay, d) {
 export function hourAt(h, stay) {
   const b = when.biz; if (!b) return { lo: stay ? hourPrice(h) : h.price, hi: stay ? hourPrice(h) : h.price, why: '' };
   const a = when.from || nowIn(b.tz).slice(0, 10), n = when.from ? Math.min(60, diffDays(a, when.to || a) + 1) : 14, l = Array.from({ length: n }, (_, i) => dayRate(h, stay, addDays(a, i)));
-  const lo = Math.min(...l.map(x => x.p)), hi = Math.max(...l.map(x => x.p)); return { lo, hi, why: lo === hi && l.every(x => x.why === l[0].why) ? l[0].why : '' };
+  const lo = Math.min(...l.map(x => x.p)), hi = Math.max(...l.map(x => x.p)); return { lo, hi, why: l[0].why.split(', ').filter(w => l.every(x => x.why.split(', ').includes(w))).join(', ') };
 }
 export const perH = (h, stay, cur, end = ' за\u00a0годину') => { const x = hourAt(h, stay); return `${x.lo < x.hi ? 'від ' : ''}${nb(money(x.lo, cur))}${end}${x.why ? ` (${x.why})` : ''}`; };
 /** Підпис лише там, де поруч справді будуть інші гості: басейн, пляж */
@@ -77,7 +83,7 @@ export const arriveText = (from, ci, now, ready) => from !== now.slice(0, 10) ? 
 export function ArriveAt({ now, ci, value, set, hours }) {
   // Пізніше, ніж заклад працює, зустріти вже нікому
   const day = (hours?.[wd(now)] || []), end = day.length ? mins(day[day.length - 1][1]) || 1440 : 1440, shut = end > mins(ci) ? end : 1440;
-  const from = Math.max(mins(ci), Math.ceil((mins(now.slice(11, 16)) + 15) / 30) * 30), l = Array.from({ length: 48 }, (_, i) => from + i * (i < 4 ? 30 : 60) - (i < 4 ? 0 : 120)).filter(m => m < 1440 && m <= shut).map(m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  const from = Math.max(mins(ci), Math.ceil((mins(now.slice(11, 16)) + 15) / 30) * 30), l = [from, ...Array.from({ length: 24 }, (_, i) => i * 60).filter(m => m > from)].filter(m => m < 1440 && m <= shut).map(m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
   if (!l.length) return null;
   return <section class="su-arv" aria-label="Коли вас чекати"><h2 class="t1">О котрій вас чекати?</h2><p class="sm dim">Приблизно, щоб вас зустріли. Можна пропустити.</p><div class="su-arc" role="group" aria-label="Година приїзду">{l.map(t => <button type="button" class="chip" key={t} aria-pressed={value === t} onClick={() => set(value === t ? null : t)}>{t}</button>)}</div></section>;
 }

@@ -161,9 +161,11 @@ export function weekRows(week) {
   const rows = []; for (let i = 1; i <= 7; i++) { const t = (week[i] || []).map(x => x.map(y => y.slice(0, 5)).join('–')).join(', ') || 'Закрито', p = rows[rows.length - 1]; if (p && p.t === t) p.b = i; else rows.push({ a: i, b: i, t }); }
   return rows.map(r => ({ a: r.a, b: r.b, d: r.a === 1 && r.b === 7 ? 'Щодня' : r.a === r.b ? WDS[r.a - 1] : WDS[r.a - 1] + (r.b - r.a === 1 ? ', ' : '–') + WDS[r.b - 1], t: r.t }));
 }
-export function openNow(week, tz) {
+/** shut: дні, на які заклад закрили окремо від графіка */
+export function openNow(week, tz, shut) {
   if (!weekRows(week)) return '';
-  const now = nowIn(tz), m = mins(now), day = (new Date(now.slice(0, 10) + 'T00:00:00Z').getUTCDay() + 6) % 7 + 1, today = (week[day] || []).map(x => [mins(x[0]), mins(x[1]) || 1440]);
+  const now = nowIn(tz); if (shut?.includes(now.slice(0, 10))) return 'Сьогодні вихідний';
+  const m = mins(now), day = (new Date(now.slice(0, 10) + 'T00:00:00Z').getUTCDay() + 6) % 7 + 1, today = (week[day] || []).map(x => [mins(x[0]), mins(x[1]) || 1440]);
   const cur = today.find(x => m >= x[0] && m < x[1]); if (cur) return 'Відчинено до ' + hm(today[today.length - 1][1]);
   const next = today.find(x => x[0] > m); return next ? 'Відчиниться о ' + hm(next[0]) : today.length ? 'Сьогодні вже закрито' : 'Сьогодні вихідний';
 }
