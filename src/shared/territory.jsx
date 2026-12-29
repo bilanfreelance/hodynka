@@ -22,7 +22,7 @@ export const thin = pts => {
   let e = 1.2, r = cut(pts, e); while (r.length > 60) r = cut(pts, e *= 1.5); return r.map(q => q.map(v => r1(Math.min(100, Math.max(0, v)))));
 };
 /** Що можна поставити: назва й іконка для палітри */
-export const PIECES = { path: ['Доріжка', 'map'], road: ['Дорога', 'map'], river: ['Річка', 'pool'], water: ['Озеро', 'pool'], wood: ['Ліс', 'tree'], sand: ['Пляж', 'sun'], hill: ['Пагорб', 'view'], lake: ['Ставок', 'pool'], trees: ['Дерева', 'tree'], bush: ['Кущ', 'tree'], flowers: ['Квіти', 'sparkle'], rock: ['Камінь', 'map'], fire: ['Багаття', 'flame'], lamp: ['Ліхтар', 'sun'], bench: ['Лавка', 'bed'], parking: ['Паркінг', 'parking'], bridge: ['Місток', 'map'], pier: ['Пірс', 'map'], play: ['Гойдалка', 'kid'], gate: ['Вхід', 'door'] };
+export const PIECES = { path: ['Доріжка', 'map'], road: ['Дорога', 'map'], river: ['Річка', 'pool'], water: ['Озеро', 'pool'], wood: ['Ліс', 'tree'], sand: ['Пляж', 'sun'], hill: ['Пагорб', 'view'], lake: ['Ставок', 'pool'], trees: ['Дерева', 'tree'], bush: ['Кущ', 'tree'], flowers: ['Квіти', 'sparkle'], rock: ['Камінь', 'map'], fire: ['Багаття', 'flame'], lamp: ['Ліхтар', 'sun'], bench: ['Лавка', 'bed'], parking: ['Паркінг', 'parking'], bridge: ['Місток', 'map'], pier: ['Пірс', 'map'], play: ['Гойдалка', 'kid'], gate: ['Вхід', 'door'], reeds: ['Очерет', 'tree'], boat: ['Човен', 'boat'], fish: ['Риба', 'fish'], rods: ['Вудки', 'rods'], scales: ['Зважування', 'scales'], umbrella: ['Парасоля', 'umbrella'] };
 const LINES = ['river', 'path', 'road'], AREAS = ['wood', 'water', 'sand', 'hill'];
 /** Малюємо пальцем, а не ставимо */
 export const isLine = k => LINES.includes(k) || AREAS.includes(k), isArea = k => AREAS.includes(k);
@@ -39,7 +39,7 @@ const Art = ({ S, i, ctx, g, far }) => { const html = useMemo(() => artOf(S, i, 
 export const Piece = ({ i, g, far, keep, S, ctx }) => S ? <Art {...{ S, i, g, far, ctx }} /> : i.k === 'hill' ? <g {...g}><path d={blob(i.pts, far)} class="tr-hill" />{rings(i.pts, far).map((d, n) => <path key={n} d={d} class="tr-hill2" />)}</g> : isArea(i.k) ? <g {...g}><path d={blob(i.pts, far)} class={{ wood: 'tr-grove', water: 'tr-water', sand: 'tr-sand' }[i.k]} />{i.k === 'wood' && grove(i.pts, keep).map(([x, y, s, l], n) => <Tree key={n} {...{ x, y, s }} leafy={l} tone={n % 3 === 1} />)}</g>
   : isLine(i.k) ? <g {...g}><path d={smooth(i.pts, far)} class={'tr-' + i.k} />{i.k === 'road' && <path d={smooth(i.pts, far)} class="tr-roadm" />}</g>
     : <g {...g} transform={`translate(${i.x} ${i.y * H}) rotate(${i.r || 0}) scale(${i.s || 1})`}>{DRAW[i.k]?.()}</g>;
-const LAYER = { hill: -1, sand: 0, water: 1, lake: 1, river: 1, wood: 2, path: 1.5, road: 1.6, bridge: 1.8, pier: 1.8 };
+const LAYER = { hill: -1, sand: 0, water: 1, lake: 1, river: 1, wood: 2, path: 1.5, road: 1.6, bridge: 1.8, pier: 1.8, reeds: 1.7 };
 /** Порядок малювання: вода, доріжки, містки, решта згори вниз. Повертає [елемент, його номер у списку] */
 export const layers = items => items.map((i, n) => [i, n]).sort(([a, x], [b, y]) => (LAYER[a.k] ?? 3) - (LAYER[b.k] ?? 3) || ((LAYER[a.k] ?? 3) === 3 ? a.y - b.y : x - y));
 
@@ -66,7 +66,7 @@ const ripples = items => {
 };
 
 /** Що підписуємо гостю: [слово, радіус дотику]. Дерева, кущі й доріжки зрозумілі й так */
-const HINTS = { fire: ['Багаття', 20], bench: ['Лавка', 20], parking: ['Паркінг', 20], gate: ['Вхід', 20], play: ['Гойдалка', 20], pier: ['Пірс', 20], bridge: ['Місток', 20], lamp: ['Ліхтар', 16], flowers: ['Квітник', 18], lake: ['Ставок', 28], water: ['Озеро', 28], sand: ['Пляж', 24], hill: ['Пагорб', 24] };
+const HINTS = { fire: ['Багаття', 20], bench: ['Лавка', 20], parking: ['Паркінг', 20], gate: ['Вхід', 20], play: ['Гойдалка', 20], pier: ['Пірс', 20], bridge: ['Місток', 20], lamp: ['Ліхтар', 16], flowers: ['Квітник', 18], lake: ['Ставок', 28], water: ['Озеро', 28], sand: ['Пляж', 24], hill: ['Пагорб', 24], fish: ['Тут ловлять рибу', 20], rods: ['Стійка для вудок', 20], scales: ['Зважування риби', 20], boat: ['Човен', 18] };
 /** Підказки назв: наводимо мишу або торкаємось; закривається саме за три секунди чи дотиком деінде. at(x, y): місце на екрані; busy: де вже стоять обʼєкти */
 function Hints({ items, at, busy, w }) {
   const [on, set] = useState(null), t = useRef(), hide = () => { clearTimeout(t.current); set(null); };

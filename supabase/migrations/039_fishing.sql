@@ -19,18 +19,21 @@ create function internal.day_unit(u public.units) returns boolean language sql i
 -- Добою бронюють: у новому записі так сказав гість, у перенесенні видно з тривалості
 create function internal.round_item(e jsonb, u public.units) returns boolean language sql immutable as $$
   select u.round_price is not null and case when e ? 'snapshot' then (select sum((x ->> 'm')::int) >= 1440 and sum((x ->> 'm')::int) % 1440 = 0 from jsonb_array_elements(e #> '{snapshot,plan}') x) else coalesce((e ->> 'round')::boolean, false) end $$;
+-- Ця позиція на весь день: або обʼєкт здають лише так, або гість обрав тариф «весь день» замість годин
+create function internal.day_item(e jsonb, u public.units) returns boolean language sql immutable as $$
+  select not internal.round_item(e, u) and (internal.day_unit(u) or u.mode = 'hour' and u.full_price is not null and not e ? 'snapshot' and coalesce((e ->> 'full')::boolean, false)) $$;
 create or replace function internal.is_day(p_items jsonb) returns boolean language sql stable as $$
-  select exists (select from jsonb_array_elements(p_items) e join public.units u on u.service_id = (e ->> 'service_id')::uuid and internal.day_unit(u) and not internal.round_item(e, u)) $$;
+  select exists (select from jsonb_array_elements(p_items) e join public.units u on u.service_id = (e ->> 'service_id')::uuid and internal.day_item(e, u)) $$;
 create function internal.all_day(p_items jsonb) returns boolean language sql stable as $$
-  select not exists (select from jsonb_array_elements(p_items) e where not exists (select from public.units u where u.service_id = (e ->> 'service_id')::uuid and internal.day_unit(u) and not internal.round_item(e, u))) $$;
+  select not exists (select from jsonb_array_elements(p_items) e where not exists (select from public.units u where u.service_id = (e ->> 'service_id')::uuid and internal.day_item(e, u))) $$;
 
 create or replace function internal.day_items(p_business uuid, p_items jsonb, p_start timestamptz) returns jsonb language plpgsql stable as $$
 -- Денні беремо від початку до закриття; кілька денних в одному бронюванні йдуть поруч, а не одне за одним
 declare u public.units; r tstzrange; e jsonb; res jsonb := '[]'; m int; many boolean := internal.all_day(p_items);
 begin
   for e in select x from jsonb_array_elements(p_items) with ordinality q(x, o) order by o loop
-    select * into u from public.units y where y.service_id = (e ->> 'service_id')::uuid and y.business_id = p_business and internal.day_unit(y);
-    if u.id is not null and p_start is not null and not internal.round_item(e, u) then
+    select * into u from public.units y where y.service_id = (e ->> 'service_id')::uuid and y.business_id = p_business and internal.day_item(e, y);
+    if u.id is not null and p_start is not null then
       r := internal.day_span(u, (p_start at time zone internal.unit_tz(p_business))::date, p_start);
       m := (extract(epoch from upper(r) - lower(r)) / 60)::int;
       e := e || jsonb_build_object('duration_min', case when r is null or lower(r) <> p_start or m < 60 then coalesce((e ->> 'duration_min')::int, 60) else least(m, 1440) end) || case when many and res <> '[]' then '{"parallel": true}' else '{}' end::jsonb;
@@ -77,7 +80,7 @@ do $do$ begin
   -- Годинна ціна не перевищує денної; доба рахується від своєї ціни
   perform internal.patch('internal.rate_plan(jsonb,internal.plan)', $p$if s is not null then p := coalesce((s ->> 'p')::bigint, round(p * (100 + (s ->> 'pc')::int) / 100.0)::bigint); end if;$p$,
     $p$if t ? 'rd' then p := (t ->> 'rd')::bigint; if s ->> 'pc' is not null then p := round(p * (100 + (s ->> 'pc')::int) / 100.0)::bigint; end if;
-    elsif s is not null then p := coalesce((s ->> 'p')::bigint, round(p * (100 + (s ->> 'pc')::int) / 100.0)::bigint); end if;
+    elsif s is not null then p := coalesce(case when not t ? 'fd' then (s ->> 'p')::bigint end, round(p * (100 + (s ->> 'pc')::int) / 100.0)::bigint); end if;
     cov := null; if t ? 'full' then cov := round(case when extract(isodow from d) in (6, 7) then coalesce((t ->> 'fwe')::bigint, (t ->> 'full')::bigint) else (t ->> 'full')::bigint end * (100 + coalesce((s ->> 'pc')::int, 0)) / 100.0)::bigint; end if;$p$);
   perform internal.patch('internal.rate_plan(jsonb,internal.plan)', $p$round(p * coalesce((t ->> 'n')::int, 1) * case when t -> 'day' = 'true' then 1 else (p_plan.items -> i ->> 'dur')::int / 60.0 end)::bigint$p$,
     $p$round(coalesce((t ->> 'n')::int, 1) * case when t -> 'day' = 'true' then p when t ? 'rd' then p * ((p_plan.items -> i ->> 'dur')::int / 1440.0) else least(p * ((p_plan.items -> i ->> 'dur')::int / 60.0), cov) end)::bigint$p$);
@@ -93,36 +96,40 @@ do $do$ begin
       raw := internal.whole_price(h, d0, d1) * case when h.shared then m else 1 end;
       if (case when h.shared then internal.crowd_busy(h.resource_id, st, f, s.visit_id) else internal.unit_busy(h.resource_id, st, f + make_interval(mins => h.gap_min), s.visit_id) end) &&$p$);
 
-  perform internal.patch('internal.prep(uuid,uuid,jsonb,boolean,tstzrange)', $p$'day', u.shared and u.ticket = 'day', $p$, $p$'day', internal.day_unit(u) and not internal.round_item(w.j, u), $p$);
+  perform internal.patch('internal.stay_input(jsonb,text,boolean)', $p$a := a || jsonb_build_object('unit_id', u, 'whole', true); continue;$p$, $p$a := a || (jsonb_build_object('unit_id', u, 'whole', true) || jsonb_strip_nulls(jsonb_build_object('people', case when exists (select from public.units y where y.id = u and y.shared) then internal.jint(e, 'people', 1, 1000, null) end))); continue;$p$);
+  perform internal.patch('internal.prep(uuid,uuid,jsonb,boolean,tstzrange)', $p$'day', u.shared and u.ticket = 'day', $p$, $p$'day', internal.day_item(w.j, u), $p$);
   perform internal.patch('internal.prep(uuid,uuid,jsonb,boolean,tstzrange)', $p$and (s.percent is not null or s.price is not null and o is null and (s.unit_ids <> '{}' or not nights))))) || '{"rated": true}';$p$,
-    $p$and (s.percent is not null or s.price is not null and o is null and (s.unit_ids <> '{}' or not nights)))) || case when internal.round_item(w.j, u) then jsonb_build_object('rd', u.round_price) when u.full_price is not null and not internal.day_unit(u) then jsonb_strip_nulls(jsonb_build_object('full', u.full_price, 'fwe', u.full_weekend)) else '{}' end) || '{"rated": true}';$p$);
+    $p$and (s.percent is not null or s.price is not null and o is null and (s.unit_ids <> '{}' or not nights)))) || case when internal.round_item(w.j, u) then jsonb_build_object('rd', u.round_price) when internal.day_item(w.j, u) and u.full_price is not null then jsonb_build_object('fd', true, 'p', u.full_price, 'we', u.full_weekend) when u.full_price is not null then jsonb_strip_nulls(jsonb_build_object('full', u.full_price, 'fwe', u.full_weekend)) else '{}' end) || '{"rated": true}';$p$);
   -- Речам підготовка не потрібна: беруть одразу. Добою можна й через ніч, коли зачинено
   perform internal.patch('internal.prep(uuid,uuid,jsonb,boolean,tstzrange)', $p$    continue when w.j ? 'snapshot';
     if p_public and (u.access$p$, $p$    if u.kind = 'thing' then r := jsonb_set(r, array['items', w.k::text, 'notice'], '0'); end if;
+    if internal.day_item(w.j, u) then r := jsonb_set(r, array['items', w.k::text, 'step'], '5'); end if;
     if internal.round_item(w.j, u) then r := r || '{"free": true}'; elsif (w.j ->> 'round')::boolean then perform internal.fail('BAD_DURATION', 'round'); end if;
     continue when w.j ? 'snapshot';
     if p_public and not w.j ? 'in_stay' then
       mn := (w.j ->> 'duration_min')::int;
       if internal.round_item(w.j, u) then if mn is null or mn % 1440 <> 0 then perform internal.fail('BAD_DURATION', 'round'); end if;
-      elsif u.ticket = 'round' or not internal.day_unit(u) and mn > (case when u.full_price is not null then 1440 else u.max_hours * 60 end) then perform internal.fail('BAD_DURATION', u.max_hours::text); end if;
+      elsif (w.j ->> 'full')::boolean and not internal.day_item(w.j, u) then perform internal.fail('BAD_DURATION', 'full');
+      elsif u.ticket = 'round' or not internal.day_item(w.j, u) and (mn > (case when u.full_price is not null then 1440 else u.max_hours * 60 end) or mn < u.min_hours * 60 or mn % 60 <> 0) then perform internal.fail('BAD_DURATION', u.max_hours::text); end if;
     end if;
     if p_public and (u.access$p$);
   perform internal.patch('internal.prep(uuid,uuid,jsonb,boolean,tstzrange)', $p$n > u.crowd then perform internal.fail('TOO_MANY_GUESTS', u.crowd::text)$p$, $p$n > internal.crowd_max(u) then perform internal.fail('TOO_MANY_GUESTS', internal.crowd_max(u)::text)$p$);
-  perform internal.patch('internal.prep(uuid,uuid,jsonb,boolean,tstzrange)', $p$or u.shared and u.ticket = 'day' then perform internal.fail('PACKAGE_UNFIT')$p$, $p$or internal.day_unit(u) or internal.round_item(w.j, u) then perform internal.fail('PACKAGE_UNFIT')$p$);
+  perform internal.patch('internal.prep(uuid,uuid,jsonb,boolean,tstzrange)', $p$or u.shared and u.ticket = 'day' then perform internal.fail('PACKAGE_UNFIT')$p$, $p$or internal.day_item(w.j, u) or internal.round_item(w.j, u) then perform internal.fail('PACKAGE_UNFIT')$p$);
   perform internal.patch('internal.prep(uuid,uuid,jsonb,boolean,tstzrange)', $p$  return r;
 end$p$, $p$  if r ? 'free' and exists (select from jsonb_array_elements(p_items) e where not exists (select from public.units y where y.service_id = (e ->> 'service_id')::uuid and internal.round_item(e, y))) then perform internal.fail('BAD_INPUT', 'round alone'); end if;
   return r;
 end$p$);
-  perform internal.patch('internal.clean_items(jsonb)', $p$'shift', nullif((e ->> 'shift')::int, 0),$p$, $p$'round', nullif(coalesce((e ->> 'round')::boolean, false), false), 'shift', nullif((e ->> 'shift')::int, 0),$p$);
+  perform internal.patch('internal.clean_items(jsonb)', $p$'shift', nullif((e ->> 'shift')::int, 0),$p$, $p$'full', nullif(coalesce((e ->> 'full')::boolean, false), false), 'round', nullif(coalesce((e ->> 'round')::boolean, false), false), 'shift', nullif((e ->> 'shift')::int, 0),$p$);
   perform internal.patch('public.get_free_slots(uuid,jsonb,date,date,uuid,uuid,text)', $p$if jsonb_array_length(f) > 1 then perform internal.fail('BAD_INPUT', 'day ticket alone'); end if;$p$, $p$if not internal.all_day(f) then perform internal.fail('BAD_INPUT', 'day ticket alone'); end if;$p$);
   perform internal.patch('public.get_free_slots(uuid,jsonb,date,date,uuid,uuid,text)', $p$pl := internal.plan(spec, ctx.open, ctx.busy, false, st);$p$, $p$pl := internal.plan(spec, ctx.open, ctx.busy, spec ? 'free', st);$p$);
   perform internal.patch('internal.book(uuid,uuid,jsonb,jsonb,timestamptz[],text,boolean,boolean,bigint,text,text,boolean)', $p$pl := internal.plan(spec, ctx.open, ctx.busy, false, st); if not pl.ok$p$,
     $p$pl := internal.plan(spec, ctx.open, ctx.busy, spec ? 'free', st); if pl.ok and spec ? 'free' and p_public and not exists (select from unnest(ctx.open) o where o @> st) then pl.ok := false; pl.reason := 'OUTSIDE_HOURS'; end if; if not pl.ok$p$);
 
+  perform internal.patch('internal.place(public.visits,jsonb,jsonb,timestamptz,boolean)', 'ctx.busy, p_free_hours, p_start)', $p$ctx.busy, p_free_hours or p_spec ? 'free', p_start)$p$);
   perform internal.patch('internal.put_unit(public.units)', $p$stay_price = u.stay_price, day_price = u.day_price,$p$, $p$stay_price = u.stay_price, day_price = u.day_price, full_price = u.full_price, full_weekend = u.full_weekend, full_only = u.full_only, round_price = u.round_price, online_max = u.online_max, rods = u.rods,$p$);
-  perform internal.patch('internal.put_unit(public.units)', $p$step_min = case when u.shared and u.ticket = 'day' then 5 else 30 end, duration_step_min = case when u.shared and u.ticket = 'day' then 5 else 60 end$p$, $p$step_min = case when internal.day_unit(u) then 5 else 30 end, duration_step_min = case when internal.day_unit(u) then 5 else 60 end$p$);
+  perform internal.patch('internal.put_unit(public.units)', $p$step_min = case when u.shared and u.ticket = 'day' then 5 else 30 end, duration_step_min = case when u.shared and u.ticket = 'day' then 5 else 60 end$p$, $p$step_min = case when internal.day_unit(u) then 5 else 30 end, duration_step_min = case when internal.day_unit(u) or u.full_price is not null then 5 else 60 end$p$);
   perform internal.patch('internal.put_unit(public.units)', $p$min_duration_min = case when u.mode = 'hour' then case when u.shared and u.ticket = 'day' then 60 else u.min_hours * 60 end end, max_duration_min = case when u.mode = 'hour' then case when u.shared and u.ticket = 'day' then 1440 else u.max_hours * 60 end end$p$,
-    $p$min_duration_min = case when u.mode = 'hour' then case when internal.day_unit(u) or u.ticket = 'round' then 60 else u.min_hours * 60 end end, max_duration_min = case when u.mode = 'hour' then case when u.round_price is not null then 20160 when internal.day_unit(u) or u.full_price is not null then 1440 else u.max_hours * 60 end end$p$);
+    $p$min_duration_min = case when u.mode = 'hour' then case when internal.day_unit(u) or u.ticket = 'round' or u.full_price is not null then 60 else u.min_hours * 60 end end, max_duration_min = case when u.mode = 'hour' then case when u.round_price is not null then 20160 when internal.day_unit(u) or u.full_price is not null then 1440 else u.max_hours * 60 end end$p$);
   perform internal.patch('internal.put_pair(uuid,jsonb)', '{price,stay_price,day_price,', '{price,stay_price,day_price,full_price,full_weekend,full_only,');
   perform internal.patch('internal.sync_pair(uuid)', 'w.tags := s.tags;', 'w.tags := s.tags; w.rods := s.rods;');
   perform internal.patch('internal.save_unit_core(uuid,jsonb)', $p$  if u.ticket not in ('hour', 'day')$p$, $p$  u.full_price := internal.jint(p, 'full_price', 0, 10000000, u.full_price); u.full_weekend := internal.jint(p, 'full_weekend', 0, 10000000, u.full_weekend); u.full_only := nullif(internal.jbool(p, 'full_only', u.full_only), false);
@@ -279,7 +286,7 @@ create trigger no_dirt before update of dirty on public.units for each row when 
 select internal.patch('internal.tell_clean(uuid,uuid)', $p$tz_ := internal.unit_tz(u.business_id);$p$, $p$if u.kind in ('fishing', 'thing') then return; end if; tz_ := internal.unit_tz(u.business_id);$p$);
 
 do $$ declare f record; begin
-  for f in select p.oid::regprocedure s, n.nspname ns from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'internal') and p.proname in ('day_unit', 'round_item', 'all_day', 'full_of', 'crowd_max', 'peak', 'crowd_left', 'addon_uses', 'addon_units', 'addon_left', 'stock_guard', 'things_left', 'day_end', 'things_today', 'hold_things', 'no_dirt') loop
+  for f in select p.oid::regprocedure s, n.nspname ns from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'internal') and p.proname in ('day_unit', 'day_item', 'round_item', 'all_day', 'full_of', 'crowd_max', 'peak', 'crowd_left', 'addon_uses', 'addon_units', 'addon_left', 'stock_guard', 'things_left', 'day_end', 'things_today', 'hold_things', 'no_dirt') loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.s);
     if f.ns = 'public' then execute format('grant execute on function %s to authenticated, service_role', f.s); end if;
   end loop;
