@@ -65,22 +65,22 @@ export const Count = ({ label, sub, value, min = 0, max = 99, onChange, big }) =
 /** Заїзд і виїзд на одному місяці. Зайняті ночі закреслено, під числом ціна ночі. unit: без нього просто календар.
  *  visit_id: бронювання, яке змінюють (його власні ночі вільні). lock: заїзд уже був, міняємо лише виїзд */
 export function StayDates({ unit, visit_id, from, to, lock, min, onChange }) {
-  const { biz, today, rev } = useApp(), lo = min || addDays(today, -1), [m, setM] = useState((from || today).slice(0, 7) + '-01'), [by, setBy] = useState({}), [busy, setBusy] = useState(false), sig = unit && `${unit}.${visit_id || ''}`, n = useRef(0);
+  const { biz, today, rev } = useApp(), lo = min || addDays(today, -1), [m, setM] = useState((from || today).slice(0, 7) + '-01'), [by, setBy] = useState({}), [busy, setBusy] = useState(false), [cut, setCut] = useState(false), sig = unit && `${unit}.${visit_id || ''}`, n = useRef(0);
   useEffect(() => { if (from) setM(from.slice(0, 7) + '-01'); }, [from && !to ? null : from]);
   useEffect(() => { if (!sig) return setBy({}); const k = ++n.current; setBusy(true);
     rpc('stay_days', { p_business_id: biz.id, p_unit_id: unit, p_from: addDays(m, -31), p_to: addDays(addMonths(m, 1), 62), p_visit_id: visit_id || null }).then(r => { if (k === n.current) { setBy(o => ({ ...(o.sig === sig ? o : {}), sig, ...Object.fromEntries(r.days.map(x => [x.d, x])) })); setBusy(false); } }, e => { if (k === n.current) { setBusy(false); toast(say(e)); } });
     return () => { n.current++; }; }, [sig, m, rev]);
   const free = d => !sig || by.sig !== sig || by[d]?.free !== false, open = from && !to, end = open && (() => { let d = from, i = 0; while (i++ < 370 && free(d)) d = addDays(d, 1); return d; })();
-  const tap = d => { if ((open || lock) && d > from && (d <= (lock ? edge : end))) return onChange({ from, to: d }); if (!lock && free(d)) onChange({ from: d, to: null }); };
+  const tap = d => { if ((open || lock) && d > from && (d <= (lock ? edge : end))) { setCut(false); return onChange({ from, to: d }); } if (!lock && free(d)) { setCut(!!open && d > end); onChange({ from: d, to: null }); } };
   const edge = lock && (() => { let d = from, i = 0; while (i++ < 370 && free(d)) d = addDays(d, 1); return d; })();
   return <div class="card sy-cal" aria-busy={busy}><div class="row" style="margin-bottom:8px"><span class="t2 grow" aria-live="polite" style="padding-left:6px">{monthTitle(m)} {m.slice(0, 4)}</span><Round icon="back" label="Попередній місяць" s={20} disabled={m <= lo} onClick={() => setM(addMonths(m, -1))} /><Round icon="next" label="Наступний місяць" s={20} onClick={() => setM(addMonths(m, 1))} /></div>
     <MonthGrid month={m} cell={(d, inside, num) => { if (!inside) return <span class="sy-d" />; const x = by.sig === sig && by[d], out = (open && d > from && d <= end) || (lock && d > from && d <= edge), off = !out && (lock || d < lo || !free(d)), on = d === from || d === to, mid = to && d > from && d < to;
       return <button type="button" class={cx('sy-d', d === today && 'now', mid && 'mid', on && to && (d === from ? 'a' : 'z'), x && !x.free && 'busy')} disabled={off} aria-pressed={on} aria-label={`${full(d)}${on ? d === from ? ', заїзд' : ', виїзд' : ''}${x ? x.free ? `, ${money(x.price)}` : ', зайнято' : ''}`} onClick={() => tap(d)}><b>{num}</b>{x && x.free && d >= lo && <small>{x.price >= 10000 ? `${Math.round(x.price / 100) / 10}${EN ? 'k' : 'т'}` : x.price}</small>}</button>; }} />
-    <p class="sm dim" style="padding:10px 6px 2px">{lock ? 'Гості вже заїхали, тож можна змінити лише день виїзду.' : open ? 'Тепер натисни день виїзду.' : from ? 'Щоб змінити дати, натисни новий день заїзду.' : 'Натисни день заїзду.'}</p></div>;
+    <p class="sm dim" style="padding:10px 6px 2px">{lock ? 'Гості вже заїхали, тож можна змінити лише день виїзду.' : open ? cut ? 'Між цими датами є зайняті ночі, тому почали з нового дня. Тепер натисни день виїзду.' : 'Тепер натисни день виїзду.' : from ? 'Щоб змінити дати, натисни новий день заїзду.' : 'Натисни день заїзду.'}</p></div>;
 }
 /** Дві плашки «Заїзд» і «Виїзд», календар відкривається дотиком */
 export function DatesField({ from, to, unit, times, open: on0, ...p }) {
-  const [open, set] = useState(!!on0 || !to), F = (t, d, h) => <span class="sy-f"><span class="xs dim">{t}</span><b class="t1">{d ? dm(d) : 'Обери'}</b><span class="xs dim">{d ? `${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'][wd(d) - 1]}${h ? `, ${h}` : ''}` : 'день'}</span></span>;
+  const [open, set] = useState(!!on0 || !to), F = (t, d, h) => <span class="sy-f"><span class="xs dim">{t}</span><b class="t1 nw">{d ? dm(d) : 'Обери день'}</b>{d && <span class="xs dim">{`${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'][wd(d) - 1]}${h ? `, ${h}` : ''}`}</span>}</span>;
   return <div><button type="button" class="sy-ft" aria-expanded={open} aria-label={from && to ? `${range(from, to)}, змінити дати` : 'Обрати дати'} onClick={() => set(!open)}>{F('Заїзд', from, times?.[0] && `від ${times[0]}`)}<Icon n="next" s={16} />{F('Виїзд', to, times?.[1] && `до ${times[1]}`)}<Icon n={open ? 'down' : 'calendar'} s={20} style={`flex:none;${open ? 'transform:rotate(180deg)' : ''}`} /></button>
     {open && <div style="margin-top:8px"><StayDates unit={unit} from={from} to={to} {...p} onChange={x => { p.onChange(x); if (x.to) set(false); }} /></div>}</div>;
 }

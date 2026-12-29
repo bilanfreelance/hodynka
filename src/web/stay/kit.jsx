@@ -51,7 +51,7 @@ export const Crowd = ({ u, v, set, cur, max }) => <div class="su-cr"><Count icon
 export const AMEN = { net: 'Wi-Fi', parking: 'Паркінг', pot: 'Кухня', shower: 'Душ', flame: 'Камін', grill: 'Мангал', snow: 'Кондиціонер', tv: 'Телевізор', washer: 'Пральна', view: 'Краєвид', pool: 'Басейн', tree: 'Зелений двір', heat: 'Підігрів', lounger: 'Лежаки', towel: 'Рушники', cup: 'Чай і кава', music: 'Музика', wc: 'Туалет' };
 /** Одне на всіх: не «ваш мангал», а спільний */
 const ALL = { pot: 'Кухня (спільна)', shower: 'Душ (спільний)', grill: 'Мангал (спільний)', washer: 'Пральна (спільна)', pool: 'Басейн (спільний)', tree: 'Двір (спільний)', lounger: 'Лежаки (спільні)', wc: 'Туалет (спільний)', flame: 'Камін (спільний)', tv: 'Телевізор (спільний)' };
-export const amenIn = (biz, a) => (biz.more?.common || []).includes(a) && ALL[a] || AMEN[a] || a;
+export const amenIn = (biz, a) => (biz.more?.common || []).includes(a) && biz.units.filter(u => u.amenities?.includes(a)).length > 1 && ALL[a] || AMEN[a] || a;
 /** Правила місця: [іконка, текст, дозволено] */
 export const rulesOf = u => { const r = u.rules || {}; return [['paw', r.pets ? 'Можна з тваринами' : 'Без тварин', r.pets], ['smoke', r.smoking ? 'Можна курити' : 'Без куріння', r.smoking], ['kid', r.kids === false ? 'Лише дорослі' : 'Можна з дітьми', r.kids !== false], ['music', r.party ? 'Можна святкувати' : 'Без вечірок', r.party], ['cup', r.drinks ? 'Можна зі своїм алкоголем' : 'Без алкоголю', r.drinks], ...(r.quiet ? [['moon', 'Тиша після ' + r.quiet, true]] : [])]; };
 export const wdShort = d => WDF[wd(d) - 1].toLowerCase();

@@ -135,8 +135,9 @@ export const Pin = ({ at, style, pic, px, icon, label, rows = [], tag = 'full', 
 const Sat = ({ style, icon, pic: _p, name, sel, busy, st, puff: _, done, ring, class: c = '', ...p }) => <button type="button" class={cls('tr-pin sat', sel && 'on', busy && 'busy', done && 'done', st && 's-' + st, c)} style={style} aria-pressed={!!sel} aria-label={said(name, st)} {...p}><Bub icon={icon} done={done} ring={ring} s={16} /></button>;
 
 /** Кілька територій: яку показуємо. nodes із layout(). Обрали обʼєкт з іншої, то перемикаємось самі. → [карта, її код або null, перемикач] */
-export function useSheets(T, nodes, sel) {
+/** count(вузли території): підпис біля назви, наприклад «1 вільний» */
+export function useSheets(T, nodes, sel, count) {
   const [m, set] = useState(null), list = T?.more?.length ? [{ id: null, name: T.name || 'Головна', items: T.items, photo: T.photo }, ...T.more].filter(x => nodes.some(u => u.map && (u.map.m || null) === x.id)) : [], s = typeof sel === 'string' && nodeOf(nodes, sel), cur = list.find(x => x.id === m) || list[0];
   useEffect(() => { if (s?.map && list.length > 1) set(s.map.m || null); }, [sel]);
-  return [cur ? { ...T, items: cur.items, photo: cur.photo } : T, cur?.id || null, list.length > 1 && <div class="tr-sh" role="group" aria-label="Територія">{list.map(x => <button type="button" key={x.id} aria-pressed={x === cur} onClick={() => set(x.id)}>{x.name}</button>)}</div>];
+  return [cur ? { ...T, items: cur.items, photo: cur.photo } : T, cur?.id || null, list.length > 1 && <div class="tr-sh" role="group" aria-label="Територія">{list.map(x => <button type="button" key={x.id} aria-pressed={x === cur} onClick={() => set(x.id)}>{x.name}{(c => c && <small>{c}</small>)(count?.(nodes.filter(u => u.map && (u.map.m || null) === x.id)))}</button>)}</div>];
 }

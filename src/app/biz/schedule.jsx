@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { useMaps } from '../store.jsx'; import { BizTabs, Screen } from '../frame.jsx';
 import { Btn, Empty, Field, Icon, Round, Segmented, Sheet, cx } from '../../shared/ui.jsx';
 import { WD, WDF, addDays, cnt, cycleDay, dm, dur, hm, relDay, wd } from '../../shared/dates.js';
-import { AddBtn, Confirm, Conflicts, DatePick, Go, Sec, Switch, Times, attempt, axisOf, ownWeek, rng, rpc, say, weekDay, withCfg } from './lib.jsx';
+import { Offs } from './offs.jsx'; import { AddBtn, Confirm, Conflicts, DatePick, Go, Sec, Switch, Times, attempt, axisOf, ownWeek, rng, rpc, say, weekDay, withCfg } from './lib.jsx';
 import { firstName } from './team.jsx';
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -103,7 +103,7 @@ export const Schedule = withCfg('Графік', ({ a, p }) => {
     {!who && <Rules a={a} />}
     <Sec right={can && <AddBtn soft aria-label="Додати особливий день" onClick={() => setEx({})} />}>{who ? 'Особливі дні' : 'Свята й особливі дні'}</Sec>
     <div class="card b-list" style="padding:4px 16px">{list.map(e => exRow(e, can))}{all.length > 0 && who && all.map(e => <div class="b-line" key={e.id}><span class="grow"><span class="t2" style="display:block">{dm(e.date)}{e.note && `, ${e.note}`}</span><span class="sm dim" style="display:block;margin-top:2px">Для всього бізнесу, {e.closed ? 'вихідний' : e.intervals.map(i => i.join('–')).join(', ')}</span></span></div>)}{!list.length && !all.length && <p class="sm dim" style="padding:16px 0">{!can ? 'Поки немає' : !who ? 'Додай свято або день, коли працюєте не так, як завжди' : mine ? 'Додай дату, коли працюєш не так, як завжди' : 'Додай дату, коли майстер працює не так, як завжди'}</p>}</div>
-    {off && team.length > 0 && <Btn icon="sun" style="width:100%;margin-top:16px;padding:0 12px" onClick={() => a.go('timeoff', who ? { resource_id: who } : {})}>Додати відпустку або вихідний</Btn>}
+    {who && <Offs id={who} />}{off && team.length > 0 && <Btn icon="sun" style="width:100%;margin-top:16px;padding:0 12px" onClick={() => a.go('timeoff', who ? { resource_id: who } : {})}>Додати відпустку або вихідний</Btn>}
     {day && <DaySheet n={day} week={week} onSave={save} onClose={() => setDay(null)} />}
     {ex && <ExSheet a={a} id={who || null} x={ex.id != null ? ex : null} onClose={() => setEx(null)} onDrop={() => { setDrop(ex); setEx(null); }} onSave={x => act('save_exception', { p_business_id: a.biz.id, p: x }, 'Збережено')} />}
     {drop && <Confirm title={`Видалити ${dm(drop.date)}?`} text="Цей день знову буде за звичайним графіком." yes="Видалити" onYes={() => act('delete_exception', { p_id: drop.id }, 'Видалено')} onClose={() => setDrop(null)} />}

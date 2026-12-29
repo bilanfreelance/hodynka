@@ -46,7 +46,7 @@
 .desk .cbl{border-radius:14px}
 .desk .ch.tiny .h1{font-size:21px;padding-left:2px}.desk .ch.tiny .rb{width:40px;height:40px}.desk .ch.tiny .ch-v{width:206px}.desk .ch.tiny .ch-v button{font-size:13px;letter-spacing:-.045em}
 /* чиї записи */
-.wf{display:flex;flex-wrap:wrap;gap:8px;padding:0 var(--pad) 8px}.wf .chip{height:40px;padding:0 14px;max-width:180px}.wf i{width:12px;height:12px;border-radius:99px;flex:none}
+.wf{display:flex;flex-wrap:wrap;gap:8px;padding:0 var(--pad) 8px}.wf .chip{height:40px;padding:0 14px;max-width:180px}.wf i{width:12px;height:12px;border-radius:99px;flex:none;box-shadow:inset 0 0 0 1.5px rgba(31,29,38,.45)}
 /* тиждень */
 .ww-h.nar>button{flex-direction:column;gap:0;padding:4px 0;text-align:center}.ww-h.nar b{font-size:20px;line-height:24px;margin:0!important}
 .ww-h{position:sticky;top:0;z-index:8;display:grid;grid-template-columns:60px repeat(7,minmax(0,1fr));background:var(--bg);padding:4px 16px 10px 0;gap:0}.ww-h>button{display:flex;align-items:center;gap:8px;min-width:0;margin:0 3px;padding:6px 8px;border-radius:16px;min-height:48px}.ww-h b{font-size:24px;line-height:28px;font-weight:500;letter-spacing:-.05em;flex:none}.ww-h>button>span{min-width:0;overflow:hidden}.ww-h span span,.ww-h small{display:block;font-size:12px;line-height:15px;font-weight:600;white-space:nowrap}.ww-h small{font-weight:500;color:var(--ink2)}.ww-h .now b{background:var(--lem);color:var(--ti);border-radius:99px;padding:0 8px;margin-left:-4px}

@@ -72,7 +72,7 @@ export const blockSpans = (cal, id, date) => (cal?.blocks || []).filter(b => b.r
 export const inv = (from, to, spans) => { const o = []; let t = from; for (const [a, b] of [...spans].sort((x, y) => x[0] - y[0])) { if (a > t) o.push([t, Math.min(a, to)]); t = Math.max(t, b); if (t >= to) break; } if (t < to) o.push([t, to]); return o; };
 export const rng = (a, b) => `${hm(a)}–${hm(b)}`;
 /** Вісь дня: межі цілими годинами й 4–6 підписів */
-export function axisOf(all, min = 6) { let a = Math.floor(Math.min(...all.map(x => x[0]), 9 * 60) / 60), b = Math.ceil(Math.max(...all.map(x => x[1]), 19 * 60) / 60); if (!all.length) { a = 9; b = 19; } while (b - a < min) b++; a = Math.max(0, a); b = Math.min(48, b); const st = Math.max(1, Math.ceil((b - a) / 5)), t = []; for (let h = a; h < b; h += st) t.push(h); if (b - t[t.length - 1] < st * .7) t.pop(); t.push(b); return { a: a * 60, b: b * 60, ticks: t, x: m => (m / 60 - a) / (b - a) * 100 }; }
+export function axisOf(all, min = 6) { let a = Math.floor(Math.min(...all.map(x => x[0]), 9 * 60) / 60), b = Math.ceil(Math.max(...all.map(x => x[1]), 19 * 60) / 60); if (!all.length) { a = 9; b = 19; } while (b - a < min) b++; a = Math.max(0, a); b = Math.min(48, b); const st = Math.max(1, Math.ceil((b - a) / 5)), t = []; for (let h = a; h <= b; h += st) t.push(h); return { a: a * 60, b: b * 60, ticks: t, x: m => (m / 60 - a) / (b - a) * 100 }; }
 
 // ---------- вибір часу, тривалості, дати ----------
 export function HourPick({ value, onChange, end }) {

@@ -8,6 +8,7 @@ html,body,#app{height:100%}body{overflow:hidden}#app{max-width:480px;margin:0 au
 
 /* знизу список м'яко зникає, а не просвічує навколо меню */
 .nav::before{content:'';position:absolute;left:-16px;right:-16px;top:-28px;bottom:calc(-16px - var(--bot));z-index:-1;pointer-events:none;background:linear-gradient(to bottom,transparent,var(--bg) 62%)}
+@media(min-width:600px) and (max-width:999.98px){#app{max-width:640px}}
 @media(min-width:520px){.narrow{max-width:480px;margin:0 auto}}
 /* широкий планшет: меню стає колонкою ліворуч, решта по центру. Від 1100 px розкладка вже інша: desk.css */
 @media(min-width:1000px){

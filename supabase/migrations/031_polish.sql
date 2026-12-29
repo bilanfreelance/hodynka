@@ -118,9 +118,17 @@ end $$;
 select internal.patch('public.app_config(uuid)', $p$|| internal.cfg_more(p_business_id, adm));$p$, $p$|| internal.cfg_more(p_business_id, adm) || jsonb_build_object('more', (select more from public.businesses where id = p_business_id)));$p$);
 select internal.patch('internal.cleaner_config(uuid)', $p$'clean_by', b.clean_by)$p$, $p$'clean_by', b.clean_by, 'more', jsonb_build_object('checklist', b.more -> 'checklist'))$p$);
 create function internal.pub_season(p_business uuid) returns jsonb language sql stable as $$
-  select jsonb_build_object('more', jsonb_strip_nulls(jsonb_build_object('common', b.more -> 'common', 'card', b.more -> 'card')), 'seasons', (select coalesce(jsonb_agg(internal.season_json(s) - 'min_nights' order by s.unit_ids = '{}', s.to_d - s.from_d, s.created_at desc, s.id), '[]') from public.seasons s
+  select jsonb_build_object('more', jsonb_strip_nulls(jsonb_build_object('common', b.more -> 'common', 'card', case when b.more ? 'card' then jsonb_build_object('percent', b.more -> 'card' -> 'percent') end)) || jsonb_build_object('shut', (select coalesce(jsonb_agg(distinct x.on_date order by x.on_date), '[]') from public.hours_exceptions x where x.business_id = b.id and x.resource_id is null and x.closed and x.on_date >= current_date - 1)), 'seasons', (select coalesce(jsonb_agg(internal.season_json(s) - 'min_nights' order by s.unit_ids = '{}', s.to_d - s.from_d, s.created_at desc, s.id), '[]') from public.seasons s
     where s.business_id = b.id and s.to_d >= current_date - 1 and num_nonnulls(s.price, s.percent) > 0)) from public.businesses b where b.id = p_business $$;
 select internal.patch('public.get_public_business(text)', $p$|| internal.pub_more(b);$p$, $p$|| internal.pub_more(b) || coalesce(internal.pub_season(b), '{}');$p$);
+
+-- Номер картки для завдатку: лише тому, хто вже забронював, і лише поки нічого не сплачено. sum: за все бронювання разом, якщо обʼєктів кілька
+create function internal.stay_card(p_visit uuid) returns jsonb language sql stable as $$
+  select b.more -> 'card' || jsonb_build_object('sum', q.sum, 'rest', q.total - q.sum) from public.visits v join public.stays s on s.visit_id = v.id join public.businesses b on b.id = v.business_id
+    cross join lateral (select sum(y.total) total, sum(case when p.pct >= 100 then y.total else least(y.total, ceil(y.total * p.pct / 1000.0) * 10) end)::bigint sum from public.visits y cross join (select coalesce((b.more -> 'card' ->> 'percent')::int, 30) pct) p
+      where (y.id = v.id or v.party is not null and y.party = v.party) and y.status = 'confirmed' and y.paid_at is null and y.prepaid = 0 and internal.taken(y.id) = 0) q
+    where v.id = p_visit and b.more ? 'card' and v.status = 'confirmed' and v.source = 'online' and v.pay_until is null and v.paid_at is null and v.prepaid = 0 and internal.taken(v.id) = 0 and s.state = 'booked' and v.starts_at > now() - interval '1 day' and q.sum > 0 $$;
+select internal.patch('public.stay_info(uuid, text)', $p$return jsonb_build_object('valid', good, $p$, $p$return jsonb_build_object('valid', good, 'card', internal.stay_card(v.id), $p$);
 
 -- ---------- лапки в назвах ----------
 create function internal.quotes() returns trigger language plpgsql as $$ begin if new.name like '%"%"%' then new.name := regexp_replace(new.name, '"([^"]+)"', '«\1»', 'g'); end if; return new; end $$;

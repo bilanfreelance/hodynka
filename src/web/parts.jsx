@@ -80,7 +80,7 @@ export function Viewer({ all, at, close, word = 'Робота' }) {
   </div>, document.body);
 }
 
-export const Clock = ({ tz, at }) => { const mine = otherClock(tz, at); return mine && <p class="note soft" style="margin-top:12px"><Icon n="clock" s={20} /><span>{'Усі години вказано ' + city(tz) + '. ' + (mine.slice(0, 10) ? `${nowIn(tz, new Date(at)).slice(11)} там, це ${mine.slice(11)} у вас.` : '')}</span></p>; };
+export const Clock = ({ tz, at }) => { const mine = otherClock(tz, at); return mine && <p class="note soft" style="margin-top:12px"><Icon n="clock" s={20} /><span>{`Час ${city(tz)}: ${nowIn(tz, new Date(at)).slice(11)} там, це ${mine.slice(11)} у вас.`}</span></p>; };
 export const Fail = ({ e, retry }) => <div class="none" role="alert"><Icon n={e.code === 'OFFLINE' ? 'wifi' : 'repeat'} s={28} /><h3 class="t1" style="margin-top:14px">{e.code === 'OFFLINE' ? 'Немає звʼязку' : 'Не вдалося завантажити'}</h3><p class="p dim" style="margin:6px 0 20px">{errVy(e)}</p><Btn class="dark m" onClick={retry}>Спробувати ще</Btn></div>;
 
 /** Майстри. who: 'any' | id */
@@ -115,7 +115,7 @@ function MonthSheet({ onClose, onPick, sel, near, sl, ...p }) {
  * Вибраний день зберігає батько; null = найближчий вільний.
  */
 const localEnd = s => new Date(Date.parse(s.local.slice(0, 16) + ':00Z') + Date.parse(s.end) - Date.parse(s.at)).toISOString().slice(11, 16);
-export function TimePick({ biz, sl, today, last, day, setDay, slot, setSlot, need, others, change, whole }) {
+export function TimePick({ biz, sl, today, last, day, setDay, slot, setSlot, need, others, change, whole, crew = 1 }) {
   const wide = useWide('(min-width:1120px)'), [open, setOpen] = useState(false), strip = useRef(today);
   const near = sl.nearest(today), cur = day || near || (near === null ? today : null);
   if (cur && !(cur >= strip.current && diffDays(strip.current, cur) < 7)) strip.current = diffDays(today, cur) < 7 ? today : monday(cur);
@@ -129,7 +129,7 @@ export function TimePick({ biz, sl, today, last, day, setDay, slot, setSlot, nee
   const head = <h3 class="t1" aria-live="polite">{cur ? full(cur) : 'Шукаємо вільний день'}</h3>;
   const times = <>{x.busy ? <div style="margin-top:20px" aria-busy="true"><Skeleton h={48} n={3} /></div> : x.e ? <Fail e={x.e} retry={sl.retry} /> : x.list.length ? whole ? <p class="note" style="margin-top:16px" key={cur}><Icon n="clock" s={20} /><span>{`З ${x.list[0].local.slice(11, 16)} до ${localEnd(x.list[0])}: приходьте й виходьте будь-коли.`}</span></p> : <div key={cur}>{groups.map(([t, list]) => <section class="grp" key={t}><h3>{t}</h3><div class="times">{list.map(s => <button type="button" key={s.at} aria-pressed={slot?.at === s.at} style={{ animationDelay: Math.min(k++ * 18, 260) + 'ms' }} onClick={() => setSlot(s)}>{s.local.slice(11, 16)}</button>)}</div></section>)}</div>
     : <div class="none" role="status"><Lily size={56} front="var(--line)" core="var(--fl)" /><h3 class="t1" style="margin-top:16px">{nf === null ? 'Вільного часу немає' : cur === today ? 'На сьогодні часу немає' : whole ? `На ${dm(cur)} місць немає` : `На ${dm(cur)} часу немає`}</h3>
-      <p class="p dim" style="margin:6px 0 20px">{nf === undefined ? 'Шукаємо найближчий вільний день.' : nf ? whole ? <>Найближчий вільний день: {full(nf).toLowerCase()}.</> : <>Потрібно {nb(need)} поспіль. Найближчий такий день: {full(nf).toLowerCase()}.</> : <>До {dm(last)} немає {nb(need)} поспіль. {others ? 'Подивіться, хто ще вільний.' : 'Спробуйте менше послуг за один візит або зателефонуйте.'}</>}</p>
+      <p class="p dim" style="margin:6px 0 20px">{nf === undefined ? 'Шукаємо найближчий вільний день.' : nf ? whole ? <>Найближчий вільний день: {full(nf).toLowerCase()}.</> : crew > 1 ? <>{`Цього дня немає ${crew} вільних майстрів одночасно.`} Найближчий такий день: {full(nf).toLowerCase()}.</> : <>Потрібно {nb(need)} поспіль. Найближчий такий день: {full(nf).toLowerCase()}.</> : crew > 1 ? `До ${dm(last)} немає часу, коли вільні ${crew} майстри одночасно. Запишіться на менше людей або зателефонуйте.` : <>До {dm(last)} немає {nb(need)} поспіль. {others ? 'Подивіться, хто ще вільний.' : 'Спробуйте менше послуг за один візит або зателефонуйте.'}</>}</p>
       {nf ? <Btn class="dark m" onClick={() => pick(nf)}>Наступний вільний день</Btn> : nf === undefined ? <Spin /> : others ? <Btn class="dark m" onClick={others}>Показати всіх майстрів</Btn> : change ? <Btn class="dark m" onClick={change}>Змінити послуги</Btn> : biz.phone && <a class="btn dark m" href={'tel:' + biz.phone}><Icon n="phone" s={20} />Подзвонити</a>}</div>}
     {cur && x.list.length > 0 && <Clock tz={biz.tz} at={(slot || x.list[0]).at} />}</>;
   const mp = { biz, sl, today, last, near };
