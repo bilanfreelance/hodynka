@@ -4233,5 +4233,20 @@
 "Бронювання само не скасується. На «Сьогодні» зʼявиться завдання «Перевір, чи прийшла передоплата»":"The booking won't cancel itself. A task “Check the prepayment” will appear on Today",
 "Місце тримаємо до оплати":"The place is held until paid",
 "Невикористані години знято з рахунку":"Unused hours taken off the bill",
-"Зняти з рахунку":"Take off the bill"
+"Зняти з рахунку":"Take off the bill",
+"ще нема":"not here yet",
+"приїхали":"arrived",
+"чисто":"clean",
+"треба":"to clean",
+"згодом":"later",
+"зараз":"now",
+"зайнято":"taken",
+"виїзд":"leaving",
+"заброньовано":"booked",
+" зараз":" now",
+"не на карті":"not on the map",
+"зайнято до {}":"taken until {}",
+"зайнято на години":"taken by the hour",
+"Погодинно":"Hourly",
+"Головна":"Main"
 }
