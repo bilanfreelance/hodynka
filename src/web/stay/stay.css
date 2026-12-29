@@ -140,3 +140,4 @@
 .sc2:not(.by)>div{padding:0;box-shadow:none;border-radius:0}.sc2:not(.by){gap:20px}.sc2.by{grid-template-columns:1fr 1fr;gap:20px}.scal:not(.scb) .by>div{padding:8px 0 0;box-shadow:none;border-radius:0}
 @media(min-width:900px){.scb .sc2.by{gap:16px}.scb .sc2.by>div{padding:16px}.scb .sc>button{height:58px}.scb .sc{padding:0 3px}.scal .sc b{font-size:18px}.scal .sc small{font-size:12.5px}}
 @media(min-width:1240px){.scal:not(.scb) .by .sc{padding:0 1.5px}.scal:not(.scb) .by .sc small{font-size:12px;letter-spacing:-.04em}}
+.tp .lnk{margin-top:4px}.tp-q{gap:8px}.tp-q .btn{padding:0 10px}.tp-w{display:grid;padding:2px 14px;border-radius:20px;box-shadow:inset 0 0 0 1.5px var(--line)}@media(max-width:480px){.tp-q{grid-template-columns:1fr}}

@@ -32,7 +32,7 @@ export function Wishes({ list, on, set, left, of, children }) {
 }
 /** Обраний на карті обʼєкт: що це, скільки коштує, чи вільний, що до нього додати і за що саме платити. Усе додається тут же, на цій сторінці.
     host = житло, до якого додаємо погодинне; st = {hrs, adds, set}; q = відповідь бази з повною сумою; want = що додамо, щойно вистачить даних */
-export function Chosen({ biz, u, r, n, near, all, tell, add, host, st, drop, q, busy, want, words, g, from, to, w, flip, mine = [], more, pk, svcs, lost }) {
+export function Chosen({ biz, u, r, n, near, all, tell, add, host, st, drop, q, busy, want, words, g, from, to, w, flip, mine = [], more, pk, svcs, lost, who }) {
   const wide = useWide('(min-width:900px)'), cur = biz.currency, h = u.by === 'hour', bad = r && !r.free, open = u.access === 'free', spot = u.kind === 'spot', inc = h && inPrice(u, host), odd = h && notNow(u), only = u.access === 'stay', near1 = only && biz.units.filter(x => u.for_units.includes(x.id)).map(x => `«${x.name}»`).join(', ');
   const [own, shared, hours] = h ? [[], [], []] : split(biz, u), goods = h ? [] : goodsOf(biz, u), zero = x => inPrice(x, u) || !x.shared && freeFor(x, u), gift = [...own, ...hours].filter(zero), paid = [...own, ...hours].filter(x => !zero(x));
   const wk = h && (open || inc && u.shared) && !spot && (weekText(u, biz) || 'Відчинено весь час'), rows = h ? null : { biz, u, add, drop, all: st.hrs, lines: q?.lines, adds: st.adds, flip };
@@ -43,6 +43,7 @@ export function Chosen({ biz, u, r, n, near, all, tell, add, host, st, drop, q, 
     {bad && <><p class="su-y"><Icon n="calendar" s={18} />{why(r, u)}</p><Near list={r.near} cur={cur} pick={near} />{r.why === 'DATES_TAKEN' && tell}</>}
     {!h && want && !bad && <p class="tm-tip" role="status" style="margin:0"><Icon n="calendar" s={18} /><span>{`${want}: оберіть дати в календарі нижче, і одразу зʼявиться вільний час.`}</span></p>}
     <Amens biz={biz} u={u} few={wide ? 99 : 6} key={wide} more={shared.filter(asWord).map(x => [kindIcon(x), `${x.name} (спільне)`])} />
+    {!bad && who}
     {!bad && !h && <HourRows list={[...gift, ...shared.filter(x => !asWord(x))]} {...rows} />}
     {!bad && !h && n > 0 && pk && <Packs {...{ biz, u, n, w, ...pk }} left={q?.package_left || {}} hoursOf={add} guests={g} line={q?.lines?.find(l => l.kind === 'package')} />}
     {!bad && !h && n > 0 && <Extras {...{ biz, u, goods, add, from, to, w }} rows={{ ...rows, bad: no }} hours={paid} hrs={st.hrs} adds={st.adds} set={st.set} inPack={pk?.pack?.parts.addons.map(x => x.id) || []} guests={g} fold={!wide} />}
@@ -56,4 +57,11 @@ export function Chosen({ biz, u, r, n, near, all, tell, add, host, st, drop, q, 
     {inc && <p class="tm-ok"><Icon n="check" s={18} /><span>Входить у проживання. Окремо бронювати не треба.</span></p>}{inc && u.loungers > 0 && <p class="sm dim">{u.lounger_price > 0 ? `Лежаки: ${nb(money(u.lounger_price, cur))} за кожен` : 'Лежаки безкоштовно'}</p>}
     {h && want && <p class="tm-tip" role="status" style="margin:0"><Icon n={host ? 'calendar' : 'map'} s={18} /><span>{host ? 'Оберіть дати в календарі нижче, і тут одразу зʼявиться вільний час.' : 'Тепер оберіть, де житимете: на карті або після вибору дат.'}</span></p>}
     {h && !open && !inc && !odd && <Btn class="m full" onClick={() => add(u)}><Icon n={!host && only ? 'home' : 'plus'} s={18} />{!host && only ? words.first : onlyDay(u) ? mine.length ? 'Прибрати' : 'Додати до проживання' : mine.length && !mine.some(x => x.later) ? 'Замовити ще' : 'Обрати час'}</Btn>}{more}</article>;
+}
+/** Торкнулися на карті, а дат ще немає: короткий рядок угорі (фото, назва, ціна), подробиці за бажанням, далі календар або одне запитання */
+export function Tapped({ biz, u, close, say, children }) {
+  const [open, show] = useState(false), h = u.by === 'hour', cur = biz.currency, whom = h && whose(u, null);
+  return <article class="su-pk tm-c tp" key={u.id}><div class="su-h"><Thumb u={u} /><span class="grow"><b class="t1" style="display:block;overflow-wrap:anywhere">{u.name}</b><span class="t2 tm-pr">{h ? rateIn(u, null, cur) : `від ${nb(money(u.price, cur))} за ніч`}</span><span class="sm dim" style="display:block">{h ? room(u) : fits(u.guests)}</span><button type="button" class="lnk sm" aria-expanded={open} onClick={() => show(!open)}>{open ? 'Згорнути' : 'Що тут є'}</button></span><button type="button" class="rb" aria-label="Прибрати" onClick={close}><Icon n="x" s={20} /></button></div>
+    {open && <>{u.note && <p class="sm" translate="no">{u.note}</p>}{whom && <p class="sm dim">{whom}</p>}<Photos u={u} /><Amens biz={biz} u={u} few={99} /></>}
+    {say && <p class="tm-tip" role="status" style="margin:0"><Icon n={h ? 'check' : 'hourglass'} s={18} /><span>{say}</span></p>}{children}</article>;
 }

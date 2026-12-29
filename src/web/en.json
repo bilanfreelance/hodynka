@@ -1955,5 +1955,15 @@
 "Під датою ціна за ніч за {} разом, {}":"Price per night for {} together is under the date, {}",
 "Під датою найнижча ціна за ніч, {}":"The lowest price per night is under the date, {}",
 "Під датою ціна за ніч, {}":"The price per night is under the date, {}",
-"Виїзд {}, {}":"Leaving {}, {}"
+"Виїзд {}, {}":"Leaving {}, {}",
+"Що тут є": "What's here",
+"Як хочете взяти?": "How would you like to book it?",
+"Беруть лише на години": "By the hour only",
+"Лише на години": "By the hour only",
+"Разом із проживанням": "Together with a stay",
+"Оберіть нижче, до якого житла додати": "Choose below which stay to add it to",
+"Інші дати": "Other dates",
+"{}: час оберете одразу після дат": "{}: you will pick the time right after the dates",
+"Берете разом із проживанням. Оберіть дати, потім житло, і одразу оберете час.": "Booked together with your stay. Choose dates, then a place, and pick the time right away.",
+"Заїзд {}": "Arrival {}"
 }
