@@ -21,7 +21,7 @@ export const elsewhere = (biz, units, m) => { const l = sheetsOf(biz), here = l.
 /** «Вільний з 28 грудня» для тих, де зараз живуть; дат ще не обрано, тож сірим не робимо */
 const later = (x, today, u) => x && (x.slice(0, 10) === today ? u.by === 'hour' && `вільно з ${x.slice(11, 16)}` : `вільно з ${dm(x)}`);
 /** Чому обʼєкт не беруть у цьому режимі. З карти він не зникає, лише блідне. mode: 'hour' = погодинно, інакше подобово */
-export const notNow = (u, mode) => u.access === 'free' ? '' : mode === 'hour' ? u.by === 'night' ? 'лише з ночівлею' : u.access === 'stay' ? 'лише з проживанням' : '' : u.by === 'hour' && SLEEP.includes(u.kind) && !u.pair ? 'лише на години' : '';
+export const notNow = (u, mode) => u.access === 'free' ? '' : mode === 'hour' ? u.by === 'night' ? 'лише подобово' : u.access === 'stay' ? 'лише з проживанням' : '' : u.by === 'hour' && SLEEP.includes(u.kind) && !u.pair ? 'лише погодинно' : '';
 /** «чан у ціні», «чан 600 ₴/год»; коли поруч їх кілька, лише назви */
 const satText = (sats, cur) => { const w = [...new Set(sats.map(s => WORD[s.kind] || s.name))], p = sats.map(s => shortIn(s, null, cur)); return !sats.length ? '' : p.every(x => x === 'у ціні') ? `${w.join(', ')} у ціні` : sats.length === 1 ? `${w[0]} ${p[0]}` : '+ ' + w.join(', '); };
 /** Карта території. Номери готелю живуть у своїй будівлі: торкнулися, і видно всі номери з цінами й датами */

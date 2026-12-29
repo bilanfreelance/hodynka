@@ -2088,9 +2088,6 @@
 "Залишити як є":"Leave as is",
 "Лише {}":"Only {}",
 "Кухня вже не приймає замовлення на цей час":"The kitchen no longer takes orders for this time",
-"З ночівлею":"Overnight stay",
-"На кілька годин":"For a few hours",
-"без ночівлі":"no overnight",
 "{}: додано до проживання{}":"{}: added to your stay{}",
 ". {}: оберіть у картці житла":". {}: choose in the place card",
 "час не обрано":"no time chosen",
@@ -2098,7 +2095,12 @@
 "Не потрапляє у ваші дати, {}, тож у суму не входить.":"Outside your dates, {}, so it is not in the total.",
 "Оберіть час, і додамо до проживання.":"Choose a time and we will add it to your stay.",
 "Інший час":"Another time",
-"Уже обрано на кілька годин. Додамо сюди, щойно оберете дати й житло.":"Already chosen by the hour. We will add it here once you pick dates and a place.",
-"лише з ночівлею":"overnight only",
-"лише на години":"by the hour only"
+"Уже обрано погодинно. Додамо сюди, щойно оберете дати й житло.":"Already chosen by the hour. We will add it here once you pick dates and a place.",
+"Години до вашого проживання: усе в одному бронюванні":"Hours for your stay: everything in one booking",
+"Спершу оберіть дати проживання, потім години":"Choose your stay dates first, then the hours",
+"Що взяти на години":"What to book by the hour",
+"Погодинно до проживання":"By the hour with your stay",
+"Можна взяти {}":"Available {}",
+"Можна взяти до проживання":"Available with your stay",
+"Потрібні інші дати? Забронюйте їх окремо, після цього бронювання.":"Need other dates? Book them separately after this booking."
 }
