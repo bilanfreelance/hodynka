@@ -1,7 +1,7 @@
 // Спільне для сторінки оренди: назви, картинка місця, правила, рядки ціни, запити
 import { explain, packed } from '../../shared/price.js'; import { useEffect, useRef, useState } from 'preact/hooks'; import { doubled } from '../../shared/double.js'; export { doubled };
 import { ICONS } from '../../shared/icons.js'; import { pieces } from '../../shared/piece.js'; import { mealIcon, portions } from '../../shared/meals.jsx'; import { kindIcon } from '../../shared/kinds.js'; import { Row } from '../lines.jsx'; import { bigIfNot, thumbUrl } from '../../shared/photo.jsx'; import { Icon, Round, cx } from '../../shared/ui.jsx'; import { addDays, cnt, diffDays, dm, dur as len, hm, mins, money, nowIn, WDF, wd } from '../../shared/dates.js';
-import { call, errVy, nb, outside, span } from '../lib.js'; import { Viewer } from '../parts.jsx'; import { SLEEP, dayPrice, daily, hourPrice, hourly, isOwn, isSole, isWhole } from '../../shared/territory-groups.js';
+import { call, errVy, nb, outside, span, weekRows } from '../lib.js'; import { Viewer } from '../parts.jsx'; import { SLEEP, dayPrice, daily, hourPrice, hourly, isOwn, isSole, isWhole } from '../../shared/territory-groups.js';
 
 const TONE = { cabin: 'lil', flat: 'blu', bed: 'lem', bunk: 'lil', dome: 'blu', tent: 'lem', sauna: 'lil', tub: 'blu', gazebo: 'lem', pool: 'lil', lake: 'blu', hall: 'blu', studio: 'lem', office: 'lil', court: 'blu', other: 'lil', spot: 'lem' };
 export { kindIcon };
@@ -103,6 +103,16 @@ export function Thumb({ u, s = 84, off }) {
 export function Amens({ biz, u, more = [], few = 6 }) {
   const [all, open] = useState(few > 90), l = [...u.amenities.map(a => [a, amenIn(biz, a)]), ...more], some = all || l.length <= few + 1 ? l : l.slice(0, few); if (!l.length) return null;
   return <div class="su-am"><p class="sm dim">Безкоштовно для вас</p><ul>{some.map(([i, t]) => <li key={t}><Icon n={i} s={20} />{t}</li>)}{some.length < l.length && <li><button type="button" class="lnk" onClick={() => open(true)}>{`Ще ${l.length - some.length}`}</button></li>}</ul></div>;
+}
+/** Усе про обране на години: фото, опис, скільки людей, що є, правила. Показуємо лише те, що власник заповнив */
+const RULE = { paw: 'pets', smoke: 'smoking', kid: 'kids', music: 'party', cup: 'drinks', moon: 'quiet' };
+export function HourInfo({ biz, u, cur, fold }) {
+  const [on, set] = useState(null), [open, show] = useState(!fold), rules = rulesOf(u).filter(r => u.rules?.[RULE[r[0]]] != null);
+  const facts = [['users', room(u)], u.price_weekend != null && u.price_weekend !== u.price && ['coins', `У вихідні ${nb(money(u.price_weekend, cur))}/год`], u.deposit > 0 && ['wallet', `Застава ${nb(money(u.deposit, cur))} окремо`], u.guest_free && ['key', 'Гостям, які тут живуть, безкоштовно'], !u.guest_free && u.stay_price != null && u.stay_price !== u.price && ['key', `Гостям, які тут живуть, ${nb(money(u.stay_price, cur))}/год`], u.week && ['clock', `Години: ${(weekRows(u.week) || []).map(r => `${r.d} ${r.t}`).join(', ')}`]].filter(x => x && x[1]);
+  const L = ({ l }) => <ul>{l.map(([i, t]) => <li key={t}><Icon n={i} s={20} />{t}</li>)}</ul>;
+  if (!open) return <div class="hr-i"><button type="button" class="lnk sm" aria-expanded="false" onClick={() => show(true)}>Що тут є</button></div>;
+  return <div class="hr-i">{u.photos?.length > 0 && <div class="hr-ph">{u.photos.map((p, i) => <button type="button" key={p} aria-label={`Фото: ${u.name}, ${i + 1}`} onClick={() => set(i)}><img src={thumbUrl(p)} alt="" loading="lazy" decoding="async" onError={bigIfNot(p)} /></button>)}</div>}
+    {u.note && <p class="p" translate="no">{u.note}</p>}<div class="su-am"><L l={facts} /></div><Amens biz={biz} u={u} few={8} />{rules.length > 0 && <div class="su-am"><p class="sm dim">Правила</p><L l={rules} /></div>}<Photos u={u} />{on != null && <Viewer all={u.photos} at={on} word="Фото" close={() => set(null)} />}</div>;
 }
 /** Іконки зручностей. pets: писати про тварин (коли в усіх однаково, кажемо це один раз під списком) */
 export const Feats = ({ u, few, pets }) => <span class="su-f" role="img" aria-label={[...u.amenities.map(a => AMEN[a]), pets && (u.rules?.pets ? 'можна з тваринами' : 'без тварин')].filter(Boolean).join(', ') || undefined}>{u.amenities.slice(0, few || 6).map(a => <Icon key={a} n={a} s={20} />)}{pets && <span class="pe"><Icon n="paw" s={20} />{u.rules?.pets ? 'з тваринами' : 'без тварин'}</span>}</span>;

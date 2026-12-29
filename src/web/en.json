@@ -2036,5 +2036,11 @@
 "На ці дати все зайнято": "Everything is taken for these dates",
 "Приберіть частину побажань або змініть дати.": "Remove some filters or change the dates.",
 "Найближчі вільні дати. Натисніть, щоб обрати.": "The nearest free dates. Tap to choose.",
-"Спробуйте інші дати.": "Try other dates."
+"Спробуйте інші дати.": "Try other dates.",
+"У вихідні {}/год": "{}/h on weekends",
+"Гостям, які тут живуть, безкоштовно": "Free for guests staying here",
+"Гостям, які тут живуть, {}/год": "{}/h for guests staying here",
+"Години: {}": "Hours: {}",
+"Додати ще на цей день": "Add more for this day",
+"Фото: {}, {}": "Photo: {}, {}"
 }
