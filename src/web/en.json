@@ -2021,5 +2021,20 @@
 "Додати {}": "Add {}",
 "Час оберете на сторінці свого бронювання: будь-який вільний у межах проживання{}.": "Pick the time on your booking page: any free time during your stay{}.",
 ", щонайменше за {} год до початку": ", at least {} h ahead",
-"Що раніше оберете, то більший вибір. Не скористаєтеся, то заклад поверне гроші за ці години.": "The earlier you choose, the more options. If you don't use them, the property will refund these hours."
+"Що раніше оберете, то більший вибір. Не скористаєтеся, то заклад поверне гроші за ці години.": "The earlier you choose, the more options. If you don't use them, the property will refund these hours.",
+"На «{}» цього дня все зайнято. Вільне є на {}": "Nothing is free at “{}” on this day. There is availability at {}",
+"На «{}»": "At “{}”",
+"Показати на «{}»": "Show at “{}”",
+"Цього дня вільного часу немає. Оберіть інший день": "No free time on this day. Choose another day",
+"Тепер оберіть, що взяти: на карті або в списку": "Now choose what to book: on the map or in the list",
+"На «{}» усе зайнято. Вільне є на {}": "Everything is taken at “{}”. There is availability at {}",
+"Тепер оберіть, де житимете: на карті або в списку": "Now choose where to stay: on the map or in the list",
+"На «{}» на ці дати все зайнято": "Everything at “{}” is taken for these dates",
+"Вільне є на {}. Натисніть, і покажемо на карті.": "There is availability at {}. Tap it to see it on the map.",
+"Вільного немає": "Nothing available",
+"За вашими побажаннями вільного немає": "Nothing free matches your filters",
+"На ці дати все зайнято": "Everything is taken for these dates",
+"Приберіть частину побажань або змініть дати.": "Remove some filters or change the dates.",
+"Найближчі вільні дати. Натисніть, щоб обрати.": "The nearest free dates. Tap to choose.",
+"Спробуйте інші дати.": "Try other dates."
 }
