@@ -47,7 +47,7 @@ export function openAt(cfg, id, date) {
 /** «Відчинено до 19:00» або коли відчиниться */
 /** Коли відкрито хоч для когось із показаних: майстер зі змінним графіком може працювати й у вихідний закладу */
 export const openAny = (cfg, ids, date) => { const l = (ids.length ? ids : [null]).flatMap(id => openAt(cfg, id === 'none' ? null : id, date)).sort((a, b) => a[0] - b[0]), out = []; for (const [a, b] of l) { const p = out[out.length - 1]; if (p && a <= p[1]) p[1] = Math.max(p[1], b); else out.push([a, b]); } return out; };
-export const openText = (cfg, today, now) => { const o = openAt(cfg, null, today), m = mins(now), cur = o.find(r => m >= r[0] && m < r[1]), next = o.find(r => r[0] > m); if (cur) return `Відчинено до ${hm(cur[1])}`; if (next) return `Відчиняється о ${hm(next[0])}`; for (let i = 1; i < 8; i++) { const d = addDays(today, i), x = openAt(cfg, null, d)[0]; if (x) return `${o.length ? 'Зачинено' : 'Вихідний'}, відчиняється ${i === 1 ? 'завтра' : dm(d)} о ${hm(x[0])}`; } return 'Графік ще не задано'; };
+export const openText = (cfg, today, now) => { const o = openAt(cfg, null, today), m = mins(now), cur = o.find(r => m >= r[0] && m < r[1]), next = o.find(r => r[0] > m); if (cur) return `Відчинено до ${hm(cur[1])}`; if (next) return `Відчиняється о ${hm(next[0])}`; for (let i = 1; i < 8; i++) { const d = addDays(today, i), x = openAt(cfg, null, d)[0]; if (x) return `${o.length ? 'Закрито' : 'Вихідний'}, відчиняється ${i === 1 ? 'завтра' : dm(d)} о ${hm(x[0])}`; } return 'Графік ще не задано'; };
 
 // ---------- розкладка ----------
 /** Колонки дня: майстри, а для послуг без майстра ще й зали */

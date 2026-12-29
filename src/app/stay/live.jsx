@@ -1,5 +1,5 @@
 // Жива карта власника: де вільно, де живуть, де прибрати. Стан кожного обʼєкта рахує stateOf, картка обʼєкта одна на всю програму.
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { ReplyBtn } from './reply.jsx'; import { useEffect, useMemo, useState } from 'preact/hooks';
 import { store, rpc } from '../../shared/api.js'; import { bigIfNot, photoUrl, thumbUrl } from '../../shared/config.js'; import { SnagSheet } from './care.jsx'; import { WD, addDays, cnt, dayNum, diffDays, dm, full, hm, mins, money, phoneFmt, relDay, time, wd } from '../../shared/dates.js';
 import { Btn, Icon, Round, Sheet, Skeleton, cx, tint } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Nav, Screen } from '../frame.jsx'; import { Head } from '../day/calendar.jsx';
 import { Ava, MonthSheet, Retry, dayTitle, openAt, tel, toPay } from '../day/util.jsx'; import { STATES, Territory, useSheets } from '../../shared/territory.jsx'; import { dayOnlyStay, homeOf, hostOf, isSole, layout, stayOnly, plusText, rankOf } from '../../shared/territory-groups.js';
@@ -69,7 +69,7 @@ export function LiveMap({ day, set, fill, strip = true }) {
   const { cfg, now, isDesk, isAdmin, go } = useApp(), [d, e, reload] = useDay(day), [open, setOpen] = useState(null), us = objectsOf(cfg), S = useMemo(() => d && Object.fromEntries(us.map(u => [u.id, stateOf(u, d, day, cfg, now)])), [d, day, cfg, now]), u = us.find(x => x.id === open), off = layout(us, cfg.business.houses || []).filter(n => !n.map && !(n.u && hostOf(n.u, us, cfg.business.houses || []))).length;
   if (!d) return e ? <Retry e={e} onClick={reload} /> : <div class={cx('lv', fill && 'fill')}>{strip && <DayStrip day={day} set={set} />}<div class="sk lv-sk" /></div>;
   return <div class={cx('lv', fill && 'fill')}>{strip && <DayStrip day={day} set={set} />}<MapOf S={S} fill={fill} sel={open} pick={x => setOpen(x.id)} />
-    {isAdmin && off > 0 && <button type="button" class="lv-off" onClick={() => go('territory')}><Icon n="plus" s={16} />Ще не на карті: {off}</button>}<div class="lv-b"><Key S={S} />{isDesk && us.some(x => x.by === 'night') && <Btn kind="card" size="s" icon="search" onClick={() => go('find', { date: day })}>Знайти вільне на дати</Btn>}</div>
+    {isAdmin && off > 0 && <button type="button" class="lv-off" onClick={() => go('territory')}><Icon n="plus" s={16} />Ще не на карті: {off}</button>}<div class="lv-b"><Key S={S} />{isDesk && us.some(x => x.by === 'night') && <Btn kind="card" size="s" icon="search" onClick={() => go('find', { date: day })}>Знайти вільне на дати</Btn>}<ReplyBtn /></div>
     {u && <UnitCard u={u} s={S[u.id]} day={day} onClose={() => setOpen(null)} />}</div>;
 }
 

@@ -19,7 +19,7 @@ export function Calendar() {
   const V = { places: unitsOf(cfg).length ? Places : Day, map: mapped(cfg).length ? MapView : Places, day: Day, week: wide ? WideWeek : Week, month: unitsOf(cfg).length ? RentMonth : wide ? WideMonth : Month }[s.view] || Day; return <V s={s} set={set} />;
 }
 /** Види календаря для цього закладу. З орендою: сітка місць, карта, години (день і тиждень усередині) й місяць; без оренди звичні День / Тиждень / Місяць */
-const viewsOf = cfg => { const u = unitsOf(cfg).length, m = u && mapped(cfg).length ? [['map', 'Карта']] : []; return !u ? VIEWS : [['places', 'Оренда'], ...m, ...(hasVisits(cfg) ? [['hours', 'По годинах']] : []), ['month', 'Місяць']]; };
+const viewsOf = cfg => { const u = unitsOf(cfg).length, m = u && mapped(cfg).length ? [['map', 'Карта']] : []; return !u ? VIEWS : [['places', 'Оренда'], ...m, ...(hasVisits(cfg) ? [['hours', 'Погодинно']] : []), ['month', 'Місяць']]; };
 /** Шапка календаря: назва періоду зі стрілками, під нею День / Тиждень / Місяць. Однакова в усіх видах, тому перемикач не рухається.
  *  На компʼютері все в один рядок; short: назва, коли поруч відкрита панель і місця мало. pick(дата): назва відкриває вибір дня */
 export function Head({ title, short, what, on, s, set, pick, home, class: c }) {

@@ -30,9 +30,11 @@ function put(s, deep) {
 /** Переклад одного рядка. Невідоме повертає без змін */
 export function tr(s, deep = 0) { if (!D || typeof s !== 'string' || !UK.test(s) || KEEP.has(s)) return s; let r = done.get(s); if (r === undefined) { if (done.size > 4000) done.clear(); done.set(s, r = put(s, deep).replace(/\b(u|U)p to (?=\d\d?:\d\d|\d\d? (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))/g, (_, u) => u === 'U' ? 'Until ' : 'until ')); } return r; }
 
-const ATTR = ['aria-label', 'placeholder', 'title', 'alt', 'aria-valuetext', 'aria-roledescription'], kids = c => typeof c === 'string' ? tr(c) : Array.isArray(c) ? c.map(kids) : c;
-/** Увімкнути переклад усього, що малює preact */
-export function hook() {
-  const old = options.vnode;
-  options.vnode = v => { const p = v.props; if (typeof v.type === 'string' && p) { for (const k of ATTR) if (typeof p[k] === 'string') p[k] = tr(p[k]); } if (p && p.translate !== 'no' && p.children !== undefined && (typeof v.type === 'string' || typeof p.children !== 'function')) p.children = kids(p.children); if (old) old(v); };
+const ATTR = ['aria-label', 'placeholder', 'title', 'alt', 'aria-valuetext', 'aria-roledescription'];
+/** Пропустити через f усе, що малює preact */
+export function hook(f = tr) {
+  const old = options.vnode, kids = c => typeof c === 'string' ? f(c) : Array.isArray(c) ? c.map(kids) : c;
+  options.vnode = v => { const p = v.props; if (typeof v.type === 'string' && p) { for (const k of ATTR) if (typeof p[k] === 'string') p[k] = f(p[k]); } if (p && p.translate !== 'no' && p.children !== undefined && (typeof v.type === 'string' || typeof p.children !== 'function')) p.children = kids(p.children); if (old) old(v); };
 }
+/** Те саме для інших слів тією ж мовою: вписане людьми лишається як є */
+export const hookText = f => hook(s => !UK.test(s) || KEEP.has(s) ? s : f(s));

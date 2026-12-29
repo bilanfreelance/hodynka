@@ -8,7 +8,7 @@ const FREE = { day: () => ({ free: true, min: 1 }), month: () => ({ by: {} }), r
 /** u = null: підійде будь-яке житло. from, to: уже обрані дати або порожньо, тоді спитаємо тут */
 export function TellMe({ biz, u, from, to, guests, today, last, f, setF, pick, soft }) {
   const [open, set] = useState(false);
-  return <>{soft ? <button type="button" class="quiet tme-s" aria-haspopup="dialog" onClick={() => set(true)}><Icon n="bell" s={18} />Потрібні зайняті дати? Сповістимо</button> : <Btn kind="sec" class="m full tme-b" aria-haspopup="dialog" onClick={() => set(true)}><Icon n="bell" s={20} />Сповістити, коли звільниться</Btn>}
+  return <>{soft ? <button type="button" class="quiet tme-s" aria-haspopup="dialog" onClick={() => set(true)}><Icon n="bell" s={18} />Потрібні зайняті дати? Повідомимо</button> : <Btn kind="sec" class="m full tme-b" aria-haspopup="dialog" onClick={() => set(true)}><Icon n="bell" s={20} />Сповістити, коли звільниться</Btn>}
     {open && <TellSheet {...{ biz, u, from, to, guests, today, last, f, setF, pick }} onClose={() => set(false)} />}</>;
 }
 function TellSheet({ biz, u, from, to, guests, today, last, f, setF, pick, onClose }) {
@@ -27,7 +27,7 @@ function TellSheet({ biz, u, from, to, guests, today, last, f, setF, pick, onClo
       {!u && <Count icon="users" label="Скільки вас" value={n} min={1} max={50} set={setN} />}
       <div class="form"><Field2 id="tl-mail" icon={<Mark n="mail" ok={!e1} a="var(--lem)" />} label="Електронна пошта" type="email" inputMode="email" autoComplete="email" placeholder="Сюди прийде лист" value={f.email} onInput={v => { setErr(''); setF(x => ({ ...x, email: v })); }} error={tried && e1} /></div>
       <p class="sm dim" style="padding:10px 4px 12px">Напишемо один раз, коли дати звільняться. Дістануться вони тому, хто забронює першим.</p>
-      <label class={cx('ok', tried && !agree && 'bad')}><input type="checkbox" checked={agree} onChange={e => setAgree(e.currentTarget.checked)} /><i><Icon n="check" s={18} w={2.2} /></i><span>Погоджуюся на обробку моїх даних. <a class="lnk" href={EMBED ? BASE + '#privacy' : '#privacy'} {...(EMBED ? outside : {})}>Докладніше</a></span></label>
+      <label class={cx('ok', tried && !agree && 'bad')}><input type="checkbox" checked={agree} onChange={e => setAgree(e.currentTarget.checked)} /><i><Icon n="check" s={18} w={2.2} /></i><span>Погоджуюся з обробкою моїх даних. <a class="lnk" href={EMBED ? BASE + '#privacy' : '#privacy'} {...(EMBED ? outside : {})}>Докладніше</a></span></label>
       {tried && !agree && <p class="err" role="alert" style="padding:0 4px 0 42px">Поставте позначку: без згоди ми не можемо зберегти пошту</p>}
       <input ref={trap} type="checkbox" name="confirm_all" tabIndex={-1} aria-hidden="true" style="position:absolute;left:-9999px;opacity:0" /></div></Sheet>;
 }

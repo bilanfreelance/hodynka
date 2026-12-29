@@ -7,7 +7,7 @@ export const NEAR = ['tub', 'sauna', 'gazebo'];
 /** Чан, сауна чи альтанка, привʼязані саме до цього житла (разом зі спільними на кілька будиночків) */
 export const nearOf = (units, u) => units.filter(x => x.by === 'hour' && x.access === 'stay' && x.for_units?.includes(u.id));
 /** Скільки це коштує гостеві: одним рядком */
-export const nearPrice = (x, cur) => x.guest_free ? 'Входить у ціну' : [hourly(x) && [hourPrice(x), x.shared && x.ticket === 'day' ? 'за день' : 'за годину'], daily(x) && [dayPrice(x), 'за добу']].filter(Boolean).map(([p, t]) => p === 0 ? 'Безкоштовно' : `${money(p, cur)} ${t}`).join(' або ');
+export const nearPrice = (x, cur) => x.guest_free ? 'Входить у ціну' : [hourly(x) && [hourPrice(x), x.shared && x.ticket === 'day' ? ' за день' : '/год'], daily(x) && [dayPrice(x), ' за добу']].filter(Boolean).map(([p, t]) => p === 0 ? 'Безкоштовно' : `${money(p, cur)}${t}`).join(' або ');
 /** «Біля: Будиночок 2» або «Для 3 будиночків» */
 export const nearText = (x, units) => { if (x.by !== 'hour' || x.access !== 'stay') return ''; const l = units.filter(u => x.for_units?.includes(u.id)); return !l.length ? 'Для всіх, хто живе' : l.length === 1 ? `Біля: ${l[0].name}` : l.length < 4 ? `Для: ${l.map(u => u.name).join(', ')}` : `Для ${cnt(l.length, 'обʼєкта', 'обʼєктів', 'обʼєктів')} з житлом`; };
 const Item = ({ x, cur, sub, onClick, right }) => <button type="button" class="nr-i" onClick={onClick}><UnitPic u={x} s={44} /><span class="grow"><b class="t2 cut">{x.name}</b><span class="sm dim">{sub || nearPrice(x, cur)}</span></span>{right || <Icon n="next" s={18} />}</button>;

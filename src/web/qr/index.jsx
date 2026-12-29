@@ -3,7 +3,7 @@ import './qr.css'; import { useEffect, useRef, useState } from 'preact/hooks';
 import { store } from '../../shared/api.js'; import { Btn, Icon, Lily, Skeleton, toast } from '../../shared/ui.jsx'; import { photoUrl } from '../../shared/photo.jsx'; import { coverClass, isPhoto } from '../../shared/photo.jsx'; import { routeUrl } from '../../shared/map.jsx';
 import { bookUrl, call, copy, errVy, href, mapUrl, outside, saved, showPhone, useBiz, visitUrl } from '../lib.js'; import { Fail, Hero } from '../parts.jsx'; import { seo } from '../seo.js'; import { StayMore } from './more.jsx'; import { useStay } from '../stay/load.jsx';
 
-export const AMEN = { net: 'Wi-Fi', parking: 'Парковка', pot: 'Кухня', shower: 'Душ', flame: 'Камін', grill: 'Мангал', snow: 'Кондиціонер', tv: 'Телевізор', washer: 'Пральна', view: 'Краєвид', pool: 'Басейн', tree: 'Зелений двір', heat: 'Підігрів', lounger: 'Лежаки', towel: 'Рушники', cup: 'Чай і кава', music: 'Музика', wc: 'Туалет' };
+export const AMEN = { net: 'Wi-Fi', parking: 'Паркінг', pot: 'Кухня', shower: 'Душ', flame: 'Камін', grill: 'Мангал', snow: 'Кондиціонер', tv: 'Телевізор', washer: 'Пральна', view: 'Краєвид', pool: 'Басейн', tree: 'Зелений двір', heat: 'Підігрів', lounger: 'Лежаки', towel: 'Рушники', cup: 'Чай і кава', music: 'Музика', wc: 'Туалет' };
 // Пропуски за цифрами: окремо від посилань бронювань, бо вони слабші й самі зникають після виїзду
 const PASS = 'hdk.qr', passes = () => (store.get(PASS) || []).filter(x => x && x.v && x.t);
 const keep = x => store.set(PASS, [x, ...passes().filter(y => y.v !== x.v || y.t !== x.t)].slice(0, 8));

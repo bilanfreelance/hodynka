@@ -1,7 +1,7 @@
 // Спільний стан застосунку бізнесу. Екрани отримують усе через useApp().
 import { createContext } from 'preact'; import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { rpc, cached, store, watchStale, getSession, onSession, signOut } from '../shared/api.js'; import { native } from '../shared/config.js'; import { nowIn } from '../shared/dates.js'; import { backsDepth, isEsc, goBack, useBack, toast } from '../shared/ui.jsx';
-import { turnOff } from './webpush.jsx'; import { tidy } from './stay/tidy.js'; import { sameLang } from './lang.js';
+import { turnOff } from './webpush.jsx'; import { useRentWords } from './rent-words.js'; import { onlyRent, tidy } from './stay/tidy.js'; import { sameLang } from './lang.js';
 export const Ctx = createContext(); export const useApp = () => useContext(Ctx);
 
 /** Екрани з нижнім меню: перехід між ними не росте в глибину */
@@ -60,6 +60,7 @@ export function AppProvider({ children }) {
   const v = { sync, session, uid, me, meErr, loadMe, biz, cfg, cfgErr, reload, switchBiz: id => { store.set('hdk.biz', id); setBiz(id); setStack([{ name: 'today', p: {}, k: key.current++ }]); }, cur, dir: dir.current, go, back, stack, wide, goFrom, nav, shut, /** new: екран «Новий запис» має що втрачати */ keepDraft: k => { draft.current = k; }, theme, setTheme: setT, tz, now, today: now.slice(0, 10), offline, setOffline: setOff,
     /** rev росте після будь-якої зміни записів: екрани з useLoad додають його в deps */ rev, touch: () => setRev(x => x + 1), toast, logout: async () => { await turnOff(true); await signOut(); },
     isDesk: ['owner', 'admin', 'receptionist'].includes(cfg?.me.role), isAdmin: ['owner', 'admin'].includes(cfg?.me.role), /** гроші, зарплату й прибуток бачить лише власник; сервер перевіряє сам */ isOwner: cfg?.me.role === 'owner', seesAll: !!cfg && (cfg.me.role !== 'staff' || cfg.me.can_see_all) };
+  useRentWords(onlyRent(cfg));
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
 }
 /** Довідники з cfg за id. Тут є й приховані послуги та кімнати місць оренди (див. stay/tidy.js): назва в старому записі має знайтися */
