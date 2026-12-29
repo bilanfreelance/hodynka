@@ -1,4 +1,4 @@
-// Лист очікування: хто чекає на вільний час і кого вже можна записати.
+// Список очікування: хто чекає на вільний час і кого вже можна записати.
 import './wait.css';
 import { useRef, useState } from 'preact/hooks';
 import { rpc } from '../../shared/api.js'; import { bookingUrl } from '../../shared/config.js';
@@ -14,7 +14,7 @@ const firstDay = w => { const d = w.free[0]?.slice(0, 10); return d ? { d, l: w.
 
 function Waitlist({ a }) {
   const b = a.cfg.business, [d, e, reload, setD] = useLoad(() => rpc('app_waitlist', { p_business_id: b.id }), [b.id, a.rev]), [add, setAdd] = useState(false), [sms, setSms] = useState(), [on, flip] = useState(b.waitlist_on), busy = useRef(false);
-  const toggle = async v => { flip(v); if (!await attempt(async () => { await rpc('save_business', { p_business_id: b.id, p: { waitlist_on: v } }); await a.reload(); }, v ? 'Лист очікування увімкнено' : 'Лист очікування вимкнено')) flip(!v); };
+  const toggle = async v => { flip(v); if (!await attempt(async () => { await rpc('save_business', { p_business_id: b.id, p: { waitlist_on: v } }); await a.reload(); }, v ? 'Список очікування увімкнено' : 'Список очікування вимкнено')) flip(!v); };
   const book = async w => {
     if (busy.current) return; busy.current = true;
     try {
@@ -27,7 +27,7 @@ function Waitlist({ a }) {
   const remove = async w => { if (!await attempt(() => rpc('remove_wait', { p_id: w.id }))) return; setD({ ...d, total: d.total - 1, items: d.items.filter(x => x.id !== w.id) }); toast('Прибрано з листа', ['Повернути', async () => { await attempt(() => rpc('remove_wait', { p_id: w.id, p_back: true })); reload(); }]); };
   const text = w => { const f = firstDay(w); return `Вітаємо! Це ${b.name}. ${f ? `Звільнився час на «${w.services}»: ${near(f.d, a.today)}${/\d/.test(near(f.d, a.today)) ? '' : `, ${dm(f.d)}`}, ${hours(f.l.slice(0, 4))}. Записати вас?` : `Ви чекаєте на «${w.services}». Напишіть, будь ласка, коли вам зручно.`}${f && b.online_enabled ? ` Можна й самостійно: ${bookingUrl(b.slug)}` : ''}`; };
   const now = d?.items.filter(w => w.free_n > 0) || [], later = d?.items.filter(w => !w.free_n) || [], plus = <AddBtn soft aria-label="Додати в чергу" onClick={() => setAdd(true)} />, card = w => <Wait key={w.id} {...{ w, a, book, remove }} sms={() => setSms(w)} />;
-  return <Screen back title="Лист очікування" class="ln">
+  return <Screen back title="Список очікування" class="ln">
     <div class="card" style="padding:4px 16px">{a.isAdmin ? <Switch label="Клієнти стають у чергу самі" sub={on ? 'Хто лишив пошту, отримає лист, коли звільниться час. Решті зателефонуєш ти, ми підкажемо' : 'Кому не підійшов час, той залишить контакт на сторінці запису'} checked={on} onChange={toggle} /> : <p class="b-line sm">{on ? 'Клієнти можуть самі стати в чергу на сторінці запису' : 'Черга на сторінці запису вимкнена. Увімкнути її може власник'}</p>}</div>
     {on && !b.online_enabled && <p class="b-note" style="margin-top:8px">Онлайн-запис вимкнено, тому клієнти сюди самі не потраплять. Вільний час теж доведеться шукати вручну.</p>}
     {!d ? <div style="margin-top:20px">{e ? <Fail e={e} retry={reload} /> : <Skeleton h={148} n={3} />}</div> : <>
@@ -75,7 +75,7 @@ function AddWait({ a, onClose, onDone }) {
     <Segmented label="Частина дня" value={part} options={[['any', 'Будь-коли'], ['morning', 'Ранок'], ['day', 'День'], ['evening', 'Вечір']]} onChange={setPart} />
   </div></Sheet>;
 }
-export const SCREENS = { waitlist: withCfg('Лист очікування', Waitlist, { can: a => a.isDesk }) };
+export const SCREENS = { waitlist: withCfg('Список очікування', Waitlist, { can: a => a.isDesk }) };
 
 /** На екрані «Сьогодні»: є вільний час для когось із черги */
 export const WaitHint = () => { const a = useApp(); return a.isDesk && a.cfg?.business.waitlist_on ? <Hint a={a} /> : null; };

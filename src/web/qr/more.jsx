@@ -1,6 +1,6 @@
 // Під час проживання: замовити послугу чи сауну, продовжити, виїхати пізніше. Одне й те саме за QR і на сторінці бронювання.
 import './qr.css'; import { useEffect, useRef, useState } from 'preact/hooks';
-import { uid } from '../../shared/api.js'; import { Btn, Icon, Round, Sheet, Skeleton, Spin, cx, toast } from '../../shared/ui.jsx'; import { ICONS } from '../../shared/icons.js';
+import { uid } from '../../shared/api.js'; import { Btn, Field, Icon, Round, Sheet, Skeleton, Spin, cx, toast } from '../../shared/ui.jsx'; import { ICONS } from '../../shared/icons.js';
 import { cnt, dm, dur, full, money, relDay, time } from '../../shared/dates.js'; import { call, errVy, useSlots } from '../lib.js';
 
 export const glyph = (n, or = 'plus') => ICONS[n] ? n : or;
@@ -47,7 +47,7 @@ function Addon({ x, d, args, done, close }) {
 }
 /** Скільки людей і лежаків: те саме, що на сторінці бронювання, лише для спільних місць */
 const Many = ({ label, sub, v, min, max, set }) => <div class="qm-q" style="margin-bottom:8px"><span class="grow"><b class="t2" style="display:block">{label}</b>{sub && <span class="sm dim">{sub}</span>}</span><Round icon="minus" label={label + ': менше'} disabled={v <= min} onClick={() => set(v - 1)} /><b aria-live="polite">{v}</b><Round icon="plus" label={label + ': більше'} disabled={v >= max} onClick={() => set(v + 1)} /></div>;
-const rate = (x, c) => x.guest_free ? 'Для вас безкоштовно' : `${money(x.price, c)} ${x.shared ? x.ticket === 'day' ? 'з людини на весь день' : 'з людини за годину' : 'за годину'}`;
+const rate = (x, c) => x.guest_free ? 'Для вас безкоштовно' : `${money(x.price, c)}${x.shared ? x.ticket === 'day' ? ' з людини на весь день' : ' з людини за годину' : '/год'}`;
 function Hour({ x, d, args, done, close }) {
   const whole = x.shared && x.ticket === 'day', [ppl, setPpl] = useState(Math.max(1, Math.min(d.stay.guests || 1, x.crowd || 200))), [beds, setBeds] = useState(0), mob = x.shared ? { people: ppl, beds } : {};
   const left = d.pack_left?.unit_id === x.unit_id ? d.pack_left.min : 0, lens = Array.from({ length: Math.max(1, Math.min(12, x.max_hours) - x.min_hours + 1) }, (_, i) => (x.min_hours + i) * 60), last = d.stay.to, [m, setM] = useState(lens.includes(left) ? left : lens[0]), [day, setDay] = useState(null), [at, setAt] = useState(null), send = useAsk(d, args, done), c = d.currency;
@@ -74,6 +74,11 @@ function Late({ d, args, done, close }) {
 }
 const Item = ({ icon, tone, title, sub, right, ...p }) => <button type="button" class="qm-i" {...p}><span class="av" style={{ width: 44, height: 44, background: tone }}><Icon n={icon} s={21} /></span><span class="grow"><b>{title}</b>{sub && <span class="sm dim">{sub}</span>}</span>{right || <Icon n="next" s={20} />}</button>;
 
+/** Зламалося чи чогось бракує: заклад одразу бачить це в «Що нового» */
+function Snag({ args, close }) {
+  const [t, set] = useState(''), send = async () => { try { await call('guest_snag', { ...args, p_text: t.trim() }); toast('Передали закладу. Вони вже бачать'); close(); } catch (e) { toast(errVy(e)); } };
+  return <Sheet title="Щось не так" sub="Напишіть, і заклад одразу побачить" onClose={close} footer={<Btn class="grow" disabled={t.trim().length < 3} onClick={send}>Надіслати</Btn>}><div class="qm-c wrap" role="group" aria-label="Швидкий вибір">{['Немає води', 'Немає світла', 'Холодно', 'Не працює Wi-Fi', 'Потрібні рушники'].map(x => <button type="button" class="chip" key={x} aria-pressed={t === x} onClick={() => set(x)}>{x}</button>)}</div><div style="margin-top:12px"><Field as="textarea" rows={3} label="Що сталося" maxLength={300} value={t} onInput={set} /></div></Sheet>;
+}
 /** id, token: бронювання (token порожній, якщо гість увійшов у кабінет). changed: після замовлення сума бронювання вже інша. quiet: не показувати помилку */
 export function StayMore({ id, token, changed, quiet }) {
   const args = { p_visit_id: id, ...(token ? { p_token: token } : {}) }, [d, set] = useState(null), [e, setE] = useState(null), [sheet, open] = useState(null), [all, setAll] = useState(false), live = useRef(true);
@@ -81,8 +86,8 @@ export function StayMore({ id, token, changed, quiet }) {
   useEffect(() => { live.current = true; load(); const f = () => { if (!document.hidden) load(); }, t = setInterval(f, 45000); document.addEventListener('visibilitychange', f); return () => { live.current = false; clearInterval(t); document.removeEventListener('visibilitychange', f); }; }, [id, token]);
   const done = r => { if (r) { set(r); changed?.(r); } else load(); }, close = () => open(null), p = { d, args, done, close };
   if (!d) return e ? !quiet && <p class="note" style="margin-top:16px"><span>{errVy(e)}. <button type="button" class="lnk" onClick={load}>Спробувати ще</button></span></p> : <div style="margin-top:16px"><Skeleton h={72} n={3} /></div>;
-  const c = d.currency, wait = k => d.asks.find(a => a.kind === k && a.state === 'new'), lateFree = d.late?.options.filter(z => z.free) || [], canMore = d.open && (d.extend || d.late), goods = d.open ? d.addons.length + d.hours.length : 0, list = all ? d.asks : d.asks.slice(0, 3), drop = async a => { try { set(await call('more_cancel', { ...args, p_id: a.id })); toast('Запит скасовано'); } catch (x) { toast(errVy(x)); load(); } };
-  if (!canMore && !goods && !d.asks.length) return null;
+  const c = d.currency, wait = k => d.asks.find(a => a.kind === k && a.state === 'new'), lateFree = d.late?.options.filter(z => z.free) || [], began = d.open && d.stay.local_start.slice(0, 10) <= d.today, canMore = d.open && (d.extend || d.late), goods = d.open ? d.addons.length + d.hours.length : 0, list = all ? d.asks : d.asks.slice(0, 3), drop = async a => { try { set(await call('more_cancel', { ...args, p_id: a.id })); toast('Запит скасовано'); } catch (x) { toast(errVy(x)); load(); } };
+  if (!canMore && !goods && !d.asks.length && !began) return null;
   return <section class="qm" aria-label="Під час проживання">
     {d.asks.length > 0 && <><div class="sech"><h2 class="h2">Ваші запити</h2></div><div class="qm-a" aria-live="polite">{list.map(a => { const [t, x] = stateOf(a); return <div key={a.id} class={cx('qm-s', a.state)}><div class="row g8" style="justify-content:space-between;align-items:flex-start"><b style="overflow-wrap:anywhere">{a.title}</b>{a.sum > 0 && <b class="nw">{money(a.sum, c)}</b>}</div><p><i />{t}</p>{(a.note || x) && <span class="sm">{a.note ? `Відповідь закладу: ${a.note}` : x}</span>}{a.state === 'new' && ['extend', 'late'].includes(a.kind) && <button type="button" class="lnk" onClick={() => drop(a)}>Передумали? Скасувати запит</button>}</div>; })}</div>{d.asks.length > 3 && <button type="button" class="quiet" onClick={() => setAll(!all)}>{all ? 'Згорнути' : `Показати всі, ${d.asks.length}`}</button>}</>}
     {canMore && <div class="qm-2">
@@ -93,5 +98,6 @@ export function StayMore({ id, token, changed, quiet }) {
       {d.hours.map((x, i) => <Item key={x.unit_id} icon={glyph(x.kind, 'hourglass')} tone={TONE[i % 3]} title={x.name} sub={d.pack_left?.unit_id === x.unit_id ? `${dur(d.pack_left.min)} уже входить у пакет` : rate(x, c)} id={d.pack_left?.unit_id === x.unit_id ? 'qm-left' : undefined} onClick={() => open({ hour: x })} />)}
       {d.addons.map((x, i) => <Item key={x.id} icon={glyph(x.icon, x.meal ? MEALS[x.meal][1] : 'plus')} tone={TONE[(i + d.hours.length) % 3]} title={x.name} sub={x.left > 0 ? money(x.price, c) + per(x) : x.packed ? 'Уже входить у ваш пакет' : 'Уже замовлено все, що є'} disabled={!x.left} onClick={() => open({ addon: x })} />)}</div></>}
     {sheet?.addon && (sheet.addon.meal ? <Meal x={sheet.addon} {...p} /> : <Addon x={sheet.addon} {...p} />)}{sheet?.hour && <Hour x={sheet.hour} {...p} />}{sheet === 'extend' && d.days.length > 0 && <Extend {...p} />}{sheet === 'late' && lateFree.length > 0 && <Late {...p} />}
+    {began && <button type="button" class="quiet" style="display:flex;margin:16px auto 0" onClick={() => open('snag')}><Icon n="bell" s={18} />Щось не так</button>}{sheet === 'snag' && <Snag args={args} close={close} />}
   </section>;
 }

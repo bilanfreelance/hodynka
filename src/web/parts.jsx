@@ -21,6 +21,19 @@ export const Title = ({ children, class: c, focus }) => { const r = useRef(); us
 export const petals = c => { const [a, z] = String(c).match(/\d+/g) || [1, 1]; return Math.round(a / z * 11); };
 export const Head = ({ back, label = 'Назад', title, count, focus }) => <header class={cx('hd', !back && 'solo')}>{back && <Round icon="back" label={label} onClick={back} />}<Title focus={focus}>{title}</Title>{count && <span class="sm dim cnt-f"><Lily size={26} disc open={petals(count)} />{count}</span>}<Call /></header>;
 
+const PT = 'M-13,0 C-5,-9 5,-9 13,0 C5,9 -5,9 -13,0Z';
+/** Місце пелюстки в ряду: групами по кроках */
+const spot = (i, of) => { const per = 12 / of; return 14 + i * (312 - 6 * (of - 1)) / 11 + Math.floor(i / per) * 6; };
+/** Ряд пелюсток логотипа: скільки кроків пройдено, стільки їх заповнено; остання жовта */
+export const PetalRow = ({ n, of }) => { const per = 12 / of; return <svg class="pt-r" viewBox="0 0 340 24" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <g key={i} transform={`translate(${spot(i, of).toFixed(1)},12)`} class={i < per * (n - 1) ? 'on' : i < per * n ? 'on new' : ''} style={{ '--i': i % per }}><path d={PT} class="o" /><path d={PT} class="f" style={i === 11 ? 'fill:var(--ccore,var(--lem))' : null} /></g>)}</svg>; };
+/** Шапка кроку: який це крок і що зробити. Однакова в «Подобово», «Погодинно» й послугах */
+export const Steps = ({ n, of = 3, title, sub, back, label = 'Назад', focus }) => <header class="stp"><div class="stp-t">{back && <Round icon="back" label={label} onClick={back} />}<p class="t2 grow">{`Крок ${n} з ${of}`}</p>{n > 1 && <Call />}</div><PetalRow n={n} of={of} /><Title class="stp-h" focus={focus}>{title}</Title>{sub && <p class="sm">{sub}</p>}</header>;
+/** Забронювали: ряд пелюсток складається в коло логотипа */
+export function PetalFold({ size = 372, ...p }) {
+  const [on, set] = useState(false); useEffect(() => { const t = setTimeout(() => set(true), 350); return () => clearTimeout(t); }, []);
+  return <svg {...p} class={cx('pt-f', on && 'on')} viewBox="0 0 340 128" aria-hidden="true"><g class="ck" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M161 65l6.4 6.4L180 58" /></g>{Array.from({ length: 12 }, (_, i) => { const a = (i + 3) * 30, r = a * Math.PI / 180; return <path key={i} d={PT} style={{ transform: on ? `translate(${(170 + 41 * Math.cos(r)).toFixed(1)}px,${(64 + 41 * Math.sin(r)).toFixed(1)}px) rotate(${a}deg) scale(1.15)` : `translate(${spot(i, 3).toFixed(1)}px,64px)`, transitionDelay: i * .035 + 's', fill: i === 11 ? 'var(--ccore,var(--lem))' : null }} />; })}</svg>;
+}
+
 const isLong = t => t.length > 18 || t.split(/\s+/).some(w => w.length > 8);
 /** «Час<br />заброньовано» → «Час заброньовано» */
 const flat = t => typeof t === 'string' ? t : [].concat(t?.props?.children ?? '').map(x => typeof x === 'string' ? x : ' ').join('');
@@ -42,7 +55,7 @@ function useFit(title) {
   return r;
 }
 export const Hero = ({ pill, title, sub, foot, class: c, back, lily = {}, live, photo, extra }) => { const long = typeof title === 'string' && isLong(title), h = useFit(title); return <section class={cx('hero', c, long && 'long')}>
-  {photo ? <><Photo src={photo} />{lily.check && <Flower {...lily} style={{ width: 132, height: 132, right: 16, top: 16 }} />}</> : <Flower size={372} {...lily} />}
+  {photo && <Photo src={photo} />}{lily.fold ? <PetalFold /> : photo ? lily.check && <Flower {...lily} style={{ width: 132, height: 132, right: 16, top: 16 }} /> : <Flower size={372} {...lily} />}
   <div class="row g12" style={{ minHeight: 32, alignItems: extra ? 'center' : 'flex-start' }}>{back && <Round class="only-m" icon="back" label={back[0]} onClick={back[1]} />}{extra}{pill && <p class="pill">{pill}</p>}<Call /><button type="button" class="lang" lang={EN ? 'uk' : 'en'} aria-label={EN ? 'Українською' : 'In English'} onClick={() => setLang(EN ? 'uk' : 'en')}>{EN ? 'УКР' : 'EN'}</button></div>
   <div class="txt" role={live ? 'status' : undefined}><h1 ref={h} class={cx('big', long && 'm')}>{title}</h1>{sub && <p class="sm" style="margin-top:12px;color:var(--ti2)">{sub}</p>}{foot && <div class="foot">{foot}</div>}</div>
 </section>; };
@@ -67,7 +80,7 @@ export function Viewer({ all, at, close, word = 'Робота' }) {
   </div>, document.body);
 }
 
-export const Clock = ({ tz, at }) => { const mine = otherClock(tz, at); return mine && <p class="note soft" style="margin-top:12px"><Icon n="clock" s={20} /><span>{'Усі години вказано ' + city(tz) + '. ' + (mine.slice(0, 10) ? `За вашим годинником це буде ${mine.slice(11)}` : '')}</span></p>; };
+export const Clock = ({ tz, at }) => { const mine = otherClock(tz, at); return mine && <p class="note soft" style="margin-top:12px"><Icon n="clock" s={20} /><span>{`Час ${city(tz)}: ${nowIn(tz, new Date(at)).slice(11)} там, це ${mine.slice(11)} у вас.`}</span></p>; };
 export const Fail = ({ e, retry }) => <div class="none" role="alert"><Icon n={e.code === 'OFFLINE' ? 'wifi' : 'repeat'} s={28} /><h3 class="t1" style="margin-top:14px">{e.code === 'OFFLINE' ? 'Немає звʼязку' : 'Не вдалося завантажити'}</h3><p class="p dim" style="margin:6px 0 20px">{errVy(e)}</p><Btn class="dark m" onClick={retry}>Спробувати ще</Btn></div>;
 
 /** Майстри. who: 'any' | id */
@@ -102,7 +115,7 @@ function MonthSheet({ onClose, onPick, sel, near, sl, ...p }) {
  * Вибраний день зберігає батько; null = найближчий вільний.
  */
 const localEnd = s => new Date(Date.parse(s.local.slice(0, 16) + ':00Z') + Date.parse(s.end) - Date.parse(s.at)).toISOString().slice(11, 16);
-export function TimePick({ biz, sl, today, last, day, setDay, slot, setSlot, need, others, change, whole }) {
+export function TimePick({ biz, sl, today, last, day, setDay, slot, setSlot, need, others, change, whole, crew = 1 }) {
   const wide = useWide('(min-width:1120px)'), [open, setOpen] = useState(false), strip = useRef(today);
   const near = sl.nearest(today), cur = day || near || (near === null ? today : null);
   if (cur && !(cur >= strip.current && diffDays(strip.current, cur) < 7)) strip.current = diffDays(today, cur) < 7 ? today : monday(cur);
@@ -116,7 +129,7 @@ export function TimePick({ biz, sl, today, last, day, setDay, slot, setSlot, nee
   const head = <h3 class="t1" aria-live="polite">{cur ? full(cur) : 'Шукаємо вільний день'}</h3>;
   const times = <>{x.busy ? <div style="margin-top:20px" aria-busy="true"><Skeleton h={48} n={3} /></div> : x.e ? <Fail e={x.e} retry={sl.retry} /> : x.list.length ? whole ? <p class="note" style="margin-top:16px" key={cur}><Icon n="clock" s={20} /><span>{`З ${x.list[0].local.slice(11, 16)} до ${localEnd(x.list[0])}: приходьте й виходьте будь-коли.`}</span></p> : <div key={cur}>{groups.map(([t, list]) => <section class="grp" key={t}><h3>{t}</h3><div class="times">{list.map(s => <button type="button" key={s.at} aria-pressed={slot?.at === s.at} style={{ animationDelay: Math.min(k++ * 18, 260) + 'ms' }} onClick={() => setSlot(s)}>{s.local.slice(11, 16)}</button>)}</div></section>)}</div>
     : <div class="none" role="status"><Lily size={56} front="var(--line)" core="var(--fl)" /><h3 class="t1" style="margin-top:16px">{nf === null ? 'Вільного часу немає' : cur === today ? 'На сьогодні часу немає' : whole ? `На ${dm(cur)} місць немає` : `На ${dm(cur)} часу немає`}</h3>
-      <p class="p dim" style="margin:6px 0 20px">{nf === undefined ? 'Шукаємо найближчий вільний день.' : nf ? whole ? <>Найближчий вільний день: {full(nf).toLowerCase()}.</> : <>Потрібно {nb(need)} поспіль. Найближчий такий день: {full(nf).toLowerCase()}.</> : <>До {dm(last)} немає {nb(need)} поспіль. {others ? 'Подивіться, хто ще вільний.' : 'Спробуйте менше послуг за один візит або зателефонуйте.'}</>}</p>
+      <p class="p dim" style="margin:6px 0 20px">{nf === undefined ? 'Шукаємо найближчий вільний день.' : nf ? whole ? <>Найближчий вільний день: {full(nf).toLowerCase()}.</> : crew > 1 ? <>{`Цього дня немає ${crew} вільних майстрів одночасно.`} Найближчий такий день: {full(nf).toLowerCase()}.</> : <>Потрібно {nb(need)} поспіль. Найближчий такий день: {full(nf).toLowerCase()}.</> : crew > 1 ? `До ${dm(last)} немає часу, коли вільні ${crew} майстри одночасно. Запишіться на менше людей або зателефонуйте.` : <>До {dm(last)} немає {nb(need)} поспіль. {others ? 'Подивіться, хто ще вільний.' : 'Спробуйте менше послуг за один візит або зателефонуйте.'}</>}</p>
       {nf ? <Btn class="dark m" onClick={() => pick(nf)}>Наступний вільний день</Btn> : nf === undefined ? <Spin /> : others ? <Btn class="dark m" onClick={others}>Показати всіх майстрів</Btn> : change ? <Btn class="dark m" onClick={change}>Змінити послуги</Btn> : biz.phone && <a class="btn dark m" href={'tel:' + biz.phone}><Icon n="phone" s={20} />Подзвонити</a>}</div>}
     {cur && x.list.length > 0 && <Clock tz={biz.tz} at={(slot || x.list[0]).at} />}</>;
   const mp = { biz, sl, today, last, near };
@@ -137,7 +150,7 @@ export const CodeBox = ({ el, code, bad, onCode }) => <div class={cx('code', bad
 export function Privacy({ onClose, name }) {
   return <Sheet title="Ваші дані" sub="Коротко про те, що ми зберігаємо" onClose={onClose}><div class="doc">
     <h3>Що зберігається</h3><p>Імʼя, телефон або пошта, коментар до запису, обрані послуги, майстер і час візиту. Якщо ви входите в кабінет, ще й адреса пошти для входу.</p>
-    <h3>Для чого</h3><p>Щоб заклад{name ? ` «${name}»` : ''} прийняв вас у вибраний час і міг повідомити про зміни. Якщо ви вкажете пошту, надішлемо на неї підтвердження, нагадування за добу до візиту й лист, коли запис змінять. Якщо ви стали в лист очікування, напишемо, коли звільниться час. Запрошення й пропозиції надсилаємо, лише якщо ви погодилися окремо, і відписатися можна з кожного листа. Якщо ви підключите Telegram, нагадування й зміни приходитимуть і туди: для цього ми памʼятаємо номер вашого чату з ботом і забуваємо його за добу після візиту або щойно ви надішлете боту /stop. Після візиту заклад може один раз попросити вас оцінити його. Ваш відгук може зʼявитися на сторінці закладу з імʼям і першою літерою прізвища, без контактів. Контакти бачать лише працівники закладу, у який ви записалися. Ваших даних нікому не продаємо.</p>
+    <h3>Для чого</h3><p>Щоб заклад{name ? ` «${name}»` : ''} прийняв вас в обраний час і міг повідомити про зміни. Якщо ви вкажете пошту, надішлемо на неї підтвердження, нагадування за добу до візиту й лист, коли запис змінять. Якщо ви стали у список очікування, напишемо, коли звільниться час. Запрошення й пропозиції надсилаємо, лише якщо ви погодилися окремо, і відписатися можна з кожного листа. Якщо ви підключите Telegram, нагадування й зміни приходитимуть і туди: для цього ми памʼятаємо номер вашого чату з ботом і забуваємо його за добу після візиту або щойно ви надішлете боту /stop. Після візиту заклад може один раз попросити вас оцінити його. Ваш відгук може зʼявитися на сторінці закладу з імʼям і першою літерою прізвища, без контактів. Контакти бачать лише працівники закладу, у який ви записалися. Ваших даних нікому не продаємо.</p>
     <h3>Захист від спаму</h3><p>Щоб зупиняти масові записи, ми добу памʼятаємо, з якої мережі зроблено запис, у зашифрованому вигляді. Саму адресу мережі не зберігаємо.</p>
     <h3>Хто відповідає</h3><p>Записи веде заклад, а Hodynka надає йому застосунок і зберігає ці дані за його дорученням на захищених серверах Supabase.</p>
     <h3>Скільки часу</h3><p>Поки заклад веде історію візитів або поки ви не попросите її видалити.</p>

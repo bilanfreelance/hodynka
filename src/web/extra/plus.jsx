@@ -57,7 +57,7 @@ export const certErr = f => f.cert && f.cert.length !== 9 ? 'У коді має 
 export function CertField({ biz, f, put, show }) {
   const [open, set] = useState(!!f.cert), box = useRef(); if (!biz.extra?.cert) return null;
   if (!open) return <button type="button" class="ct" onClick={() => { set(true); setTimeout(() => box.current?.querySelector('input')?.focus(), 0); }}><span class="av" style="width:44px;height:44px;background:var(--lem)"><Icon n="gift" s={20} /></span><span class="grow">Маю сертифікат</span><Icon n="plus" s={20} /></button>;
-  return <div ref={box}><Field2 id="cert" icon={<Mark n="gift" ok={f.cert?.length === 9} a="var(--lem)" />} label="Код сертифіката, необовʼязково" autoComplete="off" autoCapitalize="characters" spellcheck={false} maxLength={12} placeholder="ABCD-1234" value={f.cert || ''} onInput={v => put({ cert: mask(v) })} error={show && certErr(f)} />
+  return <div ref={box}><Field2 id="cert" icon={<Mark n="gift" ok={f.cert?.length === 9} a="var(--lem)" />} label="Код сертифіката" autoComplete="off" autoCapitalize="characters" spellcheck={false} maxLength={12} placeholder="ABCD-1234" value={f.cert || ''} onInput={v => put({ cert: mask(v) })} error={show && certErr(f)} />
     <p class="sm dim" style="padding:6px 18px 2px">Передамо код закладу. Суму спишуть під час візиту.</p></div>;
 }
 /** Додаткове для create_booking */

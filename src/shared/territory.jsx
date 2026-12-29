@@ -2,26 +2,10 @@
 // Шари знизу вгору: земля й вода (один нерухомий SVG) → живе (дерева, хвилі, вогонь: маленькі окремі шари, рухаємо лише transform і opacity) → обʼєкти.
 // Одна спокійна зелена карта цілий рік: без пір року, погоди й ночі.
 import { Fragment } from 'preact'; import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Icon } from './ui.jsx'; import { cnt } from './dates.js'; import { SAT, arrange, lines } from './territory-spread.js'; import { nodeOf } from './territory-groups.js'; import { MAX, useView } from './territory-view.js';
-import { DRAW, SIZE, Tree, r1, seeded } from './territory-art.jsx'; import { useCalm } from './territory-live.js';
+import { Icon } from './ui.jsx'; import { cnt } from './dates.js'; import { bigIfNot, photoUrl, thumbUrl } from './config.js'; import { SAT, arrange, lines } from './territory-spread.js'; import { nodeOf } from './territory-groups.js'; import { MAX, useView } from './territory-view.js';
+import { DRAW, SIZE, Tree, r1, seeded } from './territory-art.jsx'; import { H, OUT, beyond, blob, edge, inPoly, segD, smooth, soft } from './territory-geo.js'; import { STYLE, STYLES, artOf, context, over, rings, sideTree, under } from './territory-styles.js'; export { STYLES }; export { blob, inPoly, smooth }; import { useCalm } from './territory-live.js';
 import './territory.css';
 
-const H = 1.25, OUT = 90;
-const curve = (p, closed) => p.slice(closed ? 0 : 1).map((b, j) => {
-  const i = closed ? j : j + 1, n = p.length, a = closed ? p[(i - 1 + n) % n] : p[i - 1], z = closed ? p[(i - 2 + n) % n] : p[i - 2] || a, c = closed ? p[(i + 1) % n] : p[i + 1] || b, k = (u, v, w, s) => r1(u + s * (w - v) / 6);
-  return `C${k(a[0], z[0], b[0], 1)} ${k(a[1], z[1], b[1], 1)} ${k(b[0], a[0], c[0], -1)} ${k(b[1], a[1], c[1], -1)} ${r1(b[0])} ${r1(b[1])}`;
-}).join('');
-const edge = v => v <= 2 ? -1 : v >= 98 ? 1 : 0;
-/** Кінець лінії на краю карти: куди вона йде далі, за край (широкий екран показує більше, ніж поле) */
-const beyond = (a, b) => { if (!edge(a[0]) && !edge(a[1])) return null; let dx = a[0] - b[0], dy = (a[1] - b[1]) * H; const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n; if (edge(a[0]) && dx * edge(a[0]) < .5) dx = edge(a[0]) * .8; if (edge(a[1]) && !edge(a[0]) && dy * edge(a[1]) < .5) dy = edge(a[1]) * .8; return [a[0] + dx * OUT, a[1] * H + dy * OUT]; };
-/** Плавна лінія через точки [[x,y],…] (Катмулл-Ром), у координатах малюнка 100×125. far: продовжити за край */
-const soft = l => l.length < 4 ? l : l.map((p, i) => i && i < l.length - 1 ? [0, 1].map(k => (l[i - 1][k] + 2 * p[k] + l[i + 1][k]) / 4) : p);
-export const smooth = (pts, far) => {
-  const p = soft(pts).map(([x, y]) => [x, y * H]); if (p.length < 2) return ''; const a = far && beyond(pts[0], pts[1]), z = far && beyond(pts[pts.length - 1], pts[pts.length - 2]);
-  return (a ? `M${r1(a[0])} ${r1(a[1])}L` : 'M') + `${r1(p[0][0])} ${r1(p[0][1])}` + curve(p) + (z ? `L${r1(z[0])} ${r1(z[1])}` : '');
-};
-/** Замкнена пляма: ліс, вода, пісок. far: частина на самому краю тягнеться за край */
-export const blob = (pts, far) => { const p = pts.map(([x, y]) => [far ? x + edge(x) * OUT : x, (far ? y + edge(y) * OUT : y) * H]); return p.length < 3 ? '' : `M${r1(p[p.length - 1][0])} ${r1(p[p.length - 1][1])}` + curve(p, true) + 'Z'; };
 /** Лінії одного виду, чиї кінці майже торкаються, це одна лінія: малюємо без стику */
 export const joined = items => {
   const l = items.map((i, n) => ({ i, n })), D = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * H);
@@ -38,27 +22,31 @@ export const thin = pts => {
   let e = 1.2, r = cut(pts, e); while (r.length > 60) r = cut(pts, e *= 1.5); return r.map(q => q.map(v => r1(Math.min(100, Math.max(0, v)))));
 };
 /** Що можна поставити: назва й іконка для палітри */
-export const PIECES = { path: ['Доріжка', 'map'], road: ['Дорога', 'map'], river: ['Річка', 'pool'], water: ['Озеро', 'pool'], wood: ['Ліс', 'tree'], sand: ['Пляж', 'sun'], lake: ['Ставок', 'pool'], trees: ['Дерева', 'tree'], bush: ['Кущ', 'tree'], flowers: ['Квіти', 'sparkle'], rock: ['Камінь', 'map'], fire: ['Багаття', 'flame'], lamp: ['Ліхтар', 'sun'], bench: ['Лавка', 'bed'], parking: ['Паркінг', 'parking'], bridge: ['Місток', 'map'], pier: ['Пірс', 'map'], play: ['Гойдалка', 'kid'], gate: ['Вхід', 'door'] };
-const LINES = ['river', 'path', 'road'], AREAS = ['wood', 'water', 'sand'];
+export const PIECES = { path: ['Доріжка', 'map'], road: ['Дорога', 'map'], river: ['Річка', 'pool'], water: ['Озеро', 'pool'], wood: ['Ліс', 'tree'], sand: ['Пляж', 'sun'], hill: ['Пагорб', 'view'], lake: ['Ставок', 'pool'], trees: ['Дерева', 'tree'], bush: ['Кущ', 'tree'], flowers: ['Квіти', 'sparkle'], rock: ['Камінь', 'map'], fire: ['Багаття', 'flame'], lamp: ['Ліхтар', 'sun'], bench: ['Лавка', 'bed'], parking: ['Паркінг', 'parking'], bridge: ['Місток', 'map'], pier: ['Пірс', 'map'], play: ['Гойдалка', 'kid'], gate: ['Вхід', 'door'] };
+const LINES = ['river', 'path', 'road'], AREAS = ['wood', 'water', 'sand', 'hill'];
 /** Малюємо пальцем, а не ставимо */
 export const isLine = k => LINES.includes(k) || AREAS.includes(k), isArea = k => AREAS.includes(k);
 
-export const inPoly = ([x, y], l) => { let r = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < (l[j][0] - l[i][0]) * (y - l[i][1]) / (l[j][1] - l[i][1]) + l[i][0]) r = !r; return r; };
 /** Дерева всередині лісу: рівно розкидані, завжди ті самі, дальші вище. keep: де стоять обʼєкти, там галявина */
 const grove = (pts, keep = []) => {
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), rnd = seeded(Math.round(xs[0] * 97 + ys[0] * 31)), r = [], step = Math.max(8, Math.sqrt((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) / 40));
   for (let y = Math.min(...ys); y <= Math.max(...ys); y += step * .85) for (let x = Math.min(...xs); x <= Math.max(...xs); x += step) { const p = [x + rnd() * step * .5, y + rnd() * step * .35], leafy = rnd() > .8, s = .75 + rnd() * .4; if (inPoly(p, pts) && keep.every(k => Math.hypot(k[0] - p[0], (k[1] - p[1]) * H) > 11)) r.push([p[0], p[1] * H, s, leafy]); }
   return r.slice(0, 70);
 };
+/** Один елемент у вибраному стилі карти: готовий рядок SVG */
+const Art = ({ S, i, ctx, g, far }) => { const html = useMemo(() => artOf(S, i, ctx, far), [S, i, ctx, far]); return <g {...g} transform={i.pts || i.d ? undefined : `translate(${i.x} ${i.y * H}) rotate(${i.r || 0}) scale(${i.s || 1})`} dangerouslySetInnerHTML={{ __html: html }} />; };
 /** Один елемент малюнка. g: додаткові властивості групи (для редактора) */
-export const Piece = ({ i, g, far, keep }) => isArea(i.k) ? <g {...g}><path d={blob(i.pts, far)} class={{ wood: 'tr-grove', water: 'tr-water', sand: 'tr-sand' }[i.k]} />{i.k === 'wood' && grove(i.pts, keep).map(([x, y, s, l], n) => <Tree key={n} {...{ x, y, s }} leafy={l} tone={n % 3 === 1} />)}</g>
+export const Piece = ({ i, g, far, keep, S, ctx }) => S ? <Art {...{ S, i, g, far, ctx }} /> : i.k === 'hill' ? <g {...g}><path d={blob(i.pts, far)} class="tr-hill" />{rings(i.pts, far).map((d, n) => <path key={n} d={d} class="tr-hill2" />)}</g> : isArea(i.k) ? <g {...g}><path d={blob(i.pts, far)} class={{ wood: 'tr-grove', water: 'tr-water', sand: 'tr-sand' }[i.k]} />{i.k === 'wood' && grove(i.pts, keep).map(([x, y, s, l], n) => <Tree key={n} {...{ x, y, s }} leafy={l} tone={n % 3 === 1} />)}</g>
   : isLine(i.k) ? <g {...g}><path d={smooth(i.pts, far)} class={'tr-' + i.k} />{i.k === 'road' && <path d={smooth(i.pts, far)} class="tr-roadm" />}</g>
     : <g {...g} transform={`translate(${i.x} ${i.y * H}) rotate(${i.r || 0}) scale(${i.s || 1})`}>{DRAW[i.k]?.()}</g>;
-const LAYER = { sand: 0, water: 1, lake: 1, river: 1, wood: 2, path: 1.5, road: 1.6, bridge: 1.8, pier: 1.8 };
+const LAYER = { hill: -1, sand: 0, water: 1, lake: 1, river: 1, wood: 2, path: 1.5, road: 1.6, bridge: 1.8, pier: 1.8 };
 /** Порядок малювання: вода, доріжки, містки, решта згори вниз. Повертає [елемент, його номер у списку] */
 export const layers = items => items.map((i, n) => [i, n]).sort(([a, x], [b, y]) => (LAYER[a.k] ?? 3) - (LAYER[b.k] ?? 3) || ((LAYER[a.k] ?? 3) === 3 ? a.y - b.y : x - y));
 
-const segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / q)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+/** Однакові лінії малюємо разом: тоді на перехрестях немає швів */
+const runs = (items, far) => [...items.filter(i => !LINES.includes(i.k)), ...LINES.map(k => [k, items.filter(i => i.k === k)]).filter(([, l]) => l.length).map(([k, l]) => ({ k, d: l.map(i => smooth(i.pts, far)).join('') }))];
+/** Малі значки стоять збоку від житла: біля великого фото трохи далі */
+const satAt = (i, d) => ({ '--sx': Math.round(SAT[i % 4][0] * (d > 50 ? d / 44 * .92 : 1)) + 'px', '--sy': Math.round(SAT[i % 4][1] * (d > 50 ? d / 44 * .92 : 1)) + 'px' });
 /** Обабіч поля на широкому екрані: рідкі дерева, але не на дорозі й не у воді, що виходять за край */
 const around = items => {
   const rnd = seeded(23), segs = [], polys = [], r = [];
@@ -78,7 +66,7 @@ const ripples = items => {
 };
 
 /** Що підписуємо гостю: [слово, радіус дотику]. Дерева, кущі й доріжки зрозумілі й так */
-const HINTS = { fire: ['Багаття', 20], bench: ['Лавка', 20], parking: ['Паркінг', 20], gate: ['Вхід', 20], play: ['Гойдалка', 20], pier: ['Пірс', 20], bridge: ['Місток', 20], lamp: ['Ліхтар', 16], flowers: ['Квітник', 18], lake: ['Ставок', 28], water: ['Озеро', 28], sand: ['Пляж', 24] };
+const HINTS = { fire: ['Багаття', 20], bench: ['Лавка', 20], parking: ['Паркінг', 20], gate: ['Вхід', 20], play: ['Гойдалка', 20], pier: ['Пірс', 20], bridge: ['Місток', 20], lamp: ['Ліхтар', 16], flowers: ['Квітник', 18], lake: ['Ставок', 28], water: ['Озеро', 28], sand: ['Пляж', 24], hill: ['Пагорб', 24] };
 /** Підказки назв: наводимо мишу або торкаємось; закривається саме за три секунди чи дотиком деінде. at(x, y): місце на екрані; busy: де вже стоять обʼєкти */
 function Hints({ items, at, busy, w }) {
   const [on, set] = useState(null), t = useRef(), hide = () => { clearTimeout(t.current); set(null); };
@@ -96,20 +84,22 @@ function Hints({ items, at, busy, w }) {
  * pins: [{id, x, y (%), label, sub, extra, keep: не ховати в кружечок, p: властивості Pin, sats: [{id, p}] малі значки поруч}]. exact: стоять рівно там, де поставлено (редактор).
  */
 export function Territory({ t, photo, gProps, art, children, class: cls = '', svg, live, fill, keep, pins, pad = 0, zoom, exact, own, onPinch, viewRef, hints, ...p }) {
-  const el = useRef(), [size, setSize] = useState(null), on = !!live && t?.live !== false, calm = useCalm(el, on), src = t?.items || [], items = useMemo(() => gProps ? src : joined(src), [src, !gProps]), move = on && !gProps && !photo, V = useView(el, { on: !!zoom, own, onPinch }), { k, big } = V; if (viewRef) viewRef.current = V.api;
+  const el = useRef(), [size, setSize] = useState(null), on = !!live && t?.live !== false, calm = useCalm(el, on), src = t?.items || [], items = useMemo(() => gProps ? src : joined(src), [src, !gProps]), S = !photo && STYLE[t?.style] || null, move = on && !gProps && !photo && !S, V = useView(el, { on: !!zoom, own, onPinch }), { k, big } = V; if (viewRef) viewRef.current = V.api;
   const want = fill || !!pins; useLayoutEffect(() => { if (!want) return; const e = el.current, g = () => setSize(s => s?.[0] === e.clientWidth && s[1] === e.clientHeight ? s : [e.clientWidth, e.clientHeight]); g(); const o = new ResizeObserver(g); o.observe(e); return () => o.disconnect(); }, [want]);
   const [W, HH] = size || [0, 0], fw = fill ? Math.min(W, HH * .8) : W, fh = fill ? fw * H : HH, fx = (W - fw) / 2, fy = (HH - fh) / 2, f = fill && size ? { width: fw, height: fh, left: fx, top: fy } : undefined;
-  const D = pins && (pins.length > 12 || W < 420 && pins.length > 7) ? 38 : 44, P = (pins || []).map(n => ({ id: n.id, x: fx + n.x * fw / 100, y: fy + n.y * fh / 100, label: n.label, sub: n.sub, extra: n.extra, sats: n.sats?.length || 0, keep: n.keep, rank: n.rank })), key = JSON.stringify(P);
+  const tight = pins && (pins.length > 12 || W < 420 && pins.length > 7), D = tight ? 38 : 44, big1 = tight ? 52 : 64, P = (pins || []).map(n => ({ id: n.id, ...(n.p?.pic && { d: big1 }), x: fx + n.x * fw / 100, y: fy + n.y * fh / 100, label: n.label, sub: n.sub, extra: n.extra, sats: n.sats?.length || 0, keep: n.keep, rank: n.rank })), key = JSON.stringify(P);
   const put = useMemo(() => W ? arrange(P, { k, w: W, h: HH, D, top: pad, exact, group: !exact && k < MAX * .98, far: k < MAX * .98 ? 26 : 44, ui: zoom && k < 1.02 ? [W - 58, HH - 104, W, HH] : null }) : [], [key, k, W, HH, D, pad, exact]), by = id => pins.find(n => n.id === id), xy = q => ({ '--x': q.x, '--y': q.y, '--dx': q.dx + 'px', '--dy': q.dy + 'px' });
-  const side = useMemo(() => fill && !photo && items.length ? around(items) : [], [fill, items, photo]), rip = useMemo(() => move ? ripples(items) : [], [move, items]);
+  const side = useMemo(() => fill && !photo && items.length ? around(items) : [], [fill, items, photo]), ctx = useMemo(() => S && context(items, keep), [S, items, JSON.stringify(keep)]), drawn = useMemo(() => S && !gProps ? runs(items, !!fill) : items, [S, items, !gProps, fill]), [over1, setOver] = useState(null), rip = useMemo(() => move ? ripples(items) : [], [move, items]);
   const near = l => { const q = P.filter(n => l.includes(n.id)); V.api.box([Math.min(...q.map(n => n.x)), Math.min(...q.map(n => n.y)), Math.max(...q.map(n => n.x)), Math.max(...q.map(n => n.y))]); };
-  return <div class={['tr', cls, fill && 'fill', calm && 'calm', D < 44 && 'm2', zoom && 'z', big && 'zoomed'].filter(Boolean).join(' ')} ref={el} {...p}>
-    <div class="tr-a" ref={V.art}>
+  // Наводимо мишу на фото: поруч зʼявляється велике фото з назвою. На телефоні те саме показує картка під картою
+  const show = (n, e) => { const a = el.current.getBoundingClientRect(), r = e.querySelector('.tr-dot').getBoundingClientRect(), x = r.left + r.width / 2 - a.left, top = r.top - a.top, up = top > 214; setOver({ id: n.id, up, x: Math.min(W - 104, Math.max(104, x)), y: up ? top - 12 : r.bottom - a.top + 12 }); };
+  return <div class={['tr', cls, fill && 'fill', calm && 'calm', D < 44 && 'm2', S && `st st-${S.id}`, S?.dark && 'night', zoom && 'z', big && 'zoomed'].filter(Boolean).join(' ')} ref={el} {...p}>
+    <div class="tr-a" style={S ? { '--sbg': S.bg } : undefined} ref={V.art}>
       {photo && fill && <img src={photo} alt="" class="tr-bg blur" draggable={false} />}
       {move && <i class="tr-shade" aria-hidden="true" />}
       <div class="tr-f" style={f}>
         {photo && <img src={photo} alt="" class="tr-bg" draggable={false} />}
-        <svg viewBox="0 0 100 125" aria-hidden={gProps ? undefined : 'true'} {...svg}>{side.map(([x, y, s, l], n) => <Tree key={'s' + n} {...{ x, y, s }} leafy={l} tone={n % 2 === 0} />)}{layers(items).filter(([i]) => !move || !MOVE.includes(i.k)).map(([i, n]) => <Piece key={n} i={i} g={gProps?.(n)} far={!!fill} keep={keep} />)}</svg>
+        <svg viewBox="0 0 100 125" aria-hidden={gProps ? undefined : 'true'} {...svg}>{S && <g dangerouslySetInnerHTML={{ __html: `<rect x="-400" y="-400" width="900" height="925" fill="${S.bg}"/>${under(S)}${side.map(([x, y, s, l], n) => sideTree(S, x, y, s, l ? .9 : n % 3 / 4)).join('')}` }} />}{!S && side.map(([x, y, s, l], n) => <Tree key={'s' + n} {...{ x, y, s }} leafy={l} tone={n % 2 === 0} />)}{layers(drawn).filter(([i]) => !move || !MOVE.includes(i.k)).map(([i, n]) => <Piece key={n} i={i} g={gProps?.(n)} far={!!fill} keep={keep} S={S} ctx={ctx} />)}{S && over(S) && <g dangerouslySetInnerHTML={{ __html: over(S) }} pointer-events="none" />}</svg>
         {move && <div class="tr-live" aria-hidden="true">{rip.map(([x, y, s, a], n) => <span key={n} class={a ? 'tr-rip flow' : 'tr-rip'} style={{ left: x + '%', top: y + '%', width: 7 * s + '%', transform: a ? `rotate(${Math.round(a)}deg)` : undefined }}><svg viewBox="0 0 14 4" style={{ animationDelay: -n * 1.3 + 's' }}><path d="M1 2q1.500-1.500 3 0t3 0t3 0t3 0" class="tr-wave" /></svg></span>)}{items.filter(i => MOVE.includes(i.k)).sort((a, b) => a.y - b.y).map((i, n) => { const [w, h] = SIZE[i.k]; return <svg key={n} class={'tr-el ' + i.k} viewBox={`${-w} ${-h} ${w * 2} ${h * 2}`} style={{ ...box(i), animationDelay: -(n * 1.7 % 6) + 's' }}>{DRAW[i.k]()}</svg>; })}</div>}
         {typeof art === 'function' ? art(k) : art}
       </div>
@@ -117,8 +107,9 @@ export function Territory({ t, photo, gProps, art, children, class: cls = '', sv
     <div class="tr-p" ref={V.pins}>
       {hints && W > 0 && <Hints items={items} at={(x, y) => [fx + x * fw / 100, fy + y * fh / 100]} busy={P} w={W} />}
       {put.map(q => { if (q.ids) { const l = q.ids.map(by); return <button type="button" key={'g' + q.ids[0]} class={['tr-pin', 'group', l.every(n => n.p?.busy) && 'busy'].filter(Boolean).join(' ')} style={xy(q)} aria-label={`${cnt(l.length, 'обʼєкт', 'обʼєкти', 'обʼєктів')} поруч: ${l.map(n => n.label).join(', ')}. Наблизити`} onClick={() => near(q.ids)}><span class="tr-b"><span class="tr-dot">{l.length}</span></span></button>; }
-        const n = by(q.id); return n && <Fragment key={n.id}><Pin {...n.p} style={xy(q)} name={n.p?.name || n.label} label={n.label} rows={lines(n)} tag={q.tag} lx={q.lx} up={q.up} low={n.sats?.length > 0} />{n.sats?.map((s, i) => <Sat key={s.id} {...s.p} style={{ ...xy(q), '--sx': SAT[i % 4][0] + 'px', '--sy': SAT[i % 4][1] + 'px' }} />)}</Fragment>; })}
+        const n = by(q.id); return n && <Fragment key={n.id}><Pin {...n.p} style={xy(q)} name={n.p?.name || n.label} label={n.label} rows={lines(n)} tag={q.tag} lx={q.lx} up={q.up} low={n.sats?.length > 0} {...(n.p?.pic && { px: big1, onPointerEnter: e => e.pointerType === 'mouse' && show(n, e.currentTarget), onPointerLeave: () => setOver(null) })} />{n.sats?.map((s, i) => <Sat key={s.id} {...s.p} style={{ ...xy(q), ...satAt(i, n.p?.pic ? big1 : 44) }} />)}</Fragment>; })}
     </div>
+    {over1 && by(over1.id) && <span class={'tr-look' + (over1.up ? ' up' : '')} style={{ left: over1.x, top: over1.y }} aria-hidden="true"><img src={photoUrl(by(over1.id).p.pic)} alt="" decoding="async" /><b>{by(over1.id).label}</b>{[by(over1.id).more, [by(over1.id).sub, by(over1.id).extra].filter(Boolean).join(' · ')].filter(Boolean).map(x => <small key={x}>{x}</small>)}</span>}
     {children}
     {zoom && <div class="tr-ui"><span class="tr-z"><button type="button" aria-label="Наблизити карту" disabled={k >= MAX * .98} onClick={() => V.api.by(1.7)}><Icon n="plus" s={20} /></button><button type="button" aria-label="Віддалити карту" disabled={!big} onClick={() => V.api.by(1 / 1.7)}><Icon n="minus" s={20} /></button></span></div>}
     {zoom && big && <button type="button" class="tr-ui tr-all" onClick={V.api.home}>Уся територія</button>}
@@ -134,16 +125,19 @@ export const STATES = { free: ['Вільно', 'check'], in: ['Живуть', 'u
  */
 /** Скільки часу лишилося: кільце довкола зайнятого, з кожною хвилиною коротшає */
 const Ring = ({ v }) => <svg class="tr-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" /><circle cx="50" cy="50" r="46" pathLength="100" stroke-dasharray={`${Math.max(3, Math.round(v * 100))} 100`} /></svg>;
-const Bub = ({ icon, st, done, broom, gift, puff, ring, s = 22 }) => { const [pop, set] = useState(0); return <span class="tr-b" key={pop} data-pop={pop > 0 || undefined} onClick={() => set(pop + 1)}>{puff && <span class={'tr-puff ' + puff}><i /><i /><i /></span>}{ring != null && <Ring v={ring} />}<span class="tr-dot"><Icon n={icon} s={s} /></span>{done ? <span class="tr-bd done"><Icon n="check" s={14} w={2.6} /></span> : broom ? <span class="tr-bd broom"><Icon n="broom" s={14} /></span> : gift ? <span class="tr-bd gift"><Icon n="gift" s={14} /></span> : st && <span class="tr-bd"><Icon n={STATES[st][1]} s={12} w={2.4} /></span>}</span>; };
+/** Фото в позначці. Не завантажилося: лишається іконка */
+const Shot = ({ p, icon, s }) => { const [bad, set] = useState(false); return bad ? <Icon n={icon} s={s} /> : <img src={thumbUrl(p)} alt="" draggable={false} decoding="async" onError={e => bigIfNot(p)(e) || set(true)} />; };
+const Bub = ({ icon, pic, st, done, broom, gift, puff, ring, s = 22 }) => { const [pop, set] = useState(0); return <span class="tr-b" key={pop} data-pop={pop > 0 || undefined} onClick={() => set(pop + 1)}>{puff && <span class={'tr-puff ' + puff}><i /><i /><i /></span>}{ring != null && <Ring v={ring} />}<span class="tr-dot">{pic ? <Shot key={pic} p={pic} icon={icon} s={s} /> : <Icon n={icon} s={s} />}</span>{done ? <span class="tr-bd done"><Icon n="check" s={14} w={2.6} /></span> : broom ? <span class="tr-bd broom"><Icon n="broom" s={14} /></span> : gift ? <span class="tr-bd gift"><Icon n="gift" s={14} /></span> : st && <span class="tr-bd"><Icon n={STATES[st][1]} s={12} w={2.4} /></span>}</span>; };
 const cls = (...l) => l.filter(Boolean).join(' '), said = (name, st, rows) => [name, st && STATES[st][0], ...rows || []].filter(Boolean).join(', ');
-export const Pin = ({ at, style, icon, label, rows = [], tag = 'full', lx = 0, low, up, name, sel, busy, hot, st, lit, puff, broom, gift, done, ring, class: c = '', ...p }) => <button type="button" class={cls('tr-pin', sel && 'on', busy && 'busy', done && 'done', hot && 'hot', lit && 'lit', st && 's-' + st, c)} style={style} aria-pressed={!!sel} aria-label={said(name, st, rows)} {...p}>
-  <Bub {...{ icon, st, done, broom, gift, puff, ring }} />{label && <span class={cls('tr-tag', !tag && 'no', tag === 'name' && 'nm', low && 'low', up && 'up')} style={lx ? { '--lx': lx + 'px' } : undefined}><b>{label}</b>{rows.map((r, i) => <small key={i}>{r}</small>)}</span>}</button>;
+export const Pin = ({ at, style, pic, px, icon, label, rows = [], tag = 'full', lx = 0, low, up, name, sel, busy, hot, st, lit, puff, broom, gift, done, ring, class: c = '', ...p }) => <button type="button" class={cls('tr-pin', sel && 'on', busy && 'busy', done && 'done', hot && 'hot', lit && 'lit', st && 's-' + st, pic && 'pic', c)} style={pic && px ? { ...style, '--r': px / 2 + 'px' } : style} aria-pressed={!!sel} aria-label={said(name, st, rows)} {...p}>
+  <Bub {...{ icon, pic, st, done, broom, gift, puff, ring }} />{label && <span class={cls('tr-tag', !tag && 'no', tag === 'name' && 'nm', low && 'low', up && 'up')} style={lx ? { '--lx': lx + 'px' } : undefined}><b>{label}</b>{rows.map((r, i) => <small key={i}>{r}</small>)}</span>}</button>;
 /** Малий значок поруч із житлом: чан, сауна */
-const Sat = ({ style, icon, name, sel, busy, st, puff: _, done, ring, class: c = '', ...p }) => <button type="button" class={cls('tr-pin sat', sel && 'on', busy && 'busy', done && 'done', st && 's-' + st, c)} style={style} aria-pressed={!!sel} aria-label={said(name, st)} {...p}><Bub icon={icon} done={done} ring={ring} s={16} /></button>;
+const Sat = ({ style, icon, pic: _p, name, sel, busy, st, puff: _, done, ring, class: c = '', ...p }) => <button type="button" class={cls('tr-pin sat', sel && 'on', busy && 'busy', done && 'done', st && 's-' + st, c)} style={style} aria-pressed={!!sel} aria-label={said(name, st)} {...p}><Bub icon={icon} done={done} ring={ring} s={16} /></button>;
 
 /** Кілька територій: яку показуємо. nodes із layout(). Обрали обʼєкт з іншої, то перемикаємось самі. → [карта, її код або null, перемикач] */
-export function useSheets(T, nodes, sel) {
+/** count(вузли території): підпис біля назви, наприклад «1 вільний» */
+export function useSheets(T, nodes, sel, count) {
   const [m, set] = useState(null), list = T?.more?.length ? [{ id: null, name: T.name || 'Головна', items: T.items, photo: T.photo }, ...T.more].filter(x => nodes.some(u => u.map && (u.map.m || null) === x.id)) : [], s = typeof sel === 'string' && nodeOf(nodes, sel), cur = list.find(x => x.id === m) || list[0];
   useEffect(() => { if (s?.map && list.length > 1) set(s.map.m || null); }, [sel]);
-  return [cur ? { ...T, items: cur.items, photo: cur.photo } : T, cur?.id || null, list.length > 1 && <div class="tr-sh" role="group" aria-label="Територія">{list.map(x => <button type="button" key={x.id} aria-pressed={x === cur} onClick={() => set(x.id)}>{x.name}</button>)}</div>];
+  return [cur ? { ...T, items: cur.items, photo: cur.photo } : T, cur?.id || null, list.length > 1 && <div class="tr-sh" role="group" aria-label="Територія">{list.map(x => <button type="button" key={x.id} aria-pressed={x === cur} onClick={() => set(x.id)}>{x.name}{(c => c && <small>{c}</small>)(count?.(nodes.filter(u => u.map && (u.map.m || null) === x.id)))}</button>)}</div>];
 }

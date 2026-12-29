@@ -1,7 +1,7 @@
 // Спільний стан застосунку бізнесу. Екрани отримують усе через useApp().
 import { createContext } from 'preact'; import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { rpc, cached, store, getSession, onSession, signOut } from '../shared/api.js'; import { native } from '../shared/config.js'; import { nowIn } from '../shared/dates.js'; import { backsDepth, isEsc, goBack, useBack, toast } from '../shared/ui.jsx';
-import { turnOff } from './webpush.jsx'; import { tidy } from './stay/tidy.js'; import { sameLang } from './lang.js';
+import { rpc, cached, store, watchStale, getSession, onSession, signOut } from '../shared/api.js'; import { native } from '../shared/config.js'; import { nowIn } from '../shared/dates.js'; import { backsDepth, isEsc, goBack, useBack, toast } from '../shared/ui.jsx';
+import { turnOff } from './webpush.jsx'; import { useRentWords } from './rent-words.js'; import { onlyRent, tidy } from './stay/tidy.js'; import { sameLang } from './lang.js';
 export const Ctx = createContext(); export const useApp = () => useContext(Ctx);
 
 /** Екрани з нижнім меню: перехід між ними не росте в глибину */
@@ -23,9 +23,10 @@ const step = (x, s, o) => { const { name } = s, top = x[x.length - 1].name; retu
 export function AppProvider({ children }) {
   const [session, setS] = useState(getSession()), [me, setMe] = useState(), [meErr, setMeErr] = useState(), [bizId, setBiz] = useState(store.get('hdk.biz')), [cfg, setCfg] = useState(), [cfgErr, setCfgErr] = useState(), [offline, setOff] = useState(false);
   const [stack, setStack] = useState([{ name: 'today', p: {}, k: 0 }]), dir = useRef('fwd'), key = useRef(1);
-  const [theme, setT] = useState(store.get('hdk.theme') || 'light'), [rev, setRev] = useState(0), [, tick] = useState(0);
+  const [theme, setT] = useState(store.get('hdk.theme') || 'light'), [rev, setRev] = useState(0), [sync, setSync] = useState(false), [, tick] = useState(0);
   useEffect(() => onSession(s => { setS(s); if (!s) { setMe(undefined); setCfg(undefined); setStack([{ name: 'today', p: {}, k: 0 }]); } }), []);
   useEffect(() => { document.documentElement.dataset.theme = theme; store.set('hdk.theme', theme); native?.setBars?.(theme === 'dark'); const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = theme === 'dark' ? '#15141A' : '#F7F7F9'; }, [theme]);
+  useEffect(() => watchStale(setSync), []);
   // Хвилинний «зараз» лише поки екран видимий
   useEffect(() => { let t; const run = () => { clearInterval(t); if (!document.hidden) { tick(x => x + 1); t = setInterval(() => tick(x => x + 1), 30000); } }; run(); document.addEventListener('visibilitychange', run); return () => { clearInterval(t); document.removeEventListener('visibilitychange', run); }; }, []);
   const uid = session?.user?.id, net = p => p.catch(e => { if (e.code === 'OFFLINE') setOff(true); throw e; });
@@ -56,9 +57,10 @@ export function AppProvider({ children }) {
   // Намір перейти з меню живе, лише поки відкрите запитання про незбережене
   useEffect(() => { const f = e => { if (e.type !== 'click' ? e.type === 'popstate' || e.key === 'Escape' : !e.target.closest?.('.sheet')) leave.current = null; }; for (const t of ['click', 'keydown', 'popstate']) window.addEventListener(t, f, true); return () => { for (const t of ['click', 'keydown', 'popstate']) window.removeEventListener(t, f, true); }; }, []);
   const tz = cfg?.business.tz || 'Europe/Kyiv', now = nowIn(tz);
-  const v = { session, uid, me, meErr, loadMe, biz, cfg, cfgErr, reload, switchBiz: id => { store.set('hdk.biz', id); setBiz(id); setStack([{ name: 'today', p: {}, k: key.current++ }]); }, cur, dir: dir.current, go, back, stack, wide, goFrom, nav, shut, /** new: екран «Новий запис» має що втрачати */ keepDraft: k => { draft.current = k; }, theme, setTheme: setT, tz, now, today: now.slice(0, 10), offline, setOffline: setOff,
+  const v = { sync, session, uid, me, meErr, loadMe, biz, cfg, cfgErr, reload, switchBiz: id => { store.set('hdk.biz', id); setBiz(id); setStack([{ name: 'today', p: {}, k: key.current++ }]); }, cur, dir: dir.current, go, back, stack, wide, goFrom, nav, shut, /** new: екран «Новий запис» має що втрачати */ keepDraft: k => { draft.current = k; }, theme, setTheme: setT, tz, now, today: now.slice(0, 10), offline, setOffline: setOff,
     /** rev росте після будь-якої зміни записів: екрани з useLoad додають його в deps */ rev, touch: () => setRev(x => x + 1), toast, logout: async () => { await turnOff(true); await signOut(); },
     isDesk: ['owner', 'admin', 'receptionist'].includes(cfg?.me.role), isAdmin: ['owner', 'admin'].includes(cfg?.me.role), /** гроші, зарплату й прибуток бачить лише власник; сервер перевіряє сам */ isOwner: cfg?.me.role === 'owner', seesAll: !!cfg && (cfg.me.role !== 'staff' || cfg.me.can_see_all) };
+  useRentWords(onlyRent(cfg));
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
 }
 /** Довідники з cfg за id. Тут є й приховані послуги та кімнати місць оренди (див. stay/tidy.js): назва в старому записі має знайтися */

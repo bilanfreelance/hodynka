@@ -2,6 +2,8 @@
 import { options } from 'preact';
 const UK = /[а-яіїєґ]/i, W = "[а-яіїєґʼ']", esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), done = new Map();
 /** Те, що вписали люди: не перекладаємо, навіть коли збіглося зі словником */
+// Звичні назви, які підставляємо самі («Будиночок 3»): перекладаємо цілком. «Чан біля ставка» лишається як є, щоб не склеювати дві мови
+const NAME = { Будиночок: 'Cabin', Квартира: 'Apartment', Номер: 'Room', Ліжко: 'Bed', Купол: 'Dome', Намет: 'Tent', Сауна: 'Sauna', Чан: 'Hot tub', Альтанка: 'Gazebo', Басейн: 'Pool', Озеро: 'Lake', Зал: 'Hall', Студія: 'Studio', Кабінет: 'Room', Корт: 'Court', Мангал: 'Grill', Дрова: 'Firewood' }, own = s => { const m = s.match(/^([А-ЯІЇЄҐ][а-яіїєґʼ]+)( \d{1,3})?$/); return m && NAME[m[1]] ? NAME[m[1]] + (m[2] || '') : null; };
 const KEEP = new Set(); export const keep = l => { let n = KEEP.size; for (const x of l) if (UK.test(x)) KEEP.add(x); if (KEEP.size > n) done.clear(); };
 let D = null, P = [], G = [], TAIL = null;
 const many = (n, w) => /^[A-Z]/.test(w) ? w : n % 10 === 1 && n !== 1 && w && !/s$/.test(w) ? (w === 'child' ? 'children' : w === 'person' ? 'people' : w + 's') : n % 10 === 1 && n !== 1 && w === 'class' ? 'classes' : w;
@@ -28,11 +30,13 @@ function put(s, deep) {
   return s.replace(TAIL[0], (_, n, g, w) => n + g + (w === 'год' ? 'h' : w === 'хв' ? 'min' : many(+n, D[w]))).replace(TAIL[1], w => D[w]).replace(/\/год(?![а-яіїєґ])/g, '/h');
 }
 /** Переклад одного рядка. Невідоме повертає без змін */
-export function tr(s, deep = 0) { if (!D || typeof s !== 'string' || !UK.test(s) || KEEP.has(s)) return s; let r = done.get(s); if (r === undefined) { if (done.size > 4000) done.clear(); done.set(s, r = put(s, deep).replace(/\b(u|U)p to (?=\d\d?:\d\d|\d\d? (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))/g, (_, u) => u === 'U' ? 'Until ' : 'until ')); } return r; }
+export function tr(s, deep = 0) { if (!D || typeof s !== 'string' || !UK.test(s)) return s; const nm = own(s); if (nm) return nm; if (KEEP.has(s)) return s; let r = done.get(s); if (r === undefined) { if (done.size > 4000) done.clear(); done.set(s, r = put(s, deep).replace(/\b(u|U)p to (?=\d\d?:\d\d|\d\d? (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))/g, (_, u) => u === 'U' ? 'Until ' : 'until ')); } return r; }
 
-const ATTR = ['aria-label', 'placeholder', 'title', 'alt', 'aria-valuetext', 'aria-roledescription'], kids = c => typeof c === 'string' ? tr(c) : Array.isArray(c) ? c.map(kids) : c;
-/** Увімкнути переклад усього, що малює preact */
-export function hook() {
-  const old = options.vnode;
-  options.vnode = v => { const p = v.props; if (typeof v.type === 'string' && p) { for (const k of ATTR) if (typeof p[k] === 'string') p[k] = tr(p[k]); } if (p && p.translate !== 'no' && p.children !== undefined && (typeof v.type === 'string' || typeof p.children !== 'function')) p.children = kids(p.children); if (old) old(v); };
+const ATTR = ['aria-label', 'placeholder', 'title', 'alt', 'aria-valuetext', 'aria-roledescription'];
+/** Пропустити через f усе, що малює preact */
+export function hook(f = tr) {
+  const old = options.vnode, kids = c => typeof c === 'string' ? f(c) : Array.isArray(c) ? c.map(kids) : c;
+  options.vnode = v => { const p = v.props; if (typeof v.type === 'string' && p) { for (const k of ATTR) if (typeof p[k] === 'string') p[k] = f(p[k]); } if (p && p.translate !== 'no' && p.children !== undefined && (typeof v.type === 'string' || typeof p.children !== 'function')) p.children = kids(p.children); if (old) old(v); };
 }
+/** Те саме для інших слів тією ж мовою: вписане людьми лишається як є */
+export const hookText = f => hook(s => !UK.test(s) || KEEP.has(s) ? s : f(s));

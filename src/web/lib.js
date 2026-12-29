@@ -61,13 +61,13 @@ const TEXT = {
   OFFLINE: 'Немає звʼязку. Перевірте інтернет і спробуйте ще раз', SLOT_TAKEN: 'Цей час щойно зайняли', OUTSIDE_HOURS: 'У цей час заклад уже не приймає', BAD_START: 'Цей час більше недоступний',
   TOO_SOON: 'До цього часу лишилося замало', TOO_FAR: 'Так далеко запис ще не відкрито', TOO_MANY_BOOKINGS: 'На ці контакти вже забагато майбутніх записів. Зателефонуйте, будь ласка, у заклад',
   TOO_MANY_REQUESTS: 'Із вашої мережі щойно надійшло забагато записів. Спробуйте трохи згодом або зателефонуйте в заклад', VERIFY_REQUIRED: 'Заклад просить підтвердити пошту. Натисніть «Записатися» ще раз',
-  CONTACT_REQUIRED: 'Залиште контакт, щоб заклад міг попередити вас про зміни', TOO_LATE: 'Самостійно змінити цей запис уже не можна. Зателефонуйте, будь ласка', VERSION_CONFLICT: 'Запис щойно змінили. Показуємо свіжі дані', WRONG_STATUS: 'Цей запис уже змінено',
+  CONTACT_REQUIRED: 'Залиште контакт, щоб заклад міг попередити вас про зміни', TOO_LATE: 'Змінити цей запис онлайн уже не можна. Зателефонуйте, будь ласка', VERSION_CONFLICT: 'Запис щойно змінили. Показуємо свіжі дані', WRONG_STATUS: 'Цей запис уже змінено',
   HUMAN: 'Не вдалося перевірити браузер. Оновіть сторінку й спробуйте ще раз', CLASS_FULL: 'Вільних місць уже немає', SESSION_CLOSED: 'Це заняття вже не відбудеться', PAST_DATE: 'Це заняття вже почалося', ALREADY_BOOKED: 'Ви вже записані на це заняття', COURSE_STARTED: 'Курс уже почався, тому скасувати його може лише заклад', LAST_ITEM: 'Це останнє в записі. Скасуйте його цілком', VISIT_PAID: 'Запис уже оплачено, тому змінити його може лише заклад', PREPAID_MORE: 'Ви вже сплатили більше. Змінити запис може лише заклад', USE_CLASS_BOOKING: 'Оберіть інше заняття з розкладу',
   NOT_FOUND: 'Не знайдено', FORBIDDEN: 'Цей запис недоступний', LOGIN_REQUIRED: 'Спершу увійдіть', BUSINESS_SUSPENDED: 'Онлайн-запис зараз вимкнено', ONLINE_DISABLED: 'Онлайн-запис зараз вимкнено', CLIENT_BLOCKED: 'Онлайн-запис недоступний. Зателефонуйте, будь ласка, у заклад',
   DAILY_LIMIT: 'На сьогодні онлайн-запис закрито. Спробуйте завтра або зателефонуйте', TRIAL_LIMIT: 'На сьогодні онлайн-запис закрито. Спробуйте завтра або зателефонуйте', PRICE_CHANGED: 'Ціна щойно змінилася',
   UNKNOWN_SERVICE: 'Перелік послуг щойно змінився. Оберіть, будь ласка, ще раз', STAFF_CANNOT_DO_SERVICE: 'Цей майстер більше не виконує обрану послугу', NO_SUITABLE_RESOURCE: 'Зараз цю послугу нікому виконати. Оберіть іншу або зателефонуйте', BAD_DURATION: 'Така тривалість більше недоступна',
   REVIEWS_OFF: 'Заклад зараз не збирає відгуків', REVIEW_EARLY: 'Оцінити можна після візиту', REVIEW_LATE: 'Відгук можна змінити лише протягом 7 днів', REVIEW_LIMIT: 'Цей відгук уже змінювали багато разів',
-  WAIT_LIMIT: 'Ви вже чекаєте тут на кілька записів. Приберіть зайве або зателефонуйте', WAITLIST_OFF: 'Заклад щойно вимкнув лист очікування. Зателефонуйте, будь ласка',
+  WAIT_LIMIT: 'Ви вже чекаєте тут на кілька записів. Приберіть зайве або зателефонуйте', WAITLIST_OFF: 'Заклад щойно вимкнув список очікування. Зателефонуйте, будь ласка',
   DATES_TAKEN: 'Ці дати вже зайнято', QR_OLD: 'Цей код уже не діє', QR_SESSION: 'Ваше проживання завершилося', ADDON_MAX: 'Стільки вже немає. Оберіть менше', ADDON_UNFIT: 'Цю послугу щойно прибрали', EXTEND_OFF: 'Продовжити можна лише через заклад. Зателефонуйте, будь ласка', LATE_OFF: 'Про пізній виїзд домовтеся із закладом', TOO_MANY_ORDERS: 'Забагато запитів поспіль. Спробуйте за годину або зателефонуйте', ASK_DONE: 'Заклад уже відповів на цей запит', UNKNOWN_UNIT: 'Цей обʼєкт щойно прибрали',
   CERT_FORMAT: 'У коді сертифіката має бути 8 літер і цифр', TELEGRAM_OFF: 'Telegram зараз недоступний. Збережіть візит у календар',
   PAY_EXPIRED: 'Час на оплату минув', PAY_PENDING: 'Попередня оплата ще обробляється. Зачекайте, будь ласка',
@@ -151,14 +151,14 @@ export const mapUrl = (name, addr) => 'https://www.google.com/maps/search/?api=1
 export const WDS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
 export function weekRows(week) {
   if (!week || !Object.values(week).some(x => x?.length)) return null;
-  const rows = []; for (let i = 1; i <= 7; i++) { const t = (week[i] || []).map(x => x.map(y => y.slice(0, 5)).join('–')).join(', ') || 'Зачинено', p = rows[rows.length - 1]; if (p && p.t === t) p.b = i; else rows.push({ a: i, b: i, t }); }
+  const rows = []; for (let i = 1; i <= 7; i++) { const t = (week[i] || []).map(x => x.map(y => y.slice(0, 5)).join('–')).join(', ') || 'Закрито', p = rows[rows.length - 1]; if (p && p.t === t) p.b = i; else rows.push({ a: i, b: i, t }); }
   return rows.map(r => ({ a: r.a, b: r.b, d: r.a === 1 && r.b === 7 ? 'Щодня' : r.a === r.b ? WDS[r.a - 1] : WDS[r.a - 1] + (r.b - r.a === 1 ? ', ' : '–') + WDS[r.b - 1], t: r.t }));
 }
 export function openNow(week, tz) {
   if (!weekRows(week)) return '';
   const now = nowIn(tz), m = mins(now), day = (new Date(now.slice(0, 10) + 'T00:00:00Z').getUTCDay() + 6) % 7 + 1, today = (week[day] || []).map(x => [mins(x[0]), mins(x[1]) || 1440]);
   const cur = today.find(x => m >= x[0] && m < x[1]); if (cur) return 'Відчинено до ' + hm(today[today.length - 1][1]);
-  const next = today.find(x => x[0] > m); return next ? 'Відчиниться о ' + hm(next[0]) : today.length ? 'Сьогодні вже зачинено' : 'Сьогодні вихідний';
+  const next = today.find(x => x[0] > m); return next ? 'Відчиниться о ' + hm(next[0]) : today.length ? 'Сьогодні вже закрито' : 'Сьогодні вихідний';
 }
 
 /** Чи живе клієнт зараз за іншим годинником, ніж заклад */
@@ -170,7 +170,7 @@ const ACC = ['понеділок', 'вівторок', 'середу', 'четв
 export const onDay = s => `${ACC[wd(s) - 1]}, ${dm(s)}`;
 
 /** До коли клієнт може сам скасувати чи перенести: кажемо це ще до запису. own: своя межа в годинах (оренда) */
-export const cancelNote = (biz, slot, own, course) => { if (biz.cancel_deadline_min == null) return null; const t = Date.parse(slot.at) - (own != null ? own * 60 : biz.cancel_deadline_min) * 60000; if (t <= Date.now()) return 'До початку вже мало часу, тож скасувати чи перенести можна буде лише через заклад.'; const l = nowIn(biz.tz, new Date(t)); return `${course ? 'Скасувати' : 'Скасувати чи перенести'} самостійно можна до ${dm(l)}, ${l.slice(11, 16)}.`; };
+export const cancelNote = (biz, slot, own, course) => { if (biz.cancel_deadline_min == null) return null; const t = Date.parse(slot.at) - (own != null ? own * 60 : biz.cancel_deadline_min) * 60000; if (t <= Date.now()) return 'До початку вже мало часу, тож скасувати чи перенести можна буде лише через заклад.'; const l = nowIn(biz.tz, new Date(t)); return `${course ? 'Скасувати' : 'Скасувати чи перенести'} онлайн можна до ${dm(l)}, ${l.slice(11, 16)}.`; };
 
 /** Дати проживання: «9–11 січня», «30 грудня – 2 січня» */
 export const span = (a, b) => a.slice(0, 7) === b.slice(0, 7) ? `${+a.slice(8)}–${dm(b)}` : `${nb(dm(a))} – ${nb(dm(b))}`;

@@ -21,6 +21,8 @@ export function HourRow({ biz, h, u, mine, add, drop, bad }) {
     {beds ? <button type="button" class="chip" aria-label={`${name}: обрати лежаки`} onClick={() => add(h)}><Icon n="plus" s={18} />{mine.length ? 'Ще лежаки' : 'Взяти лежаки'}</button> : inc ? <Icon n="check" s={20} class="ex-ok" /> : <button type="button" class="chip" aria-label={`${name}: ${day ? mine.length ? 'додано, прибрати' : 'додати' : 'обрати час'}`} aria-pressed={day ? mine.length > 0 : undefined} onClick={() => add(h)}><Icon n={day ? mine.length ? 'check' : 'plus' : 'clock'} s={18} />{day ? mine.length ? 'Додано' : 'Додати' : mine.length ? 'Ще час' : 'Обрати час'}</button>}</div>
     <Chosen list={mine} name={name} drop={drop} bad={bad} /></div>;
 }
+/** Спільне й безкоштовне без лежаків за гроші: це просто слово в переліку зручностей, а не окремий рядок */
+export const asWord = h => h.shared && !(h.loungers > 0 && h.lounger_price > 0);
 /** Свій чан першим, далі спільне, що входить у проживання */
 export const HourRows = ({ list, all, ...p }) => list.length > 0 && <div class="ex">{list.map(h => <HourRow key={h.id} h={h} mine={all.filter(x => x.unit_id === h.id)} {...p} />)}</div>;
 

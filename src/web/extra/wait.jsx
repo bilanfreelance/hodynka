@@ -1,4 +1,4 @@
-// Лист очікування: «Сповістити, коли звільниться». Показується на кроці 2, якщо заклад увімкнув (biz.waitlist)
+// Список очікування: «Сповістити, коли звільниться». Показується на кроці 2, якщо заклад увімкнув (biz.waitlist)
 import './wait.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { rpc, store } from '../../shared/api.js';
@@ -24,7 +24,7 @@ export function WaitJoin({ biz, items, list, who, day, today, last, f, setF, sl 
   const here = mine(biz.id, today), near = sl?.nearest(today), none = day ? !sl?.day(day).busy && !sl?.day(day).list.length : near === null;
   const form = <Join {...{ biz, items, list, who, day, today, last, f, setF }} close={() => { setOpen(false); redraw(n => n + 1); }} />;
   const leave = async t => { try { await rpc('leave_waitlist', { p_token: t }, { auth: false }); } catch (e) { if (e.code !== 'NOT_FOUND') return toast(errVy(e)); } drop(t); setAsk(null); toast('Готово, більше не чекаєте'); };
-  return <section class="wt" aria-label="Лист очікування">
+  return <section class="wt" aria-label="Список очікування">
     {here.map(x => <div class="wt-on" key={x.t}><Icon n="hourglass" s={20} /><span class="grow"><span class="t2" style="display:block">Ви чекаєте на вільний час</span><span class="sm" style="display:block;margin-top:2px;overflow-wrap:anywhere">{x.what}, {span(x.from, x.to)}</span>
       {ask === x.t ? <span class="wt-ask"><button type="button" class="chip" onClick={() => leave(x.t)}>Так, не чекаю</button><button type="button" class="quiet" onClick={() => setAsk(null)}>Ні</button></span> : <button type="button" class="quiet wt-q" onClick={() => setAsk(x.t)}>Більше не чекаю</button>}</span></div>)}
     {inline && open ? <div class="card wt-in">{form}</div> : <button type="button" ref={btn} class={cx('wt-c', none && 'hot')} aria-haspopup={inline ? undefined : 'dialog'} onClick={() => setOpen(true)}><span class="av"><Icon n="hourglass" s={20} /></span><span class="grow"><span class="t2" style="display:block">{here.length ? 'Чекати ще на інші дні' : 'Немає зручного часу?'}</span><span class="sm dim" style="display:block;margin-top:2px">Повідомимо, коли звільниться</span></span><Icon n="next" s={20} /></button>}
@@ -49,7 +49,7 @@ function Join({ biz, items, list, who, day, today, last, f, setF, close }) {
     } catch (e) { setErr((e.code === 'BAD_INPUT' ? /phone/.test(e.detail) ? 'Перевірте номер телефону' : /email/.test(e.detail) ? 'Перевірте адресу пошти' : errVy(e) : errVy(e)) + '.'); }
     finally { setBusy(false); }
   };
-  if (done) return <div class="wt-done" role="status"><Lily size={72} disc bloom check /><h3 class="h2" ref={top} tabIndex={-1} style="margin-top:16px;outline:0">{done.merged ? 'Ви вже в черзі' : 'Ви в листі очікування'}</h3>
+  if (done) return <div class="wt-done" role="status"><Lily size={72} disc bloom check /><h3 class="h2" ref={top} tabIndex={-1} style="margin-top:16px;outline:0">{done.merged ? 'Ви вже в черзі' : 'Ви в списку очікування'}</h3>
     <p class="p dim" style="margin-top:8px">{mail ? <>Щойно зʼявиться вільний час, надішлемо лист на <b class="wt-b">{mail.toLowerCase()}</b>. Записатися можна буде одразу з листа.</> : 'Щойно зʼявиться вільний час, вам зателефонують із закладу.'} Чекаємо {span(from, to)}, {PART[part]}.</p>
     <Btn class="full" style="margin-top:20px;width:100%" onClick={close}>Зрозуміло</Btn></div>;
   const shift = n => { const d = addDays(from, n); setFrom(d < today ? today : d > last ? last : d); };
@@ -61,11 +61,11 @@ function Join({ biz, items, list, who, day, today, last, f, setF, close }) {
     <div><Segmented label="Частина дня" value={part} options={[['any', 'Будь-коли'], ['morning', 'Ранок'], ['day', 'День'], ['evening', 'Вечір']]} onChange={setPart} /><p class="xs dim" aria-live="polite" style="padding:6px 4px 0">{HINT[part]}</p></div>
     <div class="form">
       <Field2 id="w-name" icon={<Mark n="user" ok={!nameE} a="var(--lil)" />} label="Імʼя" autoComplete="name" maxLength={100} placeholder="Як до вас звертатися" value={f.name} onInput={v => put({ name: v })} error={tried && nameE} />
-      <Field2 id="w-mail" icon={<Mark n="mail" ok={mail && !mailE} a="var(--lem)" />} label={ph ? 'Пошта, необовʼязково' : 'Електронна пошта'} type="email" inputMode="email" autoComplete="email" placeholder="Лист прийде сам" value={f.email} onInput={v => put({ email: v })} error={tried && (mailE || noE)} />
-      <Phone id="w-phone" label={mail ? 'Телефон, необовʼязково' : 'Телефон'} icon={<Mark n="phone" ok={ph && !phE} a="var(--blu)" />} value={f.phone} onChange={v => put({ phone: v })} error={tried && phE} />
+      <Field2 id="w-mail" icon={<Mark n="mail" ok={mail && !mailE} a="var(--lem)" />} label={ph ? 'Пошта' : 'Електронна пошта'} type="email" inputMode="email" autoComplete="email" placeholder="Лист прийде сам" value={f.email} onInput={v => put({ email: v })} error={tried && (mailE || noE)} />
+      <Phone id="w-phone" label={mail ? 'Телефон' : 'Телефон'} icon={<Mark n="phone" ok={ph && !phE} a="var(--blu)" />} value={f.phone} onChange={v => put({ phone: v })} error={tried && phE} />
       <p class="sm dim" style="padding:2px 4px">{mail ? 'Лист надійде автоматично. Час у ньому не заброньовано: хто перший записався, той і прийде.' : ph ? 'Без пошти лист не надійде: коли зʼявиться час, вам зателефонує заклад.' : 'На пошту лист прийде сам, а за номером зателефонує заклад.'}</p>
     </div>
-    <label class={cx('ok', tried && !agree && 'bad')}><input id="w-agree" type="checkbox" checked={agree} onChange={e => setAgree(e.currentTarget.checked)} aria-invalid={tried && !agree || undefined} /><i><Icon n="check" s={18} w={2.2} /></i><span>Погоджуюся на обробку моїх даних. <a class="lnk" href={EMBED ? BASE + '#privacy' : '#privacy'} {...(EMBED ? outside : {})}>Докладніше</a></span></label>
+    <label class={cx('ok', tried && !agree && 'bad')}><input id="w-agree" type="checkbox" checked={agree} onChange={e => setAgree(e.currentTarget.checked)} aria-invalid={tried && !agree || undefined} /><i><Icon n="check" s={18} w={2.2} /></i><span>Погоджуюся з обробкою моїх даних. <a class="lnk" href={EMBED ? BASE + '#privacy' : '#privacy'} {...(EMBED ? outside : {})}>Докладніше</a></span></label>
     {tried && !agree && <p class="err" role="alert" style="padding:0 4px 0 42px">Поставте позначку: без згоди ми не можемо зберегти контакти</p>}
     <input ref={trap} type="checkbox" name="confirm_all" tabIndex={-1} aria-hidden="true" style="position:absolute;left:-9999px;opacity:0" />
     {err && <p class="err" role="alert" style="padding:0 4px;text-align:center">{err}</p>}

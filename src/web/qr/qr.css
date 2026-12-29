@@ -20,3 +20,4 @@
 @media(min-width:900px){.qm-g{grid-template-columns:repeat(2,minmax(0,1fr))}.qr-p,.qr-f{padding:24px}.qr-d{max-width:360px}.qr-p .btn.full{max-width:360px}}
 @media(hover:hover){.qm-i:hover:not([disabled]),.qm-o>button:hover:not([aria-pressed=true]){box-shadow:inset 0 0 0 1.5px var(--ink2)}}
 .qr .sech,.qm .sech{margin:28px 4px 14px}
+.qm-c.wrap{flex-wrap:wrap;overflow:visible}
