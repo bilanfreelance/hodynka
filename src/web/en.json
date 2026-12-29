@@ -1954,5 +1954,6 @@
 " Тут можна взяти інші години.":" You can take other hours here.",
 "Під датою ціна за ніч за {} разом, {}":"Price per night for {} together is under the date, {}",
 "Під датою найнижча ціна за ніч, {}":"The lowest price per night is under the date, {}",
-"Під датою ціна за ніч, {}":"The price per night is under the date, {}"
+"Під датою ціна за ніч, {}":"The price per night is under the date, {}",
+"Виїзд {}, {}":"Leaving {}, {}"
 }

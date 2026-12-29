@@ -24,9 +24,9 @@ export const clear = (days, a, b) => { for (let d = a; d < b; d = addDays(d, 1))
 /** Менше ніж стільки ночей тут точно не можна */
 const least = (days, a, b) => { let r = Infinity; for (let d = a; d < b; d = addDays(d, 1)) r = Math.min(r, days.day(d)?.min || 1); return r; };
 
-export function RangeCal({ days, from, to, set, today, last, cur, any, many, big }) {
-  const side = useWide('(min-width:900px)'), two = !!big, [m, setM] = useState(month0(from || today)), [at, setAt] = useState(null), [over, setOver] = useState(null), [note, setNote] = useState(''), el = useRef(), foc = useRef(false);
-  const first = month0(today), end = month0(addDays(last, 31)), shown = two ? [m, addMonths(m, 1)] : [m], open = from && !to;
+export function RangeCal({ days, from, to, set, today, last, cur, any, many, big, one, peek }) {
+  const side = useWide(big ? '(min-width:900px)' : '(min-width:1240px)'), [m, setM] = useState(month0(from || today)), [at, setAt] = useState(null), [over, setOver] = useState(null), [note, setNote] = useState(''), el = useRef(), foc = useRef(false);
+  const first = month0(today), end = month0(addDays(last, 31)), shown = one || m >= end ? [m] : [m, addMonths(m, 1)], two = shown.length > 1, open = from && !to;
   // Дати змінили ззовні (підказка «найближчі вільні»): показуємо той місяць
   const was = useRef(from); if (from !== was.current) { was.current = from; if (from && !shown.includes(month0(from))) setM(month0(from)); }
   useEffect(() => { if (foc.current) { foc.current = false; el.current?.querySelector(`[data-d="${at}"]`)?.focus(); } }, [at, m]);
@@ -44,21 +44,22 @@ export function RangeCal({ days, from, to, set, today, last, cur, any, many, big
   const move = d => { const x = d < today ? today : d > addDays(last, 31) ? addDays(last, 31) : d; foc.current = true; if (!shown.includes(month0(x))) setM(month0(x)); setAt(x); if (x === at) { foc.current = false; } };
   const keys = (e, d) => { const f = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: 1 - wd(d), End: 7 - wd(d) }[e.key], pg = { PageUp: -1, PageDown: 1 }[e.key]; if (f == null && !pg) return; e.preventDefault(); if (pg) { const k = addMonths(d, pg); move(addDays(k, Math.min(dayNum(d), daysInMonth(k)) - 1)); } else move(addDays(d, f)); };
   const vis = d => d && shown.includes(month0(d)), tab = vis(at) && at >= today ? at : vis(from) ? from : m <= today ? today : m, tail = to || open && over > from && out(over) && over;
+  useEffect(() => { peek?.(open && tail ? tail : null); }, [open && tail]);
   const cell = d => {
     const n = days.day(d), p = past(d), s = d === from, e = d === to, o = out(d), taken = !p && n?.free === false, mid = from && tail && d > from && d < tail;
     return <div role="gridcell" key={d} class={cx('sc', s && tail && 's', (e || !to && d === tail) && 'e', mid && 'm', open && d === tail && 'try')} aria-selected={s || e || !!mid}><button type="button" data-d={d} tabIndex={d === tab ? 0 : -1} aria-disabled={p || taken && !o || undefined}
       class={cx((s || e) && 'on', p && 'past', taken && (o ? 'out' : 'no'), !p && !taken && 'free', wd(d) > 5 && 'we', d === today && 'now')} aria-label={[full(d), s && 'приїзд', e && 'виїзд', p ? 'недоступно' : taken ? o ? 'можна виїхати' : 'зайнято' : n?.price > 0 && `${any ? 'від ' : ''}${money(n.price, cur)} за ніч`, !p && !taken && n?.min > 1 && 'від ' + (n.min + ' ночей')].filter(Boolean).join(', ')}
-      onClick={() => pick(d)} onKeyDown={x => keys(x, d)} onMouseEnter={() => open && setOver(d)}><b>{dayNum(d)}</b><small>{e ? 'виїзд' : !p && !taken && n?.price > 0 ? n.price.toLocaleString('uk-UA') : ''}</small></button>{open && d === tail && <i class="sc-n" aria-hidden="true">{nights(diffDays(from, d))}</i>}</div>;
+      onClick={() => pick(d)} onKeyDown={x => keys(x, d)} onMouseEnter={() => open && setOver(d)}><b>{dayNum(d)}</b><small>{e || open && d === tail ? 'виїзд' : !p && !taken && n?.price > 0 ? n.price.toLocaleString('uk-UA') : ''}</small></button></div>;
   };
   const busy = shown.some(x => { const c = days.month(x); return !c.by && !c.e; }), bad = shown.map(x => days.month(x)).find(c => c.e && !c.by);
   const need = open && days.day(from)?.min, priced = shown.some(x => Object.values(days.month(x).by || {}).some(q => q.free && q.price > 0)), sign = money(0, cur).replace(/[\d\s]/g, ''), under = !priced ? '' : many ? `Під датою ціна за ніч за ${many} разом, ${sign}` : any ? `Під датою найнижча ціна за ніч, ${sign}` : `Під датою ціна за ніч, ${sign}`, title = x => `${monthTitle(x)} ${x.slice(0, 4)}`;
   return <div class={cx('scal', big && 'scb')} ref={el} onMouseLeave={() => setOver(null)}>
     {under && <p class="sc-u">{under}</p>}
     <div class="mhd"><Round icon="back" label="Попередній місяць" disabled={m <= first} onClick={() => setM(addMonths(m, -1))} />{(two && !side ? [m] : shown).map(x => <div class="t1 grow" key={x} aria-live="polite">{title(x)}</div>)}<Round icon="next" label="Наступний місяць" disabled={shown[shown.length - 1] >= end} onClick={() => setM(addMonths(m, 1))} /></div>
-    <div class={two ? 'sc2' : ''} aria-busy={busy} style={{ opacity: busy ? .55 : 1 }}>{shown.map((x, i) => { const lead = wd(x) - 1, n = daysInMonth(x); return <div role="grid" key={x} aria-label={title(x)}>{i > 0 && !side && <div class="t1 sc-t">{title(x)}</div>}<div role="row" class="scr">{WD.map((w, i) => <div role="columnheader" aria-label={WDF[i]} key={w} class="xs dim">{w}</div>)}</div>
+    <div class={cx(two && 'sc2', two && side && 'by')} aria-busy={busy} style={{ opacity: busy ? .55 : 1 }}>{shown.map((x, i) => { const lead = wd(x) - 1, n = daysInMonth(x); return <div role="grid" key={x} aria-label={title(x)}>{i > 0 && !side && <div class="t1 sc-t">{title(x)}</div>}<div role="row" class="scr">{WD.map((w, i) => <div role="columnheader" aria-label={WDF[i]} key={w} class="xs dim">{w}</div>)}</div>
       {Array.from({ length: Math.ceil((lead + n) / 7) }, (_, r) => addDays(x, r * 7 - lead + 6) >= today && <div role="row" class="scr" key={r}>{Array.from({ length: 7 }, (_, i) => { const k = r * 7 + i - lead; return k < 0 || k >= n ? <div role="gridcell" key={i} /> : cell(addDays(x, k)); })}</div>)}</div>; })}</div>
     {bad && <p class="err" role="alert" style="padding:8px 4px 0">{errStay(bad.e)}. <button type="button" class="lnk" onClick={days.retry}>Спробувати ще</button></p>}
-    <p ref={say} class={cx('sm', note ? 'su-w' : 'dim')} role="status">{note || (open ? `Тепер оберіть день виїзду${need > 1 ? `. Тут від ${need} ночей` : ''}` : from ? 'Щоб змінити дати, натисніть новий день приїзду' : 'Натисніть день приїзду, а потім день виїзду')}</p>
+    <p ref={say} class={cx('sm', note ? 'su-w' : 'dim')} role="status">{note || (open && tail ? `Виїзд ${dm(tail)}, ${nights(diffDays(from, tail))}` : open ? `Тепер оберіть день виїзду${need > 1 ? `. Тут від ${need} ночей` : ''}` : from ? 'Щоб змінити дати, натисніть новий день приїзду' : 'Натисніть день приїзду, а потім день виїзду')}</p>
   </div>;
 }
 /** Дві підказки одним дотиком: найближчі вільні вихідні */
@@ -66,9 +67,9 @@ export const weekends = (days, today) => { const f = addDays(today, (5 - wd(toda
 
 /** Приїзд, виїзд і календар */
 export function Dates({ biz, unit, units, guests, today, last, from, to, set, visit, big }) {
-  const many = units?.length > 1, days = useDays(biz, many ? units.map(x => x.id) : unit ? [unit.id] : [], guests, today, visit), ws = !from && !visit ? weekends(days, today) : [], tonight = !from && !visit && days.day(today)?.free && (days.day(today).min || 1) < 2, B = ({ t, d, on, h }) => <div class={cx('su-io', on && 'on')}><span class="xs dim">{t}</span><span class="t2">{d ? dm(d) : 'Оберіть'}</span><span class="xs dim">{d ? full(d).split(',')[0].toLowerCase() + (h ? ', ' + h : '') : h || '\u00a0'}</span></div>;
-  return <div class="card su-box"><div class="su-q2"><B t="Приїзд" d={from} on={!from} h={unit && 'з ' + unit.check_in} /><Icon n="next" s={20} /><B t="Виїзд" d={to} on={from && !to} h={from && !to && days.day(from)?.min > 1 ? `від ${days.day(from).min} ночей` : unit && 'до ' + unit.check_out} /></div>
-    <RangeCal {...{ days, from, to, set, today, last, big }} cur={biz.currency} any={!unit && !many} many={many && homesOf(units, units.length)} />
+  const [see, peek] = useState(null), many = units?.length > 1, days = useDays(biz, many ? units.map(x => x.id) : unit ? [unit.id] : [], guests, today, visit), ws = !from && !visit ? weekends(days, today) : [], tonight = !from && !visit && days.day(today)?.free && (days.day(today).min || 1) < 2, B = ({ t, d, on, h }) => <div class={cx('su-io', on && 'on')}><span class="xs dim">{t}</span><span class="t2">{d ? dm(d) : 'Оберіть'}</span><span class="xs dim">{d ? full(d).split(',')[0].toLowerCase() + (h ? ', ' + h : '') : h || '\u00a0'}</span></div>;
+  return <div class="card su-box"><div class="su-q2"><B t="Приїзд" d={from} on={!from} h={unit && 'з ' + unit.check_in} /><Icon n="next" s={20} /><B t="Виїзд" d={to || see} on={from && !to} h={see && !to ? nights(diffDays(from, see)) : from && !to && days.day(from)?.min > 1 ? `від ${days.day(from).min} ночей` : unit && 'до ' + unit.check_out} /></div>
+    <RangeCal {...{ days, from, to, set, today, last, big, peek }} cur={biz.currency} any={!unit && !many} many={many && homesOf(units, units.length)} />
     <p class="su-lg xs"><span><i class="f" />Вільно</span><span><i class="b" />Зайнято</span><span><i class="c" />Ваші дати</span><span><i class="t" />Сьогодні</span></p>
     {(ws.length > 0 || tonight) && <div class="su-w2">{tonight && <button type="button" class="chip" onClick={() => set(today, addDays(today, 1))}>Сьогодні на ніч</button>}{ws.map(([a, b], i) => <button type="button" class="chip" key={a} onClick={() => set(a, b)}>{i || diffDays(today, a) > 6 ? 'Наступні' : 'Найближчі'} вихідні, {span(a, b)}</button>)}</div>}</div>;
 }
