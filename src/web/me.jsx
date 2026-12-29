@@ -18,13 +18,16 @@ export function Me({ error }) {
   return s ? <Cabinet key={s.user?.id} user={s.user} /> : <Login error={error} />;
 }
 
+/** Знак Hodynka, веде на головну */
+const Brand = () => <a class="brand" {...href(BASE)} aria-label="Hodynka, на головну"><Logo s={28} t={20} /></a>;
+
 function Login({ error }) {
   const [mail, setMail] = useState(() => store.get(MAIL) || ''), [tried, setTried] = useState(false), [sent, setSent] = useState(false), [err, setErr] = useState(error || ''), [google, setGoogle] = useState(false), [pol, setPol] = useState(false), list = savedNext();
   useEffect(() => { authSettings().then(x => setGoogle(!!x?.external?.google), () => {}); }, []);
   const send = async () => { setErr(''); if (mailErr(mail)) { setTried(true); document.getElementById('mail')?.focus(); return; } try { await sendCode(mail); store.set(MAIL, mail.trim().toLowerCase()); setSent(true); window.scrollTo(0, 0); } catch (e) { setErr(errVy(e)); } };
   if (sent) return <Code mail={mail.trim().toLowerCase()} back={() => setSent(false)} />;
-  return <div class="lay s1 login"><div class="side"><Hero title={<>Усі ваші<br />записи<br />поруч</>} sub="Увійдіть, щоб переглянути, перенести чи повторити" /></div>
-    <div class="main"><div class="body first"><div class="top"><a style="text-decoration:none" {...href(BASE)} aria-label="Hodynka, на головну"><Logo s={28} t={20} /></a></div>
+  return <div class="lay s1 login"><div class="side"><Hero extra={<Brand />} title={<>Усі ваші<br />записи<br />поруч</>} sub="Увійдіть, щоб переглянути, перенести чи повторити" /></div>
+    <div class="main"><div class="body first">
       {list.length > 0 && <div style="margin-bottom:24px"><div class="sech" style="margin-top:12px"><h2 class="h2">Записи з цього браузера</h2></div><div class="col g8">{list.map(b => <a key={b.v} class="row-b" {...href(visitUrl(b.v, b.t))}><Icon n="calendar" /><span class="grow"><span class="t2 cut" style="display:block">{b.business}</span><span class="sm cut" style="display:block;color:var(--ti2)">{full(b.local)}, {b.local.slice(11)}</span></span><Icon n="next" s={20} /></a>)}</div></div>}
       <div class="only-d" style="margin:0 4px 16px"><h2 class="h2">Вхід або новий кабінет</h2></div>
       <form class="form" noValidate onSubmit={e => { e.preventDefault(); document.getElementById('send')?.click(); }}>
@@ -41,7 +44,7 @@ function Code({ mail, back }) {
   useEffect(() => { r.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(false), 60000); return () => clearTimeout(t); }, [wait]);
   const enter = async (c = code) => { if (busy || c.length < 6) return; setBusy(true); setErr(''); try { await verifyCode(mail, c); } catch (e) { setErr(errVy(e)); setCode(''); setBusy(false); r.current?.focus(); } };
-  return <div class="lay s4"><div class="side"><Hero class="codeh" title={<>Перевірте<br />пошту</>} back={['Назад, змінити пошту', back]} lily={{ turn: 0 }} /></div><div class="main"><div class="body first mid">
+  return <div class="lay s4"><div class="side"><Hero class="codeh" extra={<Brand />} title={<>Перевірте<br />пошту</>} back={['Назад, змінити пошту', back]} lily={{ turn: 0 }} /></div><div class="main"><div class="body first mid">
     <div class="only-d" style="margin-bottom:24px"><button type="button" class="quiet" style="padding-left:0" onClick={back}><Icon n="back" s={18} />Змінити пошту</button></div>
     <p style="margin:20px 4px 16px;font-size:16px;line-height:23px;color:var(--ink2)">Лист надіслано на <b style="font-weight:600;color:var(--ink);overflow-wrap:anywhere">{mail}</b>. Введіть код із листа.</p>
     <CodeBox el={r} code={code} bad={!!err} onCode={c => { setErr(''); setCode(c); if (c.length === 6) enter(c); }} />
@@ -73,8 +76,8 @@ function Cabinet({ user }) {
   useEffect(() => { if (!ready) return; const a = store.get(AFTER); if (!a) return; store.set(AFTER, null); const x = Date.now() - a.t < 36e5 && loose().find(y => y.v === a.v); if (x) claim([x]); }, [ready]);
   useEffect(() => { if (!menu) return; const f = e => { if (e.key === 'Escape') { e.preventDefault(); setMenu(false); document.getElementById('ava')?.focus(); } }; window.addEventListener('keydown', f, true); return () => window.removeEventListener('keydown', f, true); }, [menu]);
   if (meE && !me) return <div class="lay" style="justify-content:center"><Fail e={meE} retry={meAgain} /></div>;
-  if (!me) return <div class="lay cab" aria-busy="true"><div class="main"><div class="body first"><header class="top"><a style="text-decoration:none" {...href(BASE)} aria-label="Hodynka, на головну"><Logo s={28} t={20} /></a></header><div style="margin-top:28px"><Skeleton h={120} n={3} /></div></div></div></div>;
-  if (me.customer === null) return <div class="lay s4"><div class="side"><Hero class="codeh" title={<>Будьмо<br />знайомі</>} lily={{ turn: 0 }} /></div><div class="main"><div class="body first mid"><div class="sech" style="margin-top:20px"><h2 class="h2">Як до вас звертатися?</h2></div><p class="p dim" style="margin:-8px 4px 16px">Підставимо ці дані в наступні записи.</p><Profile first me={me} onDone={c => setMe({ ...me, customer: c })} /><div style="display:flex;justify-content:center;margin-top:8px"><button type="button" class="quiet" onClick={() => signOut()}>Вийти</button></div></div></div></div>;
+  if (!me) return <div class="lay cab" aria-busy="true"><div class="main"><div class="body first"><header class="top"><Brand /></header><div style="margin-top:28px"><Skeleton h={120} n={3} /></div></div></div></div>;
+  if (me.customer === null) return <div class="lay s4"><div class="side"><Hero class="codeh" extra={<Brand />} title={<>Будьмо<br />знайомі</>} lily={{ turn: 0 }} /></div><div class="main"><div class="body first mid"><div class="sech" style="margin-top:20px"><h2 class="h2">Як до вас звертатися?</h2></div><p class="p dim" style="margin:-8px 4px 16px">Підставимо ці дані в наступні записи.</p><Profile first me={me} onDone={c => setMe({ ...me, customer: c })} /><div style="display:flex;justify-content:center;margin-top:8px"><button type="button" class="quiet" onClick={() => signOut()}>Вийти</button></div></div></div></div>;
 
   const cancelled = (v, st) => { setGone(st === 'cancelled' ? `Запис на ${onDay(v.local_start)} скасовано` : 'Запит на скасування надіслано закладу'); up.set((up.d || []).filter(x => st !== 'cancelled' || x.visit_id !== v.visit_id).map(x => x.visit_id === v.visit_id ? { ...x, status: st } : x)); old.reload(); };
   const places = []; [...(next || []), ...(past || [])].forEach(v => { if (!places.some(p => p.slug === v.slug)) places.push(v); });
@@ -83,7 +86,7 @@ function Cabinet({ user }) {
     {menu && <><div style="position:fixed;inset:0;background:var(--dim);opacity:.6;z-index:8;animation:h-fade .2s" onClick={() => setMenu(false)} /><div class="menu" role="dialog" aria-label="Акаунт"><p class="t1" style="margin:0 8px;overflow-wrap:anywhere">{name || 'Ваш кабінет'}</p><p class="sm dim" style="margin:2px 8px 16px;overflow-wrap:anywhere">{user?.email}{me?.customer?.phone && <><br />{showPhone(me.customer.phone)}</>}</p><div class="col g8"><Btn kind="sec" class="m" onClick={() => { setMenu(false); setSheet('edit'); }}>Імʼя й телефон</Btn><Btn kind="sec" class="m" onClick={async () => { forget(x => x.claimed); await signOut(); }}>Вийти з акаунта</Btn><button type="button" class="quiet" style="color:var(--red)" onClick={() => { setMenu(false); setSheet('del'); }}>Видалити акаунт</button></div></div></>}</div>;
   const again = v => <a class="btn sec s" style="margin-top:12px" aria-label={'Записатися знову: ' + v.business + ', ' + v.items.map(i => i.service).join(', ')} {...href(againUrl(v))}>Записатися знову</a>;
   return <div class="lay cab"><div class="main"><div class="body first">
-    <header class="top"><a style="text-decoration:none" {...href(BASE)} aria-label="Hodynka, на головну"><Logo s={28} t={20} /></a>{box}</header>
+    <header class="top"><Brand />{box}</header>
     <div style="margin:20px 4px">{first && <p class="dim" style="margin-bottom:4px">{first}</p>}<Title class="h1">Ваші записи</Title></div>
     <div class="cols"><div>
       <div class="seg56"><Segmented label="Які записи показати" value={tab} options={[['next', 'Майбутні'], ['past', 'Минулі']]} onChange={t => { setTab(t); setGone(''); }} /></div>

@@ -172,3 +172,8 @@ a.lnk,button.lnk{text-decoration:underline;text-decoration-color:var(--line);tex
 .login .side .hero>.lily,.homep .side .hero>.lily,.hero.gone:not(.free)>.lily{left:0;right:0;margin:0 auto;top:52px;width:160px;height:160px}.login .side .hero,.homep .side .hero{min-height:440px}.login .hero .big,.homep .hero .big{font-size:46px;line-height:1}
 @media(min-width:900px){html:not(.em-inline) .lay .side .hero:not(.free)>svg.lily{left:0;right:0;margin:0 auto;top:calc(50% - min(210px,25vh) - 40px);width:min(320px,38vh);height:min(320px,38vh)}.lay .side .hero .big{font-size:clamp(40px,3.9vw,56px);line-height:1.02}}
 @media(max-width:899px){.side .hero.done>.lily~.txt,.hero.gone:not(.free)>.lily~.txt,.login .side .hero>.lily~.txt,.homep .side .hero>.lily~.txt{padding-top:164px}}
+
+/* знак Hodynka в кутку бузкового блоку, в один ряд з мовою; права колонка починається зверху */
+.brand{display:inline-flex;align-items:center;min-height:32px;text-decoration:none;color:inherit}.hero.codeh>svg.lily{top:64px}
+@media(min-width:900px){.lay.login .body,.lay.homep .body,.lay.s4 .body.mid{justify-content:flex-start;padding-top:0}}
+.sech.mine-h{margin:20px 4px 12px}@media(min-width:900px){.sech.mine-h{margin-top:8px}.homep .homeg:first-child{margin-top:0}}
