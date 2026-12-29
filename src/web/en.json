@@ -2102,5 +2102,8 @@
 "Погодинно до проживання":"By the hour with your stay",
 "Можна взяти {}":"Available {}",
 "Можна взяти до проживання":"Available with your stay",
-"Потрібні інші дати? Забронюйте їх окремо, після цього бронювання.":"Need other dates? Book them separately after this booking."
+"Потрібні інші дати? Забронюйте їх окремо, після цього бронювання.":"Need other dates? Book them separately after this booking.",
+"{}: лише для «{}», тому теж прибрано":"{}: only for {}, so it was removed too",
+"{}{}, час пізніше":"{}{}, time later",
+"ще ":"another "
 }
