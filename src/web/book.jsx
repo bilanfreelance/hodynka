@@ -6,17 +6,17 @@ import { able, bookUrl, call, copy, doers, durOf, EMBED, errVy, fromPrice, gcal,
 import { Flower, Photo, coverClass, isPhoto, photoUrl } from '../shared/photo.jsx';
 import { Tel } from './contacts.jsx'; import { BizHero, BizInfo, Clock, CodeBox, Fail, Field2, HowLong, Mark, Steps, Phone, StaffPick, TimePick, useNow, useWide, Who, Works } from './parts.jsx';
 import { thumbUrl } from '../shared/config.js'; import { Viewer } from './parts.jsx'; import { bizSeo, seo } from './seo.js';
-import { Done, setFresh } from './visit.jsx'; import { Row, Sum$, SumBox } from './lines.jsx'; import { wake } from './cheer.jsx'; import { cheerDone, cheerFail, cheerQuiet, cheerStart, dropOpening, useOpening } from './show.jsx'; import { waitText } from './visit.jsx';
+import { Done, setFresh } from './visit.jsx'; import { Row, Sum$, SumBox, human } from './lines.jsx'; import { CardAsk } from './extra/carddue.jsx'; import { Reset } from './reset.jsx'; import { wake } from './cheer.jsx'; import { cheerDone, cheerFail, cheerQuiet, cheerStart, dropOpening, useOpening } from './show.jsx'; import { waitText } from './visit.jsx';
 import { WaitJoin } from './extra/wait.jsx'; import { PromoAgree } from './extra/promo.jsx'; import { PayNote, prepaySum } from './extra/pay.jsx'; import { ReviewsShow } from './extra/review.jsx';
 import { StayPart } from './stay/load.jsx'; import { ClassFlow, ClassList, hasClasses, useClass } from './classes.jsx'; import { spent, warm } from './human.js'; import { cancelNote } from './lib.js'; import { EN } from './lang.js';
 import { CertField, FriendNote, ReviewLinks, StepHints, WithHint, certErr, plusClient, useFriend, useHints } from './extra/plus.jsx';
 import { avgText } from '../shared/stars.jsx'; import { place } from './lib.js';
 
-/** Хто саме прийде: «Ви», «2-га людина», «3-тя людина» */
-const human = i => i ? `${i + 1}-${i === 1 ? 'га' : 'тя'} людина` : 'Ви';
 let acct = false;                                  // є вхід і картка клієнта: запис одразу потрапляє в кабінет
 const DRAFT = 'hdk.draft';
 const draft = { get: () => { try { return JSON.parse(sessionStorage.getItem(DRAFT)) || {}; } catch { return {}; } }, set: v => { try { sessionStorage.setItem(DRAFT, JSON.stringify(v)); } catch { /* приватний режим */ } } };
+/** Що обрано, живе до кінця вкладки: оновили сторінку, і все на місці. q: інше посилання починає з чистого */
+const SVC = 'hdk.svc.', kept = { get: id => { try { const x = JSON.parse(sessionStorage.getItem(SVC + id)); return x?.q === location.search ? x : null; } catch { return null; } }, set: (id, v) => { try { v ? sessionStorage.setItem(SVC + id, JSON.stringify({ ...v, q: location.search })) : sessionStorage.removeItem(SVC + id); } catch { /* приватний режим */ } } };
 const TIME_ERR = ['SLOT_TAKEN', 'TOO_SOON', 'TOO_FAR', 'OUTSIDE_HOURS', 'BAD_START'], SETUP_ERR = ['UNKNOWN_SERVICE', 'STAFF_CANNOT_DO_SERVICE', 'NO_SUITABLE_RESOURCE', 'BAD_DURATION', 'UNKNOWN_RESOURCE', 'RESOURCE_NOT_SUITABLE'];
 
 export function Book({ slug }) {
@@ -40,10 +40,11 @@ export function AboutBar({ biz }) {
   return <><div class="ab-r">{l.map(([k, i, t]) => <button type="button" class="chip" key={k} aria-haspopup="dialog" onClick={() => set(k)}><Icon n={i} s={18} /><span>{t}</span></button>)}</div>
     {open && <Sheet title={open === 'rev' ? 'Відгуки' : open === 'info' ? 'Контакти й графік' : 'Фото'} sub={biz.name} onClose={() => set(null)}><div class="ab-s">{open === 'rev' ? <><ReviewsShow biz={biz} /><ReviewLinks biz={biz} /></> : open === 'info' ? <BizInfo biz={biz} /> : <Works biz={biz} />}</div></Sheet>}</>;
 }
+export const MyLink = () => <div style="display:flex;justify-content:center;margin-top:8px"><a class="quiet" {...(EMBED ? { href: BASE + '#me', ...outside } : href(BASE + '#me'))}><Icon n="user" s={18} />Мої записи</a></div>;
 export const About = ({ biz }) => <><Works biz={biz} />
   <ReviewsShow biz={biz} /><ReviewLinks biz={biz} />
   <BizInfo biz={biz} />
-  <div style="display:flex;justify-content:center;margin-top:8px"><a class="quiet" {...(EMBED ? { href: BASE + '#me', ...outside } : href(BASE + '#me'))}><Icon n="user" s={18} />Мої записи</a></div></>;
+  <MyLink /></>;
 /** Запис створено: запамʼятати, сказати сайту, відкрити сторінку запису. true = лишаємося тут і показуємо Done */
 export function settle(v, slug) {
   const token = v.manage_token; remember(v, token, { claimed: acct && !!getSession() });
@@ -64,12 +65,17 @@ export function Flow({ biz, slug, off, reload, kit }) {
   const all = useMemo(() => biz.services.filter(s => !s.is_class && (s.staff.length || !biz.staff.length || !s.needs_staff)), [biz]);
   const q = useMemo(() => new URLSearchParams(location.search), []);
   const pre = useMemo(() => { const o = {}; (kit?.pre || q.get('s') || '').split(',').forEach(x => { const [id, m] = x.split('~'), s = all.find(y => y.id === id); if (s) { const r = range(s); o[id] = r ? Math.min(r.max, Math.max(r.min, +m || r.min)) : 0; } }); return o; }, []);
+  const was = useMemo(() => {
+    const x = !kit || kit.plain ? kept.get(biz.id) : null, t = nowIn(biz.tz).slice(0, 10), has = id => all.some(s => s.id === id); if (!x) return null;
+    const picks = (x.picks || []).map(id => has(id) ? id : null), sel = Object.fromEntries(Object.entries(x.sel || {}).filter(([id]) => has(id))), day = x.day >= t ? x.day : null, whole = x.ppl > 1 ? picks.slice(0, x.ppl).filter(Boolean).length === x.ppl : Object.keys(sel).length > 0 && Object.keys(sel).length === Object.keys(x.sel).length, slot = whole && day && Date.parse(x.slot?.at) > Date.now() ? x.slot : null;
+    return { ...x, picks, sel, day, slot, step: whole ? Math.min(EMBED ? 1 : history.state?.s || 1, slot ? 3 : 2) : 1 };
+  }, []);
   // &d=РРРР-ММ-ДД: відкрити одразу цей день («Записатися знову»). Минуле й задалеке не зважаємо
-  const wish = useMemo(() => { const d = q.get('d') || '', t = nowIn(biz.tz).slice(0, 10); return /^\d{4}-\d\d-\d\d$/.test(d) && addDays(d, 0) === d && d >= t && d <= addDays(t, biz.max_advance_days || 90) ? d : null; }, []), jump = !!wish && biz.accepts_online && Object.keys(pre).length > 0;
-  const [step, setStep] = useState(jump && (!kit || kit.plain) ? 2 : 1), [dir, setDir] = useState('first'), [sel, setSel] = useState(pre), [want, setWho] = useState(q.get('w') || 'any'), [day, setDay] = useState(wish), [slot, setSlot] = useState(null), [note, setNote] = useState(null), [done, setDone] = useState(null), [find, setFind] = useState('');
-  const [f, setF] = useContacts(biz), group = !kit && hasClasses(biz), [tab, setTab] = useState(group && (!all.length || q.get('c')) ? 'group' : 'one'), [cls, setCls] = useClass();
+  const wish = useMemo(() => { const d = q.get('d') || '', t = nowIn(biz.tz).slice(0, 10); return /^\d{4}-\d\d-\d\d$/.test(d) && addDays(d, 0) === d && d >= t && d <= addDays(t, biz.max_advance_days || 90) ? d : null; }, []), jump = !was && !!wish && biz.accepts_online && Object.keys(pre).length > 0;
+  const [step, setStep] = useState(was ? was.step : jump && (!kit || kit.plain) ? 2 : 1), [dir, setDir] = useState('first'), [sel, setSel] = useState(was?.sel || pre), [want, setWho] = useState(was?.want || q.get('w') || 'any'), [day, setDay] = useState(was ? was.day : wish), [slot, setSlot] = useState(was?.slot || null), [note, setNote] = useState(null), [done, setDone] = useState(null), [find, setFind] = useState('');
+  const [f, setF] = useContacts(biz), group = !kit && hasClasses(biz), [tab, setTab] = useState(group && (!all.length || (was ? was.tab === 'group' : q.get('c'))) ? 'group' : 'one'), [cls, setCls] = useClass(biz);
   // Кілька людей разом: у кожного одна послуга, усі одночасно в різних майстрів або по черзі
-  const [ppl, setPpl] = useState(1), [picks, setPicks] = useState([]), [turn, setTurn] = useState(0), [row, setRow] = useState(false), [byIt, setByIt] = useState(false), crew = ppl > 1, [mob, setMob] = useState({}), [ext, setExt] = useState({ adds: {}, pkg: null });
+  const [ppl, setPpl] = useState(was?.ppl || 1), [picks, setPicks] = useState(was?.picks || []), [turn, setTurn] = useState(was?.turn || 0), [row, setRow] = useState(!!was?.row), [byIt, setByIt] = useState(!!was?.byIt), crew = ppl > 1, [mob, setMob] = useState({}), [ext, setExt] = useState({ adds: {}, pkg: null });
   const now = useNow(biz.tz), today = now.slice(0, 10), last = addDays(today, biz.max_advance_days || 90), hints = useHints(biz), friend = useFriend(biz);
   const hourly = !!kit && !kit.plain, list = crew ? picks.slice(0, ppl).map(id => all.find(s => s.id === id)).filter(Boolean) : all.filter(s => s.id in sel), ready = crew ? list.length === ppl : list.length > 0, staffed = list.filter(s => s.staff.length), team = biz.staff.filter(x => staffed.some(s => s.staff.includes(x.id))), solo = biz.staff.length === 1;
   const many = hourly ? list.map(s => s.name).join(', ') : cnt(list.length, 'послуга', 'послуги', 'послуг');
@@ -90,25 +96,33 @@ export function Flow({ biz, slug, off, reload, kit }) {
   const plain = () => { if (byIt) { setRow(false); setByIt(false); } };
   // Стільки майстрів одночасно немає взагалі: самі переходимо на «По черзі» й пояснюємо чому
   useEffect(() => { if (step === 2 && crew && !row && sl.nearest(today) === null) { setRow(true); setByIt(true); setSlot(null); setDay(null); } });
+  // Те, що обрали, памʼятаємо; після запису забуваємо
+  const over = useRef(false); useEffect(() => { if ((!kit || kit.plain) && !over.current) kept.set(biz.id, { sel, want, day, slot, tab, ppl, picks, turn, row, byIt }); }, [sel, want, day, slot, tab, ppl, picks, turn, row, byIt]);
+  // Повернулися на крок із контактами: час міг хтось зайняти, поки сторінку оновлювали
+  const seen = useRef(!was?.slot); useEffect(() => { if (seen.current || !slot || step < 2) return; const x = sl.day(slot.local.slice(0, 10)); if (x.busy || x.e) return; seen.current = true; const now1 = x.list.find(y => y.at === slot.at); if (!now1) return lost(2, 'Цей час уже зайняли. Оберіть, будь ласка, інший.'); if (now1.total !== slot.total) setSlot(now1); });
+  const fresh = () => { const p = new URLSearchParams(location.search); ['s', 'w', 'd', 'c'].forEach(k => p.delete(k)); kept.set(biz.id, null); setSel({}); setPpl(1); setPicks([]); setTurn(0); setRow(false); setByIt(false); setWho('any'); setDay(null); setSlot(null); setNote(null); setFind(''); if (step > 1) to(1, true); if (!EMBED) history.replaceState({ ...history.state, s: 1 }, '', location.pathname + '?' + p); };
   const toggle = s => { setNote(null); setSlot(null); plain(); if (crew) { const n = [...picks]; n[turn] = n[turn] === s.id ? null : s.id; setPicks(n); if (range(s)) setSel(o => ({ ...o, [s.id]: o[s.id] || range(s).min })); const next = n[turn] ? [...Array(ppl)].findIndex((_, i) => !n[i]) : -1; if (next >= 0) setTurn(next); return; } setSel(o => { const n = kit?.day?.(s) && !(s.id in o) || Object.keys(o).some(id => kit?.day?.(all.find(x => x.id === id))) && !(s.id in o) ? {} : { ...o }; if (s.id in n) delete n[s.id]; else n[s.id] = range(s)?.min || 0; return n; }); };
 
   const crewOf = n => { setNote(null); setSlot(null); setRow(false); setByIt(false); if (n > 1 && ppl === 1) { setPicks([Object.keys(sel)[0] || null]); setTurn(sel && Object.keys(sel).length ? 1 : 0); } if (n === 1) setSel(picks[0] ? { [picks[0]]: sel[picks[0]] || range(all.find(s => s.id === picks[0]))?.min || 0 } : {}); if (turn >= n) setTurn(n - 1); setPpl(n); }, on = s => crew ? picks[turn] === s.id : s.id in sel;
 
   if (cls) return <ClassFlow {...{ biz, slug, reload }} x={cls} close={() => setCls(null)} />;
-  if (done) return <Done visit={done.visit} token={done.token} biz={biz} again={() => { setDone(null); setSel({}); setSlot(null); setDay(null); setStep(1); }} />;
+  if (done) return <Done visit={done.visit} token={done.token} biz={biz} again={() => { over.current = false; setPpl(1); setPicks([]); setTurn(0); setDone(null); setSel({}); setSlot(null); setDay(null); setStep(1); }} />;
   const lost = (k, text) => { const n = hourly ? 1 : k; setSlot(null); setNote(text); to(n, true); if (!EMBED) history.replaceState({ s: n }, ''); };
-  const finish = v => { const here = settle(v, slug); setF(x => ({ ...x, comment: '', cert: '', agree: false })); sl.dropAll(); if (here) setDone({ visit: v, token: v.manage_token }); };
+  const finish = v => { over.current = true; kept.set(biz.id, null); const here = settle(v, slug); setF(x => ({ ...x, comment: '', cert: '', agree: false })); sl.dropAll(); if (here) setDone({ visit: v, token: v.manage_token }); };
 
-  const closed = !biz.accepts_online;
+  const closed = !biz.accepts_online, own = !kit || kit.plain, reset = own && <Reset chosen={list.length > 0 || ppl > 1} fresh={fresh} />, cur0 = day || sl.nearest(today);
+  // Рядок під заголовком: що зробити далі
+  const tip1 = !own ? null : tab === 'group' ? 'Торкніться заняття, на яке хочете піти' : !all.length ? null : ready ? 'Тепер натисніть «Далі», щоб обрати час' : crew ? list.length ? `Оберіть послугу ще для ${cnt(ppl - list.length, 'людини', 'людей', 'людей')}` : 'Оберіть послугу для кожного' : 'Торкніться послуги, яка вам потрібна';
+  const tip2 = !own ? null : slot ? 'Час обрано. Тепер натисніть «Далі»' : cur0 && !sl.day(cur0).busy && !sl.day(cur0).list.length ? 'Цього дня вільного часу немає. Оберіть інший день' : 'Оберіть день і торкніться зручної години';
   const map = real === 1 && !closed && kit?.panel;
-  const band = real === 1 && !closed && kit?.band, big = !hourly && !isPhoto(biz.cover);      // велика квітка ліворуч сама показує кроки, коли її не закриває фото
+  const band = real === 1 && !closed && kit?.band, big = !hourly && !isPhoto(biz.cover);      // велика квітка вже є ліворуч, тож малої в блоці кроку не показуємо
   return <div class={cx('lay', hourly && 'stay', map ? 'tm' : 's' + real, real === 1 && (kit || !isPhoto(biz.cover)) && 'st1', coverClass(biz.cover))} key={real}>
-    {map ? map({ sel, toggle }) : band ? null : <div class="side">{hourly && real === 2 ? <SumBox biz={biz} dir={dir} head={<><p class="sm d2">{biz.name}</p><p class="su-dt">{slot ? `${full(slot.local)}, ${slot.local.slice(11)}` : 'Оберіть день і годину'}</p><p class="sm d2">{slot ? `до ${endOf(slot)}` : dur}</p></>} foot={<Sum$ v={slot ? slot.total : low} f={x => (slot || !approx ? '' : 'від ') + money(x, biz.currency)} />}><ul>{list.map((s, i) => <Row key={i} icon={kit.icon?.(s) || 'sparkle'} name={s.name} sub={[whole ? 'весь день' : len(durOf(s, sel[s.id])), kit.crowd?.(s) && kit.who(mobOf(s))].filter(Boolean).join(', ')} />)}{plus.map((x, i) => <Row key={'p' + i} icon={x.icon} name={x.name} sub={x.sub} soft={x.price == null} price={x.price == null ? 'у пакеті' : money(x.price, biz.currency)} />)}</ul></SumBox> : real === 3 ? <Summary biz={biz} slot={slot} pick={pick} list={list} same={same} mins={s => durOf(s, sel[s.id], chosen)} icon={kit?.icon} dir={dir} fee={kit?.fee} cost={cost} whole={whole} why={kit?.why} plus={plus} crew={crew && (row ? 'row' : 'same')} who={s => kit?.crowd?.(s) ? kit.who(mobOf(s)) : ''} /> : <BizHero biz={biz} off={off} open={big && real * (tab === 'group' ? 6 : 4)} foot={real === 2 && <Chosen biz={biz} list={list} cost={cost} dur={dur} fee={kit?.fee} />} />}</div>}
+    {map ? map({ sel, toggle }) : band ? null : <div class="side">{hourly && real === 2 ? <SumBox biz={biz} dir={dir} head={<><p class="sm d2">{biz.name}</p><p class="su-dt">{slot ? `${full(slot.local)}, ${slot.local.slice(11)}` : 'Оберіть день і годину'}</p><p class="sm d2">{slot ? `до ${endOf(slot)}` : dur}</p></>} foot={<Sum$ v={slot ? slot.total : low} f={x => (slot || !approx ? '' : 'від ') + money(x, biz.currency)} />}><ul>{list.map((s, i) => <Row key={i} icon={kit.icon?.(s) || 'sparkle'} name={s.name} sub={[whole ? 'весь день' : len(durOf(s, sel[s.id])), kit.crowd?.(s) && kit.who(mobOf(s))].filter(Boolean).join(', ')} />)}{plus.map((x, i) => <Row key={'p' + i} icon={x.icon} name={x.name} sub={x.sub} soft={x.price == null} price={x.price == null ? 'у пакеті' : money(x.price, biz.currency)} />)}</ul></SumBox> : real === 3 ? <Summary biz={biz} slot={slot} pick={pick} list={list} same={same} mins={s => durOf(s, sel[s.id], chosen)} icon={kit?.icon} dir={dir} fee={kit?.fee} cost={cost} whole={whole} why={kit?.why} plus={plus} crew={crew && (row ? 'row' : 'same')} who={s => kit?.crowd?.(s) ? kit.who(mobOf(s)) : ''} /> : <BizHero biz={biz} off={off} foot={real === 2 && <Chosen biz={biz} list={list} cost={cost} dur={dur} fee={kit?.fee} />} />}</div>}
     <div class="main">
       {real === 1 && <><div class={cx('body', dir)}>
-        {(map || band) && kit.band}<Mine slug={slug} />
+        {(map || band) && kit.band}<Mine slug={slug} />{!closed && !(kit && (map || band)) && <AboutBar biz={biz} />}
         {closed ? <div class="none" style="margin-top:16px"><Icon n="phone" s={28} /><h2 class="t1" style="margin-top:14px">Онлайн-запис зараз вимкнено</h2><p class="p dim" style="margin:6px 0 20px">{biz.phone ? 'Зателефонуйте, і вас запишуть.' : 'Звʼяжіться із закладом напряму.'}</p>{biz.phone && <a class="btn dark m" href={'tel:' + biz.phone}>Подзвонити</a>}</div> : <>
-          <Steps n={1} of={hourly || tab === 'group' ? 2 : 3} big={big} back={kit?.back} title={kit?.title || (tab === 'group' ? 'Оберіть заняття' : group ? 'Оберіть послугу' : 'Оберіть послуги')} />{kit?.sw}
+          <Steps n={1} of={hourly || tab === 'group' ? 2 : 3} big={big} back={kit?.back} title={kit?.title || (tab === 'group' ? 'Оберіть заняття' : group ? 'Оберіть послугу' : 'Оберіть послуги')} sub={tip1} />{kit?.sw}{tab === 'one' && reset}
           {group && all.length > 0 && <div style="margin-bottom:12px"><Segmented label="Що обираємо" value={tab} options={[['one', 'Особисто'], ['group', 'Групові заняття']]} onChange={setTab} /></div>}
           <FriendNote biz={biz} friend={friend} hints={hints} />
           {note && <p class="note warn" role="alert" style="margin-bottom:12px"><Icon n="bell" s={20} /><span>{note}</span></p>}
@@ -121,12 +135,12 @@ export function Flow({ biz, slug, off, reload, kit }) {
           {hourly && ready && <section class="hw" id="when"><div class="sech"><h2 class="h2">{whole ? 'Оберіть день' : 'Оберіть день і годину'}</h2></div>
             <TimePick biz={biz} sl={sl} today={today} last={last} day={day} setDay={setDay} slot={slot} setSlot={s => { setSlot(s); if (s) { setDay(s.local.slice(0, 10)); setNote(null); } }} need={dur} crew={1} whole={whole} others={null} change={() => document.querySelector('.svcs')?.scrollIntoView({ block: 'start', behavior: 'smooth' })} />
             {!same && !whole && <WaitJoin biz={biz} items={items} list={list} who={who} day={day} today={today} last={last} sl={sl} f={f} setF={setF} />}</section>}</>}</>}
-        {kit?.also}{!(kit && (map || band)) && <About biz={biz} />}
+        {kit?.also}{!(kit && (map || band)) && (closed ? <About biz={biz} /> : <MyLink />)}
       </div>
       {!closed && all.length > 0 && tab === 'one' && <div class="bar"><div class="line"><div class="grow" aria-live="polite" style="padding-left:4px"><div class="t1">{hourly && slot ? `${dm(slot.local)}, ${whole ? 'весь день' : `${slot.local.slice(11)}–${endOf(slot)}`}` : ready ? crew && !same ? `Разом ${len(mins)}` : whole ? 'Весь день' : len(mins) : crew ? `Обрано ${list.length} з ${ppl}` : hourly ? 'Нічого не обрано' : 'Послуг не обрано'}</div><div class="sm dim" style="margin-top:2px">{hourly && slot ? [many, bulk, money(slot.total, biz.currency)].filter(Boolean).join(', ') : list.length ? `${hourly ? bulk && bulk + ', ' : cnt(list.length, 'послуга', 'послуги', 'послуг') + ', '}${approx ? 'від ' : ''}${money(low, biz.currency)}` : crew ? 'Оберіть послугу для кожного' : hourly ? all.length > 1 ? 'Можна обрати кілька' : 'Натисніть картку вище' : 'Можна кілька за один візит'}</div></div><Btn disabled={!ready} style="padding:0 20px 0 28px" onClick={() => { setNote(null); if (hourly && !slot) return document.getElementById('when')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); to(hourly ? 3 : 2); }}>{hourly && ready && !slot ? whole ? 'Обрати день' : 'Обрати час' : 'Далі'}<Icon n="next" s={20} /></Btn></div></div>}</>}
 
-      {real === 2 && <><Steps n={2} big={big} hero={!hourly} back={() => backTo(1)} title={team.length && !solo ? 'Оберіть майстра, день і годину' : whole ? 'Оберіть день' : 'Оберіть день і годину'} focus />
-        <div class={cx('body', dir)}>
+      {real === 2 && <><Steps n={2} big={big} hero={!hourly} back={() => backTo(1)} title={team.length && !solo ? 'Оберіть майстра, день і годину' : whole ? 'Оберіть день' : 'Оберіть день і годину'} sub={tip2} focus />
+        <div class={cx('body', dir)}>{reset}
           {note && <p class="note warn" role="alert" style="margin-bottom:16px"><Icon n="clock" s={20} /><span>{note}</span></p>}
           {crew && <>{!(row && byIt) && <Segmented label="Як записати" value={row ? 'row' : 'same'} options={[['same', 'Усі одночасно'], ['row', 'По черзі']]} onChange={v => { setRow(v === 'row'); setByIt(false); setSlot(null); setDay(null); }} />}{row && byIt && <p class="note" role="status" style="margin-top:12px"><Icon n="users" s={20} /><span>{`Одночасно ${ppl} вільних майстрів немає, тому запишемо вас по черзі, одне за одним.`}</span></p>}<div style="height:16px" /></>}
           <StepHints {...{ hints, biz, team, list, who, sl, slot, today }} pickWho={w => { setWho(w); setSlot(null); }} pickSlot={s => { setSlot(s); setDay(s.local.slice(0, 10)); setNote(null); }} />
@@ -168,6 +182,7 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
   // Заклад увімкнув підтвердження пошти: спершу код із листа, потім запис. Хто вже ввійшов, код не вводить
   const [must, setMust] = useState(false), prove = (biz.verify || must) && !(acct && getSession()), mailMust = prove && !getSession();
   const nameE = f.name.trim().length > 1 ? '' : f.name.trim() ? 'Імʼя закоротке, напишіть повністю' : 'Напишіть, як до вас звертатися', phE = by === 'phone' ? phoneErr(f.phone) : '', emE = by === 'email' || mailMust || f.email.trim() ? mailErr(f.email) : '', put = p => { setErr(null); setF(x => ({ ...x, ...p })); };
+  const ask1 = !stay && !cls?.wait && biz.more?.card && slot.total > 0 && !prepaySum(biz, slot.total);
   const join = async () => { await rpc('register_customer', { p_name: f.name.trim(), p_phone: by === 'phone' ? phoneFull(f.phone) : null, p_email: getSession()?.user?.email || null }); acct = true; };
   // Нижня панель закриває низ сторінки: поле з помилкою ставимо вище за неї, разом із її поясненням
   const toErr = id => setTimeout(() => { const el = document.getElementById(id); if (!el) return; el.focus({ preventScroll: true }); (el.closest('.ok') || el.closest('.fld')?.parentElement || el).scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
@@ -219,12 +234,13 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
     {show && !f.agree && <p class="err" role="alert" style="padding:0 4px 32px 42px">Поставте позначку: без згоди ми не можемо зберегти {stay || rent ? 'бронювання' : 'запис'}</p>}
     <PromoAgree f={f} put={put} />
     {!cls?.wait && <PayNote biz={biz} total={slot.total} parts={slot.parts} stay={!!stay} />}
+    {ask1 && <CardAsk card={biz.more.card} total={slot.total} cur={biz.currency} at={slot.at} book={rent} />}
     {(note || cls && !cls.wait && cancelNote(biz, slot, null, cls.course)) && <p class="note" style="margin-top:12px"><Icon n="clock" s={20} /><span>{note || cancelNote(biz, slot, null, cls.course)}</span></p>}
     {!stay && <Clock tz={biz.tz} at={slot.at} />}
     <input ref={trap} type="checkbox" name="confirm_all" tabIndex={-1} aria-hidden="true" style="position:absolute;left:-9999px;opacity:0" />
     <button type="submit" hidden />
   </form>
-  <div class="bar">{err && <p class="err" role="alert" style="padding:0 4px 12px;text-align:center">{err}</p>}<Btn id="send" class="full" onClick={send}>{cls?.wait ? 'Стати в чергу' : (stay || rent ? 'Забронювати' : 'Записатися') + (prepaySum(biz, slot.total) ? ' й сплатити' : '')}</Btn><p class="sm dim" style="margin-top:10px;text-align:center">{mailMust ? 'Надішлемо код на пошту, щоб підтвердити ' + (stay || rent ? 'бронювання' : 'запис') : prepaySum(biz, slot.total) && !cls?.wait ? 'Далі відкриється оплата' : stay && biz.more?.card ? 'Без реєстрації' : 'Без реєстрації й передоплати'}</p></div>
+  <div class="bar">{err && <p class="err" role="alert" style="padding:0 4px 12px;text-align:center">{err}</p>}<Btn id="send" class="full" onClick={send}>{cls?.wait ? 'Стати в чергу' : (stay || rent ? 'Забронювати' : 'Записатися') + (prepaySum(biz, slot.total) ? ' й сплатити' : '')}</Btn><p class="sm dim" style="margin-top:10px;text-align:center">{mailMust ? 'Надішлемо код на пошту, щоб підтвердити ' + (stay || rent ? 'бронювання' : 'запис') : prepaySum(biz, slot.total) && !cls?.wait ? 'Далі відкриється оплата' : stay && biz.more?.card ? 'Без реєстрації' : ask1 ? 'Без реєстрації. Картку для переказу покажемо після запису' : 'Без реєстрації й передоплати'}</p></div>
   {ask && <Verify mail={f.email.trim().toLowerCase()} onClose={() => setAsk(false)} onDone={async () => { await join(); setAsk(false); await send(); }} />}</>;
 }
 

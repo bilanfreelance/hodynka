@@ -33,7 +33,7 @@ let opened = null;
 export function useOpening(slug, biz) {
   useEffect(() => {
     if (EMBED || opened === slug || document.querySelector('.show')) return; opened = slug; const seen = store.get('hdk.seen.' + slug), me = cur = {};
-    const find = () => { const s = document.querySelector('.stp'), v = s?.querySelector('.stp-f svg'); if (v && box(v)) return [s, v, 4]; const h = document.querySelector('.hero:not(.sk)'); return h ? [h, h.querySelector(':scope>svg'), document.querySelector('.stp.led') ? 4 : 12] : document.querySelector('.stp,.none') ? [] : null; };
+    const find = () => { const s = document.querySelector('.stp'), v = s?.querySelector('.stp-f svg'); if (v && box(v)) return [s, v, 12 - v.querySelectorAll('.bud').length]; const h = document.querySelector('.hero:not(.sk)'); return h ? [h, h.querySelector(':scope>svg'), 12] : document.querySelector('.stp,.none') ? [] : null; };
     (async () => {
       if (seen || calm()) { await wait(350); if (find()) { cur = cur === me ? null : cur; return; } }
       if (cur !== me) return; up({ kind: 'open', clip: clip(), open: 0, spin: !calm(), text: false, cls: '', title: '', sub: '', skip: () => { me.skip = true; } }); const t0 = Date.now();

@@ -21,10 +21,11 @@ export const Title = ({ children, class: c, focus }) => { const r = useRef(); us
 export const petals = c => { const [a, z] = String(c).match(/\d+/g) || [1, 1]; return Math.round(a / z * 11); };
 export const Head = ({ back, label = 'Назад', title, count, focus }) => <header class={cx('hd', !back && 'solo')}>{back && <Round icon="back" label={label} onClick={back} />}<Title focus={focus}>{title}</Title>{count && <span class="sm dim cnt-f"><Lily size={26} disc open={petals(count)} />{count}</span>}<Call /></header>;
 
+let stood = 0;      // скільки пелюсток було на попередньому кроці: сторінка кроку малюється наново, а квітка має рости далі
 /** Квітка поступу: чотири пелюстки на крок. Жовта лишається блідою, поки не забронювали */
 export function StepLily({ n, of = 3, size = 84 }) {
-  const per = 12 / of, to = n >= of ? 11 : per * n, [open, set] = useState(calm() ? to : per * (n - 1)); useEffect(() => { const t = setTimeout(() => set(to), 140); return () => clearTimeout(t); }, [to]);
-  return <span class="stp-f" aria-hidden="true"><Lily size={size} open={open} front="var(--cfront,#fff)" core="var(--ccore,var(--lem))" /></span>;
+  const per = 12 / of, to = n >= of ? 11 : per * n, [from] = useState(calm() ? to : stood), [open, set] = useState(from); useEffect(() => { const t = setTimeout(() => { set(to); stood = to; }, 140); return () => clearTimeout(t); }, [to]);
+  return <span class="stp-f" aria-hidden="true"><Lily size={size} open={open} late={from} front="var(--cfront,#fff)" core="var(--ccore,var(--lem))" /></span>;
 }
 /** Шапка кроку: який це крок і що зробити. Однакова в «Подобово», «Погодинно» й послугах. big: поступ уже показує велика квітка ліворуч */
 export const Steps = ({ n, of = 3, title, sub, back, label = 'Назад', focus, big, hero }) => <header class={cx('stp', big && 'led')}><div class="grow"><div class="stp-t">{back && <Round icon="back" label={label} onClick={back} />}<p class="t2">{`Крок ${n} з ${of}`}</p>{n > 1 && <Call class={hero && 'only-m'} />}</div><Title class="stp-h" focus={focus}>{title}</Title>{sub && <p class="sm">{sub}</p>}</div><StepLily n={n} of={of} /></header>;
@@ -55,7 +56,7 @@ export const Hero = ({ pill, title, sub, foot, class: c, back, lily = {}, live, 
   <div class="txt" role={live ? 'status' : undefined}><h1 ref={h} class={cx('big', long && 'm')}>{title}</h1>{sub && <p class="sm" style="margin-top:12px;color:var(--ti2)">{sub}</p>}{foot && <div class="foot">{foot}</div>}</div>
 </section>; };
 
-export const BizHero = ({ biz, foot, off, open }) => <Hero title={biz.name} sub={place(biz)} pill={off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz, biz.more?.shut) || null} foot={foot} photo={isPhoto(biz.cover) && photoUrl(biz.cover)} extra={biz.logo && <BizLogo biz={biz} s={64} class="hl" />} lily={open ? { open } : {}} />;
+export const BizHero = ({ biz, foot, off }) => <Hero title={biz.name} sub={place(biz)} pill={off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz, biz.more?.shut) || null} foot={foot} photo={isPhoto(biz.cover) && photoUrl(biz.cover)} extra={biz.logo && <BizLogo biz={biz} s={64} class="hl" />} lily={{ grow: true }} />;
 export { BizInfo } from './contacts.jsx';
 
 /** Портфоліо: стрічка фото, натискання відкриває на весь екран */
@@ -90,9 +91,9 @@ export function StaffPick({ biz, list, team, who, onPick, dur }) {
 const status = (biz, sl, d, today, last) => { if (d < today || d > last) return { k: 'past', n: 0 }; const x = sl.day(d); if (x.list.length) return { k: 'free', n: x.list.length }; if (biz.hours && weekRows(biz.hours) && !(biz.hours[wd(d)] || []).length) return { k: 'off', n: 0 }; return { k: x.busy ? 'wait' : 'full', n: 0 }; };
 const WORD = { past: 'недоступно', off: 'вихідний', full: 'немає вільного часу', wait: 'завантажуємо' };
 
-export function Month({ biz, sl, today, last, near, sel, onPick }) {
+export function Month({ biz, sl, today, last, near, sel, onPick, one }) {
   const at = d => { const k = status(biz, sl, d, today, last).k; return k === 'free' || k === 'full' || k === 'off' || k === 'past' ? k : 'wait'; }, bad = [sel || near || today].map(d => sl.month(d.slice(0, 8) + '01')).find(c => c.e && !c.by);
-  return <><DayCal {...{ today, last, day: sel, at }} set={onPick} />{bad && <p class="err" role="alert" style="padding:8px 4px 0">{errVy(bad.e)}. <button type="button" class="lnk" onClick={sl.retry}>Спробувати ще</button></p>}</>;
+  return <><DayCal {...{ today, last, day: sel, at, one }} set={onPick} />{bad && <p class="err" role="alert" style="padding:8px 4px 0">{errVy(bad.e)}. <button type="button" class="lnk" onClick={sl.retry}>Спробувати ще</button></p>}</>;
 }
 function MonthSheet({ onClose, onPick, sel, near, sl, ...p }) {
   const [d, set] = useState(sel && sl.day(sel).list.length ? sel : near || null), n = d ? sl.day(d).list.length : 0;
@@ -111,7 +112,7 @@ export function TimePick({ biz, sl, today, last, day, setDay, slot, setSlot, nee
   if (cur && !(cur >= strip.current && diffDays(strip.current, cur) < 7)) strip.current = diffDays(today, cur) < 7 ? today : monday(cur);
   const x = cur ? sl.day(cur) : { list: [], busy: true }, inline = EMBED === 'inline';
   const after = cur && !x.busy && !x.list.length && !x.e ? sl.nearest(addDays(cur, 1)) : null, nf = after === null ? near : after;
-  const pick = d => { setDay(d); setSlot(null); if (wide) setTimeout(() => document.querySelector('.pick .dayh')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); };
+  const pick = d => { setDay(d); setSlot(null); };
   // Квиток на весь день: час один, тож обираємо лише день
   useEffect(() => { if (whole && x.list.length === 1 && slot?.at !== x.list[0].at) setSlot(x.list[0]); }, [whole, cur, x.list.length]);
   let k = 0;
@@ -123,7 +124,7 @@ export function TimePick({ biz, sl, today, last, day, setDay, slot, setSlot, nee
       {nf ? <Btn class="dark m" onClick={() => pick(nf)}>Наступний вільний день</Btn> : nf === undefined ? <Spin /> : others ? <Btn class="dark m" onClick={others}>Показати всіх майстрів</Btn> : change ? <Btn class="dark m" onClick={change}>Змінити послуги</Btn> : biz.phone && <a class="btn dark m" href={'tel:' + biz.phone}><Icon n="phone" s={20} />Подзвонити</a>}</div>}
     {cur && x.list.length > 0 && <Clock tz={biz.tz} at={(slot || x.list[0]).at} />}</>;
   const mp = { biz, sl, today, last, near };
-  if (wide) return <div class="pick"><Month {...mp} sel={cur} onPick={pick} /><div><div class="dayh" style="margin-bottom:0">{head}</div>{times}</div></div>;
+  if (wide) return <div class="pick"><Month {...mp} one sel={cur} onPick={pick} /><div><div class="dayh" style="margin-bottom:0">{head}</div>{times}</div></div>;
   return <div><div class="dayh">{head}<button type="button" class="chip" aria-haspopup={inline ? undefined : 'dialog'} aria-expanded={inline ? open : undefined} onClick={() => setOpen(!open)}><Icon n="calendar" s={20} />{inline && open ? 'Згорнути' : 'Весь місяць'}</button></div>
     {inline && open ? <div class="card" style="margin-bottom:8px"><Month {...mp} sel={cur} onPick={d => { pick(d); setOpen(false); }} /></div> : <div role="group" aria-label="День" class="days">{Array.from({ length: 7 }, (_, i) => { const d = addDays(strip.current, i), s = status(biz, sl, d, today, last), off = s.k === 'off' || s.k === 'past'; return <button type="button" key={d} disabled={off} aria-pressed={d === cur} class={cx(s.k === 'free' ? 'has' : s.k === 'off' ? 'off' : 'no')} aria-label={`${WDF[wd(d) - 1]}, ${dm(d)}${s.k === 'free' ? '' : ', ' + WORD[s.k]}`} onClick={() => pick(d)}><span class="xs">{WD[wd(d) - 1]}</span><span class="t1">{dayNum(d)}</span><span class="dot" /></button>; })}</div>}
     {times}{!inline && open && <MonthSheet {...mp} sel={cur} onPick={pick} onClose={() => setOpen(false)} />}</div>;

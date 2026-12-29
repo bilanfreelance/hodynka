@@ -3,9 +3,9 @@ import { useRef, useState } from 'preact/hooks'; import './daycal.css';
 import { Round, buzz, cx, toast } from '../shared/ui.jsx'; import { addDays, addMonths, dayNum, daysInMonth, full, money, monthTitle, wd, WD, WDF } from '../shared/dates.js'; import { useWide } from './parts.jsx';
 
 const month0 = d => d.slice(0, 8) + '01';
-/** Один день на два місяці. at(d) → 'free' | 'full' | 'wait'; price(d): найнижча ціна години */
-export function DayCal({ today, last, day, at, price, set, cur }) {
-  const side = useWide('(min-width:1240px)'), first = month0(today), end = month0(last), [m, setM] = useState(month0(day || today)), shown = m >= end ? [m] : [m, addMonths(m, 1)], two = shown.length > 1, was = useRef(day), title = x => `${monthTitle(x)} ${x.slice(0, 4)}`, busy = shown.some(x => at(x < today ? today : x) === 'wait');
+/** Один день на два місяці (one: на один, коли поруч стоять години). at(d) → 'free' | 'full' | 'wait'; price(d): найнижча ціна години */
+export function DayCal({ today, last, day, at, price, set, cur, one }) {
+  const side = useWide('(min-width:1240px)'), first = month0(today), end = month0(last), [m, setM] = useState(month0(day || today)), shown = one || m >= end ? [m] : [m, addMonths(m, 1)], two = shown.length > 1, was = useRef(day), title = x => `${monthTitle(x)} ${x.slice(0, 4)}`, busy = shown.some(x => at(x < today ? today : x) === 'wait');
   // День обрали деінде («найближчий вільний»): показуємо його місяць
   if (day && day !== was.current) { was.current = day; if (!shown.includes(month0(day))) setM(month0(day)); }
   const cell = d => { const no = d < today || d > last, k = no ? 'past' : at(d), p = k === 'free' && price?.(d); return <div role="gridcell" class={cx('sc', d === day && 's e')} key={d} aria-selected={d === day}><button type="button" aria-disabled={k !== 'free' || undefined} class={cx(d === day && 'on', (k === 'past' || k === 'off') && 'past', k === 'full' && 'no', k === 'free' && 'free', wd(d) > 5 && 'we', d === today && 'now')} aria-label={`${full(d)}, ${k === 'free' ? p ? `вільно, від ${money(p, cur)} за годину` : 'вільно' : k === 'full' ? 'немає вільного часу' : k === 'wait' ? 'завантажуємо' : 'недоступно'}`} onClick={() => k === 'free' ? set(d) : k === 'full' && (buzz('no'), toast('Цього дня вільного часу немає'))}><b>{dayNum(d)}</b><small>{p ? p.toLocaleString('uk-UA') : ''}</small></button></div>; };

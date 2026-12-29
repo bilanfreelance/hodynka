@@ -75,9 +75,10 @@ export function useLoad(load, deps) {
 // ---------- лілія та логотип ----------
 const petal = (l, w) => `M0 0C${w * .55} ${-l * .16} ${w} ${-l * .52} 0 ${-l}C${-w} ${-l * .52} ${-w * .55} ${-l * .16} 0 0Z`, P12 = Array.from({ length: 12 }, (_, i) => i);
 /** Квітка з пелюсток логотипа: дванадцять годин, одна жовта. check: галочка всередині; bloom: розкрити один раз; disc: на ліловому колі, як сам логотип;
- *  open: скільки пелюсток уже розкрито (жовта розкривається останньою) */
-export const Lily = ({ size = 320, front = '#fff', core = 'var(--lem)', turn = 0, check, bloom, disc, open = 12, ...p }) => <svg aria-hidden="true" class={cx('lily', bloom && 'bloom')} width={size} height={size} viewBox="-100 -100 200 200" {...p}>
-  {disc && <circle r="100" fill="#6D50E0" />}<g transform={disc ? 'scale(.88)' : undefined}>{P12.map(i => { const k = (i + 9) % 12; return <g key={i} transform={`rotate(${turn + i * 30})`}><path class={cx('pt', k >= open && 'bud')} d={petal(56, 25)} fill={i === 2 ? core : front} style={{ animationDelay: k * 35 + 'ms' }} /></g>; })}</g>
+ *  open: скільки пелюсток уже розкрито (жовта розкривається останньою);
+ *  grow: виростають одна за одною за годинниковою стрілкою; late: з якого числа до open змінюємо, тоді пелюстки рухаються по черзі */
+export const Lily = ({ size = 320, front = '#fff', core = 'var(--lem)', turn = 0, check, bloom, grow, late, disc, open = 12, ...p }) => <svg aria-hidden="true" class={cx('lily', bloom && 'bloom', grow && 'grow')} width={size} height={size} viewBox="-100 -100 200 200" {...p}>
+  {disc && <circle r="100" fill="#6D50E0" />}<g transform={disc ? 'scale(.88)' : undefined}>{P12.map(i => { const k = (i + 9) % 12; return <g key={i} transform={`rotate(${turn + i * 30})`}><path class={cx('pt', k >= open && 'bud')} d={petal(56, 25)} fill={i === 2 ? core : front} style={{ animationDelay: k * (grow ? 60 : 35) + 'ms', transitionDelay: late != null && late !== open ? Math.max(0, open > late ? k - late : late - 1 - k) * 70 + 'ms' : undefined }} /></g>; })}</g>
   {check && <><circle r="27" fill="var(--lem)" /><path d="M-11 1-3.5 8.5 11.5-8" fill="none" stroke="#1F1D26" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="32" style="animation:h-draw .35s .5s var(--ez) backwards" /></>}
 </svg>;
 export const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;

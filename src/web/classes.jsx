@@ -2,7 +2,7 @@
 import './classes.css'; import { useEffect, useState } from 'preact/hooks';
 import { Btn, Icon, Round, Sheet, Skeleton, cx, toast } from '../shared/ui.jsx'; import { coverClass, isPhoto } from '../shared/photo.jsx';
 import { addDays, cnt, dm, dur as len, full, money, nowIn, toUtc, WDF, wd } from '../shared/dates.js';
-import { EMBED, call, errVy, onDay, saved, tell } from './lib.js'; import { BizHero, Head, Steps } from './parts.jsx'; import { Row, Sum$, SumBox } from './lines.jsx'; import { thumbUrl } from '../shared/config.js'; import { About, Contacts, Mine, settle, useContacts } from './book.jsx'; import { Done } from './visit.jsx'; import { useFriend, useHints } from './extra/plus.jsx';
+import { EMBED, call, errVy, onDay, saved, tell } from './lib.js'; import { BizHero, Head, Steps } from './parts.jsx'; import { Row, Sum$, SumBox } from './lines.jsx'; import { thumbUrl } from '../shared/config.js'; import { AboutBar, MyLink, Contacts, Mine, settle, useContacts } from './book.jsx'; import { Done } from './visit.jsx'; import { useFriend, useHints } from './extra/plus.jsx';
 
 export const seatsT = n => cnt(n, 'місце', 'місця', 'місць');
 export const hasClasses = biz => !!(biz.classes?.sessions.length || biz.classes?.courses.length);
@@ -24,14 +24,15 @@ export function ClassList({ biz, open, only, now = nowIn(biz.tz) }) {
 
 /** Окрема сторінка розкладу (заклад, де є й оренда) */
 export function ClassPage({ biz, slug, off, reload, back }) {
-  const [x, open] = useClass(), big = !isPhoto(biz.cover); if (x) return <ClassFlow {...{ biz, slug, reload }} x={x} close={() => open(null)} />;
-  return <div class={cx('lay s1', big && 'st1', coverClass(biz.cover))}><div class="side"><BizHero biz={biz} off={off} open={big && 6} /></div><div class="main"><div class="body first"><Mine slug={slug} /><Steps n={1} of={2} big={big} back={back} title="Оберіть заняття" /><ClassList biz={biz} open={open} /><About biz={biz} /></div></div></div>;
+  const [x, open] = useClass(biz), big = !isPhoto(biz.cover); if (x) return <ClassFlow {...{ biz, slug, reload }} x={x} close={() => open(null)} />;
+  return <div class={cx('lay s1', big && 'st1', coverClass(biz.cover))}><div class="side"><BizHero biz={biz} off={off} /></div><div class="main"><div class="body first"><Mine slug={slug} /><AboutBar biz={biz} /><Steps n={1} of={2} big={big} back={back} title="Оберіть заняття" sub="Торкніться заняття, на яке хочете піти" /><ClassList biz={biz} open={open} /><MyLink /></div></div></div>;
 }
 /** Відкрите заняття живе в історії браузера: «Назад» повертає до розкладу */
-export function useClass() {
-  const [x, set] = useState(null);
+export function useClass(biz) {
+  // Оновили сторінку на кроці з контактами: заняття лишається відкритим
+  const [x, set] = useState(() => { const id = !EMBED && !location.hash && history.state?.cls, s = id && biz.classes?.sessions.find(y => y.id === id), c = id && biz.classes?.courses.find(y => y.id === id); return s ? { s } : c ? { c } : null; });
   useEffect(() => { const f = () => !location.hash && !history.state?.cls && set(null); window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f); }, []);
-  return [x, v => { if (v) { if (!EMBED) history.pushState({ ...history.state, cls: 1 }, ''); set(v); window.scrollTo(0, 0); tell('step'); } else if (!EMBED && history.state?.cls) history.back(); else set(null); }];
+  return [x, v => { if (v) { if (!EMBED) history.pushState({ ...history.state, cls: (v.s || v.c).id }, ''); set(v); window.scrollTo(0, 0); tell('step'); } else if (!EMBED && history.state?.cls) history.back(); else set(null); }];
 }
 
 export function ClassFlow({ biz, slug, reload, x, close }) {

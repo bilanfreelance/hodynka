@@ -1,0 +1,2 @@
+.su-rs{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;margin:-8px 0 8px}.su-rs .quiet{padding:0 10px}.su-rs.on{gap:8px;margin:0 0 12px;padding:10px 10px 10px 16px;border-radius:20px;background:var(--lem);color:var(--ti)}
+.ab-r{display:flex;gap:8px;flex-wrap:wrap}.ab-r .chip{height:44px;padding:0 14px;box-shadow:inset 0 0 0 1.5px var(--line)}.main .body>.ab-r{margin:12px 0}@media(min-width:900px){.main .body>.ab-r{margin-top:0}}
