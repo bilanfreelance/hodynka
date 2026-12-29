@@ -1,4 +1,4 @@
-import { build } from 'esbuild'; import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { dirname, relative, resolve } from 'node:path';
+import { build } from 'esbuild'; import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync, rmSync, cpSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { dirname, relative, resolve } from 'node:path';
 const OUT = process.env.OUT; // своя папка для перевірок: android/assets тоді не чіпаємо
 const F = { cyrillic: 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116', 'cyrillic-ext': 'U+0460-052F,U+20B4', 'latin-ext': 'U+0100-02BA,U+20A0-20AB,U+20AD-20B3,U+20B5-20C0', latin: 'U+0000-00FF,U+02BB-02BC,U+2000-206F,U+20AC,U+2122,U+2212' };
 const font = Object.entries(F).map(([k, r]) => `@font-face{font-family:Mulish;font-weight:200 1000;font-display:swap;src:url(data:font/woff2;base64,${readFileSync(`src/shared/fonts/mulish-${k}-wght-normal.woff2`, 'base64')}) format('woff2');unicode-range:${r}}`).join('');
@@ -13,7 +13,7 @@ const HOST = /^(preact(\/.*)?|\.\.\/(?!stay\/|\.\.\/shared\/territory).*|\.\/(ui
 async function stay() {
   const need = {}, key = (from, dir) => from.startsWith('.') ? relative('src', resolve(dir, from)) : from;
   const put = (k, n) => { (need[k] ||= new Set()).add(n); };
-  const files = [...readdirSync('src/web/stay').filter(f => f.endsWith('.jsx') && f !== 'load.jsx').map(f => 'src/web/stay/' + f), 'src/shared/territory.jsx', 'src/shared/territory-live.js', 'src/shared/territory-view.js', 'src/shared/territory-spread.js', 'src/shared/territory-groups.js', 'src/shared/territory-geo.js', 'src/shared/territory-styles.js'];
+  const files = [...readdirSync('src/web/stay').filter(f => f.endsWith('.jsx') && f !== 'load.jsx').map(f => 'src/web/stay/' + f), 'src/shared/territory.jsx', 'src/shared/territory-live.js', 'src/shared/territory-view.js', 'src/shared/territory-spread.js', 'src/shared/territory-groups.js', 'src/shared/territory-geo.js', 'src/shared/territory-styles.js', 'src/shared/territory-real.js'];
   ['jsx', 'jsxs', 'Fragment'].forEach(n => put('preact/jsx-runtime', n));
   for (const f of files) for (const [, names, from] of readFileSync(f, 'utf8').matchAll(/(?:import|export)\s*\{([^}]*)\}\s*from\s*'([^']+)'/g)) if (HOST.test(from)) names.split(',').map(x => x.trim().split(' as ')[0]).filter(Boolean).forEach(n => put(key(from, dirname(f)), n));
   const plug = { name: 'host', setup(b) {
@@ -43,4 +43,5 @@ for (const f of readdirSync(D)) if (/^stay-\w+\.js$/.test(f)) rmSync(`${D}/${f}`
 const part = await stay(); writeFileSync(`${D}/${part.name}`, part.js); part.en = put(['src/web/en.json'], [D]); console.log('оренда', Math.round(part.js.length / 1024) + ' KB js');
 await page('web', 'Онлайн-запис', [`${D}/index.html`], '', part);
 if (existsSync('src/web/widget.js')) { await build({ entryPoints: ['src/web/widget.js'], bundle: true, minify: true, outfile: `${D}/widget.js`, target: ['es2017'] }); }
+cpSync('src/web/real', `${D}/real`, { recursive: true }); // картинки місцевості для реалістичної карти
 writeFileSync(`${D}/.nojekyll`, '');

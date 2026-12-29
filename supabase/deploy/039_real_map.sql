@@ -1,0 +1,1 @@
+select internal.patch('internal.territory(uuid, jsonb)', $p$'paper', 'above', 'evening')$p$, $p$'paper', 'above', 'evening', 'r-summer', 'r-autumn', 'r-winter', 'r-sunset', 'r-evening', 'r-mist')$p$);
