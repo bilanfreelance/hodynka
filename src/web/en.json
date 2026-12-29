@@ -2042,5 +2042,7 @@
 "Гостям, які тут живуть, {}/год": "{}/h for guests staying here",
 "Години: {}": "Hours: {}",
 "Додати ще на цей день": "Add more for this day",
-"Фото: {}, {}": "Photo: {}, {}"
+"Фото: {}, {}": "Photo: {}, {}",
+"Тут бронюють щонайменше {}, а далі вже зайнято. Оберіть інший день приїзду":"The minimum stay here is {}, and the following nights are taken. Choose another check-in day",
+"У ці дні бронюють щонайменше {}, тому виїзд {}":"The minimum stay on these days is {}, so check-out is {}"
 }
