@@ -238,7 +238,7 @@ function usePhotos(a, list, set, setBusy) {
   useEffect(() => () => { if (!done.current && added.current.length) files.drop(added.current).catch(() => {}); }, []);
   const add = async fs => {
     const left = 5 - now.current.length, l = fs.slice(0, left); let bad = 0; if (fs.length > left) toast(`Можна ще ${left}, решту пропустимо`); setBusy('photo');
-    try { for (let i = 0; i < l.length; i++) { live.current && setStep([i + 1, l.length]); try { const path = fresh(biz, 'unit'); await files.put(path, await shrink(l[i], 'unit')); if (!live.current) { files.drop([path]).catch(() => {}); return; } added.current.push(path); now.current = [...now.current, path]; set(now.current); } catch (e) { if (e.message === 'BAD_IMAGE') { bad++; continue; } throw e; } } if (bad) oops(new ApiError('BAD_IMAGE')); }
+    try { for (let i = 0; i < l.length; i++) { live.current && setStep([i + 1, l.length]); try { const path = fresh(biz, 'unit'); await files.put(path, await shrink(l[i], 'unit')); await files.put(path.replace('/unit-', '/mini-'), await shrink(l[i], 'mini')).catch(() => {}); if (!live.current) { files.drop([path]).catch(() => {}); return; } added.current.push(path); now.current = [...now.current, path]; set(now.current); } catch (e) { if (e.message === 'BAD_IMAGE') { bad++; continue; } throw e; } } if (bad) oops(new ApiError('BAD_IMAGE')); }
     catch (e) { oops(e); } finally { if (live.current) { setStep(null); setBusy(''); } }
   };
   const [input, pick] = usePick(add, true);

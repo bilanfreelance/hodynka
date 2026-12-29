@@ -122,6 +122,15 @@ create function internal.pub_season(p_business uuid) returns jsonb language sql 
     where s.business_id = b.id and s.to_d >= current_date - 1 and num_nonnulls(s.price, s.percent) > 0)) from public.businesses b where b.id = p_business $$;
 select internal.patch('public.get_public_business(text)', $p$|| internal.pub_more(b);$p$, $p$|| internal.pub_more(b) || coalesce(internal.pub_season(b), '{}');$p$);
 
+-- ---------- лапки в назвах ----------
+create function internal.quotes() returns trigger language plpgsql as $$ begin if new.name like '%"%"%' then new.name := regexp_replace(new.name, '"([^"]+)"', '«\1»', 'g'); end if; return new; end $$;
+create trigger quotes before insert or update of name on public.businesses for each row execute function internal.quotes();
+create trigger quotes before insert or update of name on public.units for each row execute function internal.quotes();
+create trigger quotes before insert or update of name on public.services for each row execute function internal.quotes();
+update public.businesses set name = name where name like '%"%"%';
+update public.units set name = name where name like '%"%"%';
+update public.services set name = name where name like '%"%"%';
+
 -- ---------- поломки й догляд ----------
 create table internal.snags (id uuid primary key default gen_random_uuid(), business_id uuid not null references public.businesses on delete cascade, unit_id uuid, visit_id uuid, text text not null, photo text, who text, guest boolean not null default false, at timestamptz not null default clock_timestamp(), done_at timestamptz);
 create index snags_open on internal.snags (business_id, at desc);
@@ -178,8 +187,9 @@ begin
   perform internal.tell_kind(v.business_id, 'info', null, s.unit_id, 'bell', 'Гість просить допомоги: ' || n, t, 'care');
   return jsonb_build_object('ok', true);
 end $$;
-select internal.patch('internal.may_add_photo(text)', '(cover|logo|work|face|unit|map)', '(cover|logo|work|face|unit|map|snag)');
+select internal.patch('internal.may_add_photo(text)', '(cover|logo|work|face|unit|map)', '(cover|logo|work|face|unit|mini|map|snag)');
 select internal.patch('internal.may_add_photo(text)', $p$when 'face' then 60$p$, $p$when 'face' then 60 when 'snag' then 60$p$);
+select internal.patch('internal.may_add_photo(text)', $p$case k when 'work'$p$, $p$case case k when 'mini' then 'unit' else k end when 'work'$p$);
 select internal.patch('internal.my_photo(text)', $p$(m.role in ('owner', 'admin') or$p$, $p$(m.role in ('owner', 'admin') or split_part(p_name, '/', 2) like 'snag-%' and (m.role = 'receptionist' or m.cleaner) or$p$);
 
 -- ---------- щоденні копії ----------
@@ -251,7 +261,7 @@ do $$ declare f record; begin
     execute format('revoke all on function %s from public, anon, authenticated', f.s); execute format('grant execute on function %s to authenticated, service_role', f.s);
     if f.n = 'guest_snag' then execute format('grant execute on function %s to anon', f.s); end if;
   end loop;
-  for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'internal'::regnamespace and p.proname in ('pays', 'part_settle', 'income', 'pub_season', 'copy_of', 'copy_all') loop
+  for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'internal'::regnamespace and p.proname in ('pays', 'part_settle', 'income', 'pub_season', 'copy_of', 'copy_all', 'quotes') loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.s);
   end loop;
 end $$;
