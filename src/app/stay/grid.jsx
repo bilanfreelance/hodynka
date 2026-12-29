@@ -14,11 +14,11 @@ export function Places({ s, set }) {
   const nm = wide ? 168 : W > 600 ? 132 : 78, cw = Math.max(44, wide ? Math.min(64, Math.floor((W - nm) / 21)) : W > 600 ? 52 : Math.floor((W - nm) / 6.4)), X = x => diffDays(from, x) * cw;
   // Гортання: на місце, де були; коли підвантажився інший місяць, той самий день лишається під пальцем
   useLayoutEffect(() => { if (!W || !d) return; const b = box.current; b.scrollLeft = X(at.current.date) + at.current.by; if (s.scroll && !at.current.top) { at.current.top = 1; b.scrollTop = s.scroll[0]; } }, [from, cw, W > 0, !!d]);
-  const scrolled = () => { const b = box.current, i = Math.floor((b.scrollLeft + 2) / cw), day = addDays(from, i); at.current.date = day; at.current.by = b.scrollLeft - i * cw; const m = addDays(day, 3); if (m.slice(0, 7) !== mon.slice(0, 7)) setMon(m); mem.cal = { ...mem.cal, ...s, date: day, move: 0, scroll: [b.scrollTop, 0] };
+  const scrolled = () => { const b = box.current, i = Math.floor((b.scrollLeft + 2) / cw), day = addDays(from, i); at.current.date = day; at.current.by = b.scrollLeft - i * cw; const m = addDays(day, 1); if (m.slice(0, 7) !== mon.slice(0, 7)) setMon(m); mem.cal = { ...mem.cal, ...s, date: day, move: 0, scroll: [b.scrollTop, 0] };
     clearTimeout(at.current.t); at.current.t = setTimeout(() => { const l = b.scrollLeft; if (b.scrollWidth > b.clientWidth && (l < cw * 2 || l > b.scrollWidth - b.clientWidth - cw * 2)) jump(day, true); }, 140); };
   useEffect(() => () => clearTimeout(at.current.t), []);
   /** Показати день: сусідній гортаємо плавно, далекий підвантажує свій місяць */
-  const jump = (day, keep) => { const b = box.current; if (!keep) { at.current.date = day; at.current.by = 0; } setMon(addDays(day, 3)); if (day.slice(0, 7) !== s.date.slice(0, 7)) return set({ date: day }); if (!keep) b.scrollTo({ left: X(day), behavior: 'smooth' }); };
+  const jump = (day, keep) => { const b = box.current; if (!keep) { at.current.date = day; at.current.by = 0; } setMon(addDays(day, 1)); if (day.slice(0, 7) !== s.date.slice(0, 7)) return set({ date: day }); if (!keep) b.scrollTo({ left: X(day), behavior: 'smooth' }); };
   const step = n => { const m = addMonths(mon, n); jump(m === today.slice(0, 7) + '-01' ? addDays(today, wide ? -2 : 0) : m); };
   // Що зараз бронюють: на компʼютері це форма праворуч, на телефоні вибір живе тут, поки не натиснуть «Далі»
   const form = wide && stack.some(x => x.name === 'new'), [mine, setMine] = useState(null), ghost = form ? mem.stay?.unit_id && mem.stay.date ? mem.stay : null : mine, hot = form ? mem.hour : null;

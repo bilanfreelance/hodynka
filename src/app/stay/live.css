@@ -21,3 +21,4 @@
 .lv-new{display:flex;flex-wrap:wrap;gap:8px}.lv-new h3{flex:1 0 100%;padding-bottom:0}.lv-new .btn{flex:1 1 0;padding:0 12px;box-shadow:inset 0 0 0 1px var(--line)}
 .lv-more{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.lv-more button{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 11px;border-radius:99px;font-size:14px;font-weight:600;color:var(--ink2);background:var(--mut)}@media(hover:hover) and (pointer:fine){.lv-more button:hover{color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--vio)}}
 .lv-cal .cday-h{padding-bottom:10px;border-bottom:1px solid var(--line)}
+@media(max-width:480px){.lv-b>.btn{flex:1 1 0;min-width:0;padding:0 10px;gap:6px;font-size:14px;white-space:nowrap}}@media(max-width:380px){.sy-ks .sy-k{gap:4px;padding:8px 4px}.sy-ks .sy-k .av{width:28px;height:28px}.sy-ks .sy-k small{font-size:11px}}
