@@ -30,5 +30,20 @@ export default async t => {
     let e; await slots([it(0, man)]).catch(x => { e = x; }); ok(e, 'номер людини лише від 1');
     const big = [1, 2, 3].flatMap(g => [man, bro, bro].map((x, i) => it(g, x, g + i > 1 ? P : {}))), t0 = Date.now(); await rpc(null, 'get_free_slots', { p_business_id: B, p_items: big, p_from: today, p_to: add(today, 40) }); const ms = Date.now() - t0; console.log('  троє по три послуги, 40 днів, марно:', ms, 'мс'); 
     const big2 = [1, 2].flatMap(g => [man, bro, bro, man, bro].map((x, i) => it(g, x, g + i > 1 ? P : {}))), t1 = Date.now(); await rpc(null, 'get_free_slots', { p_business_id: B, p_items: big2, p_from: today, p_to: add(today, 40) }); console.log('  двоє по пʼять:', Date.now() - t1, 'мс');
+    // троє людей, двоє майстрів: третю беруть, щойно хтось звільниться
+    const W = { parallel: true, wait: true }, off = x => x.map(i => [i.from, i.to]), plan = (items, s) => rpc(null, 'crew_plan', { p_business_id: B, p_items: items, p_start: s.starts_at }), fixed = (items, p) => items.map(({ wait, ...i }, n) => ({ ...i, ...(wait && p[n].from ? { shift: p[n].from } : {}) }));
+    const d3 = add(today, 12), tri = [it(1, man), it(2, man, W), it(3, man, W)], ws = await slots(tri, { p_from: d3, p_to: d3 }), w = ws[0], wp = await plan(tri, w);
+    eq([mins(w), off(wp)], [120, [[0, 60], [0, 60], [60, 120]]], 'двоє одразу, третя після них');
+    const wb = await book(fixed(tri, wp), w), look = async v => (await rpc(null, 'get_booking', { p_visit_id: v.visit_id, p_token: v.manage_token })), rel = v => v.items.map(i => (Date.parse(i.starts_at) - Math.min(...v.items.map(x => Date.parse(x.starts_at)))) / 6e4); eq(rel(await look(wb)), [0, 0, 60], 'записано рівно так, як показали');
+    const mix3 = [it(1, man), it(1, bro, P), it(2, bro, W), it(3, bro, W), it(3, man, P)], x3 = (await slots(mix3, { p_from: d3, p_to: d3 })).at(-1); eq([mins(x3), off(await plan(mix3, x3))], [120, [[0, 60], [60, 90], [0, 30], [30, 60], [60, 120]]], 'різні послуги: третя йде до того, хто звільнився раніше');
+    const p3 = [it(1, ped), it(2, ped, W), it(3, man, W)], y3 = (await slots(p3, { p_from: add(d3, 1), p_to: add(d3, 1) }))[0]; eq(off(await plan(p3, y3)), [[0, 90], [90, 180], [0, 60]], 'чекає той, чий майстер зайнятий, а не обовʼязково третій');
+    e = null; await plan(tri, { starts_at: new Date(Date.parse(w.starts_at)).toISOString() }).catch(x => { e = x; }); ok(e, 'зайнятий час плану не дає');
+    const mvw = async (v, d) => { const l = await rpc(null, 'get_free_slots', { p_business_id: B, p_items: [], p_from: d, p_to: d, p_visit_id: v.visit_id, p_token: v.manage_token }); await rpc(null, 'reschedule_booking', { p_visit_id: v.visit_id, p_token: v.manage_token, p_new_start: l[0].starts_at }); return rel(await look(v)); };
+    eq(await mvw(wb, add(d3, 2)), [0, 0, 60], 'після перенесення третя так само пізніше');
+    const drop = async (v, n) => rpc(null, 'visit_drop_item', { p_visit_id: v.visit_id, p_item_id: (await look(v)).items[n].item_id, p_token: v.manage_token });
+    const pb = await book(fixed(p3, await plan(p3, y3)), y3); await drop(pb, 0); eq(rel(await look(pb)), [90, 0], 'першу прибрали: решта на своєму часі'); eq((await mvw(pb, add(d3, 3))).length, 2, 'і запис можна перенести');
+    await drop(wb, 0); eq(await mvw(wb, add(d3, 4)), [0, 60], 'першу прибрали: третя лишається після другої');
+    const big3 = [1, 2, 3].flatMap(g => [man, bro, bro].map((x, i) => it(g, x, i ? P : g > 1 ? W : {}))), t2 = Date.now(), b3 = await rpc(null, 'get_free_slots', { p_business_id: B, p_items: big3, p_from: today, p_to: add(today, 30) }); console.log('  троє по три послуги, третя після:', Date.now() - t2, 'мс,', b3.length, 'годин');
+    const big4 = [1, 2, 3].flatMap(g => [man, ped, bro].map((x, i) => it(g, x, i ? P : g > 1 ? W : {}))), t3 = Date.now(), b4 = await rpc(null, 'get_free_slots', { p_business_id: B, p_items: big4, p_from: today, p_to: add(today, 30) }); console.log('  те саме, з послугою лише в одного майстра:', Date.now() - t3, 'мс,', b4.length, 'годин');
   });
 };
