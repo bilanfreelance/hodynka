@@ -2087,5 +2087,18 @@
 "Що змінити?":"What would you like to change?",
 "Залишити як є":"Leave as is",
 "Лише {}":"Only {}",
-"Кухня вже не приймає замовлення на цей час":"The kitchen no longer takes orders for this time"
+"Кухня вже не приймає замовлення на цей час":"The kitchen no longer takes orders for this time",
+"З ночівлею":"Overnight stay",
+"На кілька годин":"For a few hours",
+"без ночівлі":"no overnight",
+"{}: додано до проживання{}":"{}: added to your stay{}",
+". {}: оберіть у картці житла":". {}: choose in the place card",
+"час не обрано":"no time chosen",
+"Разом із проживанням це не беруть. Забронюйте окремо, після цього бронювання.":"This cannot be added to a stay. Book it separately after this booking.",
+"Не потрапляє у ваші дати, {}, тож у суму не входить.":"Outside your dates, {}, so it is not in the total.",
+"Оберіть час, і додамо до проживання.":"Choose a time and we will add it to your stay.",
+"Інший час":"Another time",
+"Уже обрано на кілька годин. Додамо сюди, щойно оберете дати й житло.":"Already chosen by the hour. We will add it here once you pick dates and a place.",
+"лише з ночівлею":"overnight only",
+"лише на години":"by the hour only"
 }
