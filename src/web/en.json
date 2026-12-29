@@ -1914,5 +1914,16 @@
 "Порахували за найнижчою ціною. Якщо оберете дорожчий день, доплатите різницю.":"Counted at the lowest price. If you pick a pricier day, you pay the difference.",
 "Що раніше оберете, то більший вибір. За невикористані години гроші не повертають.":"The sooner you pick, the more choice. Unused hours are not refunded.",
 "для всіх гостей":"for all guests",
-"Час ще не обрано. Оберіть, поки є вільний":"Time not set yet. Pick it while there is free time"
+"Час ще не обрано. Оберіть, поки є вільний":"Time not set yet. Pick it while there is free time",
+"Контакти й графік":"Contacts and hours",
+"Відгуки {}":"Reviews {}",
+"Вигідні пакети":"Packages",
+"Дати: {}":"Dates: {}",
+"Оберіть дати, і тут зʼявиться, що можна додати: {}.":"Choose your dates and the available extras will appear here: {}.",
+"Тепер оберіть на карті, де житимете":"Now choose on the map where you will stay",
+"Найбільше тут уміщується {}. Вас більше? Візьміть кілька: забронюєте разом.":"This fits {} at most. More of you? Take several: you book them together.",
+"Правила й умови":"Rules and terms",
+"Назад, щоб змінити":"Back to make changes",
+"Час узгодите на місці.":"You agree the time on site.",
+"Сума":"Total"
 }

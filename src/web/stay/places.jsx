@@ -19,7 +19,7 @@ export const notNow = (u, mode) => u.access === 'free' ? '' : mode === 'hour' ? 
 const satText = (sats, cur) => { const w = [...new Set(sats.map(s => WORD[s.kind] || s.name))], p = sats.map(s => shortIn(s, null, cur)); return !sats.length ? '' : p.every(x => x === 'у ціні') ? `${w.join(', ')} у ціні` : sats.length === 1 ? `${w[0]} ${p[0]}` : '+ ' + w.join(', '); };
 /** Карта території. Номери готелю живуть у своїй будівлі: торкнулися, і видно всі номери з цінами й датами */
 /** Компʼютер: після дотику на карті праворуч одразу видно початок того, що обрали. mode='hour': рядок сауни чи альтанки в списку */
-const spotOf = (u, mode) => mode === 'hour' ? document.getElementById('s-' + u.service_id) : document.querySelector('.st1 .main .tm-c') || document.getElementById('u-' + u.id);
+const spotOf = (u, mode) => mode === 'hour' ? document.getElementById('s-' + u.service_id) : document.querySelector('.st1 .main [data-go]') || document.querySelector('.st1 .main .tm-c') || document.getElementById('u-' + u.id);
 const showPicked = (u, mode) => matchMedia('(min-width:900px)').matches && setTimeout(() => { if (!document.querySelector('.sheet')) spotOf(u, mode)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }, 80);
 /** Обране прокрутили геть: дотик повертає до нього, а не знімає вибір */
 const away = (u, mode) => { const e = matchMedia('(min-width:900px)').matches && spotOf(u, mode), b = e && e.getBoundingClientRect(); return !!b && (b.top < -40 || b.top > innerHeight - 200); };

@@ -33,9 +33,9 @@ export const asks = a => !!a.meal || a.max_qty > 1 || !!a.piece;
 export const goodNote = (a, v, guests, from, to, w) => { if (!v) return ''; if (a.meal) { const n = from && to ? mealBy(mealDays(a, from, to, w).filter(x => mealOpen(a, x.d, w.now)), v, guests).reduce((s, x) => s + x.n, 0) : 0; return n ? portions(n) : 'на всі дні'; } return a.piece ? pieces(v, a.piece) : v > 1 ? `${v} шт.` : ''; };
 
 /** goods: додаткові послуги, hours: платне погодинне. rows: що передати рядкам із часом. few: на телефоні спершу лише стільки */
-export function Extras({ biz, u, goods, hours, hrs, adds, set, add, rows, inPack = [], guests, from, to, w, few = 0, title = 'Можна додати за доплату', sub }) {
+export function Extras({ biz, u, goods, hours, hrs, adds, set, add, rows, inPack = [], guests, from, to, w, few = 0, fold, title = 'Можна додати за доплату', sub }) {
   const [all, more] = useState(false), [open, setOpen] = useState(null), cur = biz.currency, mine = hours.filter(h => isOwn(h, u) || hrs.some(x => x.unit_id === h.id)), rest = hours.filter(h => !mine.includes(h));
-  const near = mine.filter(h => isOwn(h, u)), got = mine.filter(h => !near.includes(h)), all4 = [...got, ...rest], l = goods.map(a => ({ a, id: a.id, on: !!adds[a.id] })), hide = few > 0 && !all && l.length > few + 1, shown = hide ? [...l.filter(x => x.on), ...l.filter(x => !x.on)].slice(0, Math.max(few, l.filter(x => x.on).length)) : l;
+  const near = mine.filter(h => isOwn(h, u)), got = mine.filter(h => !near.includes(h)), all4 = [...got, ...rest], l = goods.map(a => ({ a, id: a.id, on: !!adds[a.id] })), idle = l.filter(x => !x.on).length, hide = !all && (fold ? idle > 1 : few > 0 && l.length > few + 1), shown = hide ? [...l.filter(x => x.on), ...l.filter(x => !x.on)].slice(0, Math.max(fold ? 0 : few, l.length - idle)) : l;
   if (!l.length && !hours.length) return null;
   const put = (a, v) => set({ ...adds, [a.id]: v || 0 }), tap = a => !asks(a) ? put(a, adds[a.id] ? 0 : 1) : a.meal && !(from && to) ? put(a, adds[a.id] ? 0 : {}) : setOpen(a);
   return <section class="adt-s" aria-label={title}><h3 class="t1">{title}</h3>{sub && <p class="sm dim">{sub}</p>}

@@ -65,26 +65,8 @@ export function HourSheet({ biz, h: unit, svc, w, picks, taken = [], left = 0, a
   </Sheet>;
 }
 
-export function Place({ biz, u, st, w, flip, q, now, note, fields, near, set, setPets, openHour, openSvc, svc, all, tell, tabs, more }) {
-  const cur = biz.currency, r = q.d, n = diffDays(st.from, st.to), packs = (biz.packages || []).filter(k => k.kind !== 'hour' && (!k.unit_ids.length || k.unit_ids.includes(u.id))), goods = goodsOf(biz, u), [own, inc0, hours] = split(biz, u), inc = inc0.filter(h => !asWord(h)), zero = h => inPrice(h, u) || !h.shared && freeFor(h, u), gift = [...own, ...hours].filter(zero), paid = [...own, ...hours].filter(h => !zero(h)), rows = { biz, u, all: st.hrs, add: openHour, lines: r?.lines, adds: st.adds, flip, drop: l => set({ hrs: st.all.filter(y => !l.includes(y)) }) }, open = biz.units.filter(x => x.access === 'free' && x.kind !== 'spot');
-  const pack = st.pack, bad = r?.why === 'SLOT_TAKEN' || r?.why === 'OUTSIDE_HOURS', left = r?.package_left || {}, no = x => bad && (x.whole ? r.hint?.slice(0, 10) === st.from : r.hint?.slice(0, 16) === x.start) && why(r);
-  return <>{tabs}{note && <p class="note warn" role="alert" style="margin-bottom:12px"><Icon n="bell" s={20} /><span>{note}</span></p>}
-    <div class="su-top"><Thumb u={u} s={88} off={r && !r.ok && r.why === 'DATES_TAKEN'} /><div class="grow"><p class="t2">{fits(u.guests)}</p><p class="sm dim su-cl"><Icon n="broom" s={16} />{cleanText(u, cur)}</p>{u.note && <p class="p dim" style="margin-top:2px;overflow-wrap:anywhere" translate="no">{u.note}</p>}</div></div>
-    <Photos u={u} /><div class="su-am1"><Amens biz={biz} u={u} few={9} more={inc0.filter(asWord).map(x => [kindIcon(x), `${x.name} (спільне)`])} /></div>
-    <Fields {...fields} />
-    {u.rules?.pets && <div class="card su-box su-pet"><Count icon="paw" label="Їдете з твариною?" sub={u.pet_fee > 0 ? `${money(u.pet_fee, cur)} за тварину${u.pet_per === 'night' ? ' за ніч' : ''}` : 'Без доплати'} value={st.pets} max={5} set={setPets} /></div>}
-    {q.e && !r && <p class="note warn" role="alert"><Icon n="wifi" s={20} /><span>{errVy(q.e)}. <button type="button" class="lnk" onClick={q.again}>Спробувати ще</button></span></p>}
-    {r?.why && !bad && <div class="su-bad" role="alert"><p class="t2">{why(r, u)}</p><Near list={r.near} cur={cur} pick={near} />{!r.near?.length && r.why === 'DATES_TAKEN' && <p class="sm">Найближчим часом вільних дат немає</p>}{r.why === 'DATES_TAKEN' && tell?.(u)}{all && <Btn kind="sec" class="s" style="margin-top:10px" onClick={all}>Подивитися інші варіанти</Btn>}</div>}
-    {gift.length + inc.length > 0 && <div style="margin-top:12px"><HourRows list={[...gift, ...inc]} {...rows} bad={no} /></div>}
-    {st.lost > 0 && <p class="sm dim" style="margin:8px 4px 0">{cnt(st.lost, 'обраний час не потрапляє', 'обрані години не потрапляють', 'обраних годин не потрапляють')} в нові дати, тому в суму не входить.</p>}
-    {(packs.length > 0 || goods.length > 0 || paid.length > 0) && <div class="su-ex"><div class="sech"><h2 class="h2">{tabs ? `${u.name}: що додати` : 'Що додати'}</h2></div><p class="sm dim" style="margin:-6px 4px 0">Це необовʼязково.</p>
-    {packs.length > 0 && <section aria-label="Пакети"><h3 class="t1 su-e">Пакети</h3><div class="col g8" role="group" aria-label="Пакет">{packs.map(k => <Pack key={k.id} {...{ k, biz, u, n, cur, left, w }} on={pack?.id === k.id} set={x => set({ pkg: x })} hoursOf={openHour} guests={st.guests} line={r?.lines?.find(l => l.kind === 'package')} />)}</div></section>}
-    <Extras {...{ biz, u, goods, w }} hours={paid} hrs={st.hrs} adds={st.adds} set={x => set({ adds: x })} add={openHour} rows={{ ...rows, bad: no }} inPack={pack?.parts.addons.map(x => x.id) || []} guests={st.guests} from={st.from} to={st.to} />
-    </div>}
-    {svc?.length > 0 && <Services biz={biz} list={svc} adds={st.adds} set={x => set({ adds: x })} time={openSvc} bad={no} />}
-    {more}
-    <section aria-label="Умови" class="card su-box"><Terms u={u} q={r} now={now} cur={cur} /></section>
-    <section aria-label="Правила"><div class="sech"><h2 class="h2">Правила</h2></div><Rules u={u} /></section>
-    {open.length > 0 && <section aria-label="Для всіх гостей"><div class="sech"><h2 class="h2">Для всіх гостей</h2></div><div class="su-as">{open.map(h => <div class="su-c" key={h.id}><Pic u={h} s={44} /><span class="grow"><span class="t2" style="display:block">{h.name}</span><span class="sm dim">Безкоштовно, без запису</span></span></div>)}</div></section>}
-  </>;
+/** Пакети цього житла на ці дати. Той самий вигляд, де б їх не показували */
+export function Packs({ biz, u, n, w, on, set, left, hoursOf, guests, line }) {
+  const l = (biz.packages || []).filter(k => k.kind !== 'hour' && (!k.unit_ids.length || k.unit_ids.includes(u.id))); if (!l.length) return null;
+  return <section aria-label="Пакети"><h4 class="t2 adt-h" style="margin-bottom:10px">Вигідні пакети</h4><div class="col g8" role="group" aria-label="Пакет">{l.map(k => <Pack key={k.id} {...{ k, biz, u, n, left, w, hoursOf, guests, line }} cur={biz.currency} on={on === k.id} set={set} />)}</div></section>;
 }

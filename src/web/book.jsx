@@ -10,6 +10,7 @@ import { Done, setFresh } from './visit.jsx'; import { Row, Sum$, SumBox } from 
 import { WaitJoin } from './extra/wait.jsx'; import { PromoAgree } from './extra/promo.jsx'; import { PayNote, prepaySum } from './extra/pay.jsx'; import { ReviewsShow } from './extra/review.jsx';
 import { StayPart } from './stay/load.jsx'; import { ClassFlow, ClassList, hasClasses, useClass } from './classes.jsx'; import { spent, warm } from './human.js'; import { cancelNote } from './lib.js'; import { EN } from './lang.js';
 import { CertField, FriendNote, ReviewLinks, StepHints, WithHint, certErr, plusClient, useFriend, useHints } from './extra/plus.jsx';
+import { avgText } from '../shared/stars.jsx'; import { place } from './lib.js';
 
 /** Хто саме прийде: «Ви», «2-га людина», «3-тя людина» */
 const human = i => i ? `${i + 1}-${i === 1 ? 'га' : 'тя'} людина` : 'Ви';
@@ -32,6 +33,13 @@ export function Book({ slug }) {
 /** Записи з цього браузера, що ще попереду */
 export const Mine = ({ slug }) => savedNext(slug).slice(0, 3).map(b => <a key={b.v} class="row-b" style="margin-top:8px" {...(EMBED ? { href: visitUrl(b.v, b.t), ...outside } : href(visitUrl(b.v, b.t)))}><Icon n="calendar" /><span class="grow"><span class="xs" style="display:block;color:var(--ti2)">{b.stay || b.rent ? 'Ваше бронювання' : 'Ваш запис'}</span><span class="t2 cut" style="display:block">{b.stay ? `${span(b.stay.from, b.stay.to)}, ${b.stay.unit}` : `${full(b.local)}, ${b.local.slice(11)}`}</span></span><Icon n="next" s={20} /></a>);
 /** Низ першого кроку: роботи, відгуки, адреса, кабінет */
+/** Те саме, але за кнопками: на першому кроці оренди лише бронювання */
+export function AboutBar({ biz }) {
+  const [open, set] = useState(null), r = biz.reviews, rev = r && (r.avg != null || r.items.length > 0) || biz.extra?.google, x = biz.extra || {}, info = place(biz) || biz.phone || x.tg || x.viber || x.insta || x.mail || x.point || x.contacts?.length || biz.hours;
+  const l = [rev && ['rev', 'star', r?.avg != null ? `Відгуки ${avgText(r.avg)}` : 'Відгуки'], info && ['info', 'clock', 'Контакти й графік'], biz.works?.length > 0 && ['works', 'image', 'Фото']].filter(Boolean); if (!l.length) return null;
+  return <><div class="ab-r">{l.map(([k, i, t]) => <button type="button" class="chip" key={k} aria-haspopup="dialog" onClick={() => set(k)}><Icon n={i} s={18} /><span>{t}</span></button>)}</div>
+    {open && <Sheet title={open === 'rev' ? 'Відгуки' : open === 'info' ? 'Контакти й графік' : 'Фото'} sub={biz.name} onClose={() => set(null)}><div class="ab-s">{open === 'rev' ? <><ReviewsShow biz={biz} /><ReviewLinks biz={biz} /></> : open === 'info' ? <BizInfo biz={biz} /> : <Works biz={biz} />}</div></Sheet>}</>;
+}
 export const About = ({ biz }) => <><Works biz={biz} />
   <ReviewsShow biz={biz} /><ReviewLinks biz={biz} />
   <BizInfo biz={biz} />
@@ -109,7 +117,7 @@ export function Flow({ biz, slug, off, reload, kit }) {
           {!map && kit?.top?.({ sel, toggle })}
           {all.length > 10 && <div style="margin-bottom:8px"><Field2 id="find" label="Знайти послугу" type="search" value={find} onInput={setFind} placeholder="Назва послуги" /></div>}
           {all.length ? <div class="svcs">{all.filter(s => on(s) || s.name.toLowerCase().includes(find.trim().toLowerCase())).map(s => <Fragment key={s.id}><Service biz={biz} s={s} on={on(s)} min={sel[s.id]} kit={kit} toggle={() => toggle(s)} setMin={m => { setSlot(null); setSel(o => ({ ...o, [s.id]: m })); }} mob={mobOf(s)} setMob={x => { setSlot(null); setMob(o => ({ ...o, [s.id]: x })); }} />{!crew && s.id in sel && <WithHint hints={hints} all={all} sel={sel} id={s.id} toggle={toggle} />}</Fragment>)}</div> : <Empty title="Послуг для онлайн-запису ще немає" text="Зателефонуйте до закладу, щоб записатися." />}{kit?.plus && <kit.plus.View list={list} st={ext} set={x => { setSlot(null); setExt(x); }} pick={m => { setSlot(null); setSel(o => ({ ...o, ...Object.fromEntries(Object.entries(m).map(([id, n]) => { const r = range(all.find(s => s.id === id)); return [id, Math.min(r?.max || n, Math.max(o[id] || 0, n))]; })) })); }} mob={mobOf} />}</>}</>}
-        {kit?.also}<About biz={biz} />
+        {kit?.also}{!(kit && (map || band)) && <About biz={biz} />}
       </div>
       {!closed && all.length > 0 && tab === 'one' && <div class="bar"><div class="line"><div class="grow" aria-live="polite" style="padding-left:4px"><div class="t1">{ready ? crew && !same ? `Разом ${len(mins)}` : whole ? 'Весь день' : len(mins) : crew ? `Обрано ${list.length} з ${ppl}` : hourly ? 'Нічого не обрано' : 'Послуг не обрано'}</div><div class="sm dim" style="margin-top:2px">{list.length ? `${hourly ? bulk && bulk + ', ' : cnt(list.length, 'послуга', 'послуги', 'послуг') + ', '}${approx ? 'від ' : ''}${money(low, biz.currency)}` : crew ? 'Оберіть послугу для кожного' : hourly ? all.length > 1 ? 'Можна обрати кілька' : 'Натисніть картку вище' : 'Можна кілька за один візит'}</div></div><Btn disabled={!ready} style="padding:0 20px 0 28px" onClick={() => { setNote(null); to(2); }}>Далі<Icon n="next" s={20} /></Btn></div></div>}</>}
 

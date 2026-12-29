@@ -1,7 +1,7 @@
 // Що є разом із житлом: свій чан, спільний басейн і послуги закладу. Входить у ціну = просто видно; платне додається тут же, на цій сторінці
 import { useState } from 'preact/hooks';
-import { Icon, Round, cx, toast } from '../../shared/ui.jsx'; import { daily, hourly, isOwn } from '../../shared/territory-groups.js'; import { dur as len, money } from '../../shared/dates.js';
-import { ICONS } from '../../shared/icons.js'; import { explain } from '../../shared/price.js'; import { fromPrice, nb, varies, weekRows } from '../lib.js'; import { at, crowdText, doubled, forStay, freeFor, orderText, inPrice, kindIcon, nameIn, rateIn, cleanText, whose } from './kit.jsx';
+import { Icon, Round, cx, toast } from '../../shared/ui.jsx'; import { daily, hourly, isOwn } from '../../shared/territory-groups.js'; import { cnt, dur as len, money } from '../../shared/dates.js';
+import { AddSheet, Tile } from './add.jsx'; import { ICONS } from '../../shared/icons.js'; import { explain } from '../../shared/price.js'; import { fromPrice, nb, varies, weekRows } from '../lib.js'; import { at, crowdText, doubled, forStay, freeFor, orderText, inPrice, kindIcon, nameIn, rateIn, cleanText, whose } from './kit.jsx';
 
 /** Погодинне для цього житла: [своє поруч, спільне й безкоштовне, решта платного] */
 export const split = (biz, u) => { const l = biz.units.filter(x => x.by === 'hour' && forStay(x, u)), own = l.filter(x => isOwn(x, u)), rest = l.filter(x => !own.includes(x)); return [own, rest.filter(x => inPrice(x, u)), rest.filter(x => !inPrice(x, u))]; };
@@ -39,16 +39,10 @@ export const HourRows = ({ list, all, ...p }) => list.length > 0 && <div class="
 /** Послуги (масаж, екскурсія): додаються до того самого проживання. adds['s:' + id] = {q: скільки} або {t: [час]} */
 export const svcKey = s => 's:' + s.id;
 export const svcAsk = (biz, adds, ok) => biz.services.flatMap(s => { const v = adds[svcKey(s)]; return !v || s.is_class ? [] : s.stay_time ? (v.t || []).filter(ok).map(x => ({ id: s.id, start: x.start })) : v.q > 0 && !s.stay_free ? [{ id: s.id, qty: v.q }] : []; });
-export function Services({ biz, list, classes, go, adds, set, time, bad }) {
-  const [all, more] = useState(false), cur = biz.currency; if (!list.length && !classes) return null; const shown = all || list.length < 7 ? list : list.slice(0, 5), alone = go && list.some(s => s.stay_alone);
-  return <section aria-label="Послуги"><div class="sech"><h2 class="h2">{list.length ? 'Послуги' : 'Групові заняття'}</h2></div>{list.length > 0 && <div class="ex sv">{shown.map(s => {
-    const k = svcKey(s), v = adds[k] || {}, q = v.q || 0, t = s.stay_time ? v.t || [] : [], inc = s.stay_free && !s.stay_time, put = x => set({ ...adds, [k]: x });
-    return <div key={s.id} class={cx('ex-h', inc && 'gift', (q > 0 && !inc && !s.stay_time || t.length > 0) && 'on')}><div class="ex-r"><span class="grow"><b class="t2">{s.name}</b><span class="sm dim">{[nb(len(s.duration_min)), s.stay_free ? 'входить у ціну' : (varies(biz, s) ? 'від ' : '') + nb(money(fromPrice(biz, s), cur))].join(', ')}</span><span class="sm dim">{s.stay_time ? 'Час обираєте ви' : 'Час узгодите на місці'}</span></span>
-      {inc ? <Icon n="check" s={20} class="ex-ok" /> : s.stay_time ? <button type="button" class="chip" aria-label={`${s.name}: обрати час`} onClick={() => time(s)}><Icon n="plus" s={18} />{t.length ? 'Замовити ще' : 'Обрати час'}</button>
-        : q ? <span class="row g8"><Round icon="minus" label={s.name + ': менше'} onClick={() => put({ q: q - 1 })} /><span class="t1" aria-live="polite">{q}</span><Round icon="plus" label={s.name + ': більше'} disabled={q >= 20} onClick={() => put({ q: q + 1 })} /></span>
-          : <button type="button" class="chip" aria-label={`${s.name}: додати`} onClick={() => { put({ q: 1 }); toast('Додано до проживання'); }}><Icon n="plus" s={18} />Додати</button>}</div>
-      <Chosen list={t} name={s.name} drop={l => put({ t: t.filter(x => !l.includes(x)) })} bad={bad} /></div>; })}
-    {shown.length < list.length && <button type="button" class="lnk ex-m" onClick={() => more(true)}>{`Усі послуги: ${list.length}`}</button>}</div>}
-    {alone && <p class="sm dim" style="margin:10px 4px 0">Не плануєте ночувати? <button type="button" class="lnk" onClick={() => go('svc')}>Записатися лише на послугу</button></p>}
-    {classes && go && <div class="sv-l" style="margin-top:8px"><button type="button" onClick={() => go('cls')}><Icon n="users" s={22} /><span class="grow"><b class="t2">Групові заняття</b><small class="sm dim clamp2">{classes}</small></span><Icon n="next" s={18} /></button></div>}</section>;
+export function SvcTiles({ biz, list, adds, set, time, bad }) {
+  const [open, setOpen] = useState(null), cur = biz.currency; if (!list.length) return null;
+  return <section class="adt-s" aria-label="Послуги"><h4 class="t2 adt-h">Послуги</h4><div class="adt-g">{list.map(s => { const v = adds[svcKey(s)] || {}, inc = s.stay_free && !s.stay_time, t = s.stay_time ? v.t || [] : [], q = s.stay_time ? 0 : v.q || 0;
+    return <Tile key={s.id} icon="sparkle" name={s.name} price={[nb(len(s.duration_min)), s.stay_free ? 'безкоштовно' : (varies(biz, s) ? 'від ' : '') + nb(money(fromPrice(biz, s), cur))].join(', ')} off={inc} on={!inc && (q > 0 || t.length > 0)} more={t.length > 0} note={inc ? 'Входить у ціну' : t.length ? cnt(t.length, 'раз', 'рази', 'разів') : q > 1 ? `${q} шт.` : ''} onClick={() => s.stay_time ? time(s) : setOpen(s)} />; })}</div>
+    {list.map(s => { const k = svcKey(s), t = s.stay_time && adds[k]?.t || []; return t.length > 0 && <div key={s.id}><b class="t2">{s.name}</b><Chosen list={t} name={s.name} drop={l => set({ ...adds, [k]: { t: t.filter(x => !l.includes(x)) } })} bad={bad} /></div>; })}
+    {open && <AddSheet a={{ name: open.name, note: 'Час узгодите на місці.', price: fromPrice(biz, open), max_qty: 20, per: 'once' }} v={adds[svcKey(open)]?.q || 0} ask={v => set({ ...adds, [svcKey(open)]: { q: v || 0 } })} close={() => setOpen(null)} cur={cur} guests={1} w={{ nights: 1 }} />}</section>;
 }
