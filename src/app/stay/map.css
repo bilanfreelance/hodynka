@@ -34,3 +34,4 @@
 .me-tray:has(.me-s){align-items:flex-start}.me-bar .me-s{white-space:nowrap;width:auto;min-width:84px}
 .me-s .tr.shot{display:block;position:relative;overflow:hidden}
 .me-side>:not(.grow){flex:none}.me-side .me-tb{gap:12px!important}.me-side .me-tb button{white-space:nowrap}.me-bar .me-s .tr{height:46px}
+.me-sky{align-items:center}.me-sky .chip{height:40px;flex:none;background:var(--mut)}.me-sky .chip[aria-pressed=true]{background:var(--ink);color:var(--inv)}.me-bar .me-sky{margin-top:12px}.me-side .me-sky{margin-bottom:12px}.me-side .me-lb{width:100%}.me-bar .me-lb{flex:none;padding-left:4px}

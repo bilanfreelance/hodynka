@@ -2,11 +2,13 @@
 import { inPoly, isArea, isLine } from '../../shared/territory.jsx';
 export const H = 1.25, clamp = (v, a = 0, b = 100) => Math.min(b, Math.max(a, v)), r1 = n => Math.round(n * 10) / 10;
 /** Половина ширини й висоти малюнка при масштабі 1, в одиницях поля 100×125 */
-export const SIZE = { lake: [16, 12.5], trees: [8, 6.5], parking: [4.5, 4.5], bridge: [6.5, 3.5], pier: [6, 3.5], fire: [4.5, 4.5], gate: [4.5, 4.5], bush: [5, 4], flowers: [5, 4.5], rock: [5, 4], lamp: [3, 5.5], bench: [4.5, 4.5], play: [5, 5] };
-export const BORN = { lake: 1.2, trees: 1.2, parking: 1.4, bridge: 1.3, pier: 1.3, fire: 1.4, gate: 1.4 }, TURN = ['lake', 'bridge', 'pier'];
+export const SIZE = { lake: [16, 12.5], trees: [8, 6.5], parking: [4.5, 4.5], bridge: [6.5, 3.5], pier: [6, 3.5], fire: [4.5, 4.5], gate: [4.5, 4.5], bush: [5, 4], flowers: [5, 4.5], rock: [5, 4], lamp: [3, 5.5], bench: [4.5, 4.5], play: [5, 5], pool: [6, 3.8], round: [4.3, 4.3], tree: [3.6, 3.6], fir: [3.6, 3.6] };
+export const BORN = { lake: 1.2, trees: 1.2, parking: 1.4, bridge: 1.3, pier: 1.3, fire: 1.4, gate: 1.4, tree: 1, fir: 1 }, TURN = ['lake', 'bridge', 'pier', 'pool'];
 /** Що ставимо одним дотиком і що малюємо пальцем: два ряди палітри */
 export const PUT = ['trees', 'lake', 'parking', 'gate', 'fire', 'bench', 'lamp', 'flowers', 'bush', 'bridge', 'pier', 'play', 'rock'], INK = ['path', 'road', 'river', 'water', 'wood', 'sand', 'hill'];
-export const INKTEXT = { path: 'Малюй доріжку', road: 'Малюй дорогу', river: 'Малюй річку', water: 'Обведи озеро', wood: 'Обведи ліс', sand: 'Обведи пляж', hill: 'Обведи пагорб' };
+/** Те, що вміє лише жива карта */
+export const PUT2 = ['pool', 'round', 'tree', 'fir', 'trees', 'lake', 'parking', 'gate', 'fire', 'bench', 'lamp', 'flowers', 'bush', 'bridge', 'pier', 'play', 'rock'], INK2 = ['wood', 'pine', 'leaf', 'water', 'path', 'road', 'river', 'beach', 'reed', 'stones', 'lamps', 'basin', 'yard', 'hill'];
+export const INKTEXT = { pine: 'Обведи сосновий ліс', leaf: 'Обведи листяний гай', beach: 'Веди вздовж берега, де пляж', reed: 'Веди вздовж берега, де очерет', stones: 'Веди вздовж берега, де каміння', lamps: 'Веди вздовж доріжки, де ліхтарі', basin: 'Обведи басейн', yard: 'Обведи плитку', path: 'Малюй доріжку', road: 'Малюй дорогу', river: 'Малюй річку', water: 'Обведи озеро', wood: 'Обведи ліс', sand: 'Обведи пляж', hill: 'Обведи пагорб' };
 
 const seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / q, 0, 1) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
 export const U = ([x, y]) => [x, y * H];

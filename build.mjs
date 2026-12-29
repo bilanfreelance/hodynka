@@ -13,7 +13,7 @@ const HOST = /^(preact(\/.*)?|\.\.\/(?!stay\/|\.\.\/shared\/territory).*|\.\/(ui
 async function stay() {
   const need = {}, key = (from, dir) => from.startsWith('.') ? relative('src', resolve(dir, from)) : from;
   const put = (k, n) => { (need[k] ||= new Set()).add(n); };
-  const files = [...readdirSync('src/web/stay').filter(f => f.endsWith('.jsx') && f !== 'load.jsx').map(f => 'src/web/stay/' + f), 'src/shared/territory.jsx', 'src/shared/territory-live.js', 'src/shared/territory-view.js', 'src/shared/territory-spread.js', 'src/shared/territory-groups.js', 'src/shared/territory-geo.js', 'src/shared/territory-styles.js', 'src/shared/territory-real.js'];
+  const files = [...readdirSync('src/web/stay').filter(f => f.endsWith('.jsx') && f !== 'load.jsx').map(f => 'src/web/stay/' + f), 'src/shared/territory.jsx', 'src/shared/territory-live.js', 'src/shared/territory-view.js', 'src/shared/territory-spread.js', 'src/shared/territory-groups.js', 'src/shared/territory-geo.js', 'src/shared/territory-styles.js', 'src/shared/territory-real.js', 'src/shared/live/layer.jsx', 'src/shared/live/kit.js', 'src/shared/live/scene.js'];
   ['jsx', 'jsxs', 'Fragment'].forEach(n => put('preact/jsx-runtime', n));
   for (const f of files) for (const [, names, from] of readFileSync(f, 'utf8').matchAll(/(?:import|export)\s*\{([^}]*)\}\s*from\s*'([^']+)'/g)) if (HOST.test(from)) names.split(',').map(x => x.trim().split(' as ')[0]).filter(Boolean).forEach(n => put(key(from, dirname(f)), n));
   const plug = { name: 'host', setup(b) {

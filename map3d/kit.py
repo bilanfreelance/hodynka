@@ -2,11 +2,15 @@
 ground-*.png: безшовні ґрунти; kit.png + kit.json: дерева, дахи й речі з мʼякою тінню на прозорому тлі. Матеріали й світло ті самі, що в scene.py."""
 import sys, os, json, math
 SEASON, KOUT, STEP = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else 'all'); os.makedirs(KOUT, exist_ok=True); json.dump({'items': [], 'pins': []}, open('/tmp/w/none.json', 'w')); os.environ['DATA'] = '/tmp/w/none.json'; here = os.path.dirname(os.path.abspath(__file__))
-sys.argv = ['scene.py', SEASON, '512', '32', '/tmp/w/none.png']; src = open(os.path.join(here, 'scene.py')).read(); __file__ = os.path.join(here, 'scene.py')
-exec(src[:src.index("m = bpy.data.materials.new('water')")]); GN = n; tiles = {'grass': col, 'floor': n.mix(.55, fl, sn) if winter else fl, 'path': pt, 'road': rt, 'sand': wet if winter else sd}
+BARE = SEASON == 'bare'  # зима без снігу: голі дерева й пожовкла трава
+sys.argv = ['scene.py', 'winter' if BARE else SEASON, '512', '32', '/tmp/w/none.png']; src = open(os.path.join(here, 'scene.py')).read(); __file__ = os.path.join(here, 'scene.py')
+if BARE:
+    for a, b in (("if winter:\n    sn = ", "if False:\n    sn = "), ("if autumn: lush = n.ramp(lum, (.02, rgb('#2a2a10')), (.22, rgb('#6b6a2b')), (.5, rgb('#a59a55')))", "lush = n.ramp(lum, (.02, rgb('#2b2614')), (.22, rgb('#6f6238')), (.5, rgb('#a3946a')))"), ("c, rgb('#eef3f8')) if winter", "c, rgb('#a08e5c')) if winter"), ("def snow(h, c, lo=.05, hi=.45):", "def snow(h, c, lo=.05, hi=.45):\n    return c")): assert src.count(a) == 1, a; src = src.replace(a, b)
+exec(src[:src.index("m = bpy.data.materials.new('water')")]); GN = n; tiles = {'grass': col, 'floor': n.mix(.55, fl, sn) if winter and not BARE else fl, 'path': pt, 'road': rt, 'sand': wet if winter and not BARE else sd}
+src = src.replace('def snow(h, c, lo=.05, hi=.45)', 'def snow(h, c, lo=-.1, hi=.24)')
 exec(src[src.index('# ---------- рослини'):src.index("pw = [(p['n']")]); a_ = src.index('def mat(name, hexc'); exec(src[a_:src.index('warm = (1')])
 exec(src[src.index('# ---------- світло'):src.index('# ---------- камера')])
-if winter: el = math.radians(34); o.rotation_euler = Vector((-math.cos(el)*math.sin(az), -math.cos(el)*math.cos(az), -math.sin(el))).to_track_quat('-Z', 'Y').to_euler()
+if winter: el = math.radians(50); o.rotation_euler = Vector((-math.cos(el)*math.sin(az), -math.cos(el)*math.cos(az), -math.sin(el))).to_track_quat('-Z', 'Y').to_euler()
 for q in list(C.objects):
     if q.type == 'MESH': bpy.data.objects.remove(q)
 cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); C.objects.link(cam); S.camera = cam; cd.type = 'ORTHO'; cd.clip_end = 2000
@@ -34,6 +38,7 @@ METAL, ROOF1, ROOF2, DECK, STEELW, FAB, WAT = mat('metal', '#6d7278', .5), mat('
 def rbox(px_, py_, r, x, y, zc, dx, dy, dz, mt, tilt=None):  # коробка в осях предмета, що стоїть у (px_, py_) і повернутий на r
     c, s = math.cos(r), math.sin(r); box(px_ + x*c - y*s, py_ + x*s + y*c, zc, dx, dy, dz, mt, r); o = C.objects[-1]
     if tilt: o.rotation_mode = 'XYZ'; from mathutils import Matrix; o.matrix_world = Matrix.Translation(o.location) @ Matrix.Rotation(r, 4, 'Z') @ Matrix.Rotation(tilt[1], 4, tilt[0])
+STRIPE = mat('stripe', '#c9826b', .9)
 def cabin(x, y, r, w=7.4, d=6., mt=ROOF1):
     for i in range(26): rbox(x, y, r, 0, -d/2 - 1.6 + (i-13)*0 , .25, 0.01, .01, .01, DECK) if 0 else None
     for i in range(18): rbox(x, y, r, -w/2 + .2 + i*w/18, -d/2 - 1.3, .32, w/18 - .05, 2.6, .12, DECK)          # тераса
@@ -65,7 +70,9 @@ def sauna(x, y, r=0):
     rbox(x, y, r, 0, -2.9, .15, 2.6, 1.2, .12, DECK); cyl(x, y + 1, 3.3, .17, 1.4, METAL)
 def sunbeds(x, y, r=0):
     for i in (-1.5, 0, 1.5): rbox(x, y, r, i, 0, .4, .85, 2.3, .14, FAB); rbox(x, y, r, i, .95, .62, .8, .6, .14, FAB, ('X', .5)); rbox(x, y, r, i, 0, .28, .95, 2.4, .1, WOOD)
-    if not winter: o = cyl(x + .75, y + .9, 2.3, .06, .01, WOOD); [box(x + .75 + .62*math.cos(k*math.pi/4), y + 1.0 + .62*math.sin(k*math.pi/4), 2.35, 1.2, 1.0, .06, FAB if k % 2 else STEELW, k*math.pi/4) for k in range(8)]
+    import bmesh
+    for a0, a1, m_ in [(k*math.pi/4, (k+1)*math.pi/4, FAB if k % 2 else STRIPE) for k in range(8)]:
+        q = bpy.data.meshes.new('u'); X_, Y_ = x + .75, y + 1.0; q.from_pydata([(X_, Y_, 2.75), (X_ + 1.45*math.cos(a0), Y_ + 1.45*math.sin(a0), 2.2), (X_ + 1.45*math.cos(a1), Y_ + 1.45*math.sin(a1), 2.2)], [], [(0, 1, 2)]); q.materials.append(m_); C.objects.link(bpy.data.objects.new('u', q))
 def many(f, k): 
     def g(x, y):
         for _ in range(k): f(x, y)
@@ -101,6 +108,12 @@ WU = 146.; x = y = 0.; row = 0.; meta = {}; sd_ = (math.sin(az), math.cos(az));
 for nm, w, h, f in L:
     if x + w > WU: x = 0; y += row; row = 0
     # тінь іде геть від сонця: предмет зсуваємо до сонця, щоб уся тінь лишилася в клітинці
-    k = .24 if w > 12 else .12; ox, oy = w/2 + sd_[0]*w*k, h/2 + sd_[1]*h*k; f(x + ox, -(y + h - oy)); meta[nm] = [round(v*PPU) for v in (x, y, w, h, ox, h - oy)]; x += w; row = max(row, h)
+    k = .24 if w > 12 else .12; ox, oy = w/2 + sd_[0]*w*k, h/2 + sd_[1]*h*k
+    if not STEP.startswith('only:') or nm in STEP[5:].split(','): f(x + ox, -(y + h - oy))
+    meta[nm] = [round(v*PPU) for v in (x, y, w, h, ox, h - oy)]; x += w; row = max(row, h)
 HU = y + row; g_ = plane(WU/2, -HU/2, 200, bar); g_.is_shadow_catcher = True; g_.data.materials[0] = mat('cat', '#7d8a55'); R.film_transparent = True
+if STEP.startswith('only:'):  # перезняти окремі речі й покласти на ті самі місця
+    big = Image.open(f'{KOUT}/kit.png')
+    for nm in STEP[5:].split(','): X_, Y_, w_, h_ = [v/PPU for v in meta[nm][:4]]; shoot(X_ + w_/2, -(Y_ + h_/2), w_, h_, PPU, f'{KOUT}/_{nm}.png', 48); big.paste(Image.open(f'{KOUT}/_{nm}.png'), tuple(meta[nm][:2]))
+    big.save(f'{KOUT}/kit.png'); sys.exit()
 json.dump({'ppu': PPU, 'sun': [sd_[0], sd_[1]], 'at': meta}, open(f'{KOUT}/kit.json', 'w')); shoot(WU/2, -HU/2, WU, HU, PPU, f'{KOUT}/kit.png', 40)
