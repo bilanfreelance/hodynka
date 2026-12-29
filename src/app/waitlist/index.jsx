@@ -76,12 +76,3 @@ function AddWait({ a, onClose, onDone }) {
   </div></Sheet>;
 }
 export const SCREENS = { waitlist: withCfg('Список очікування', Waitlist, { can: a => a.isDesk }) };
-
-/** На екрані «Сьогодні»: є вільний час для когось із черги */
-export const WaitHint = () => { const a = useApp(); return a.isDesk && a.cfg?.business.waitlist_on ? <Hint a={a} /> : null; };
-function Hint({ a }) {
-  const [d] = useLoad(() => rpc('wait_hint', { p_business_id: a.cfg.business.id }).catch(() => null), [a.cfg.business.id, a.rev]);
-  if (!d?.n || !d.first) return null;
-  const x = d.first;
-  return <button type="button" class="wl-h" onClick={() => a.go('waitlist')}><span class="av"><Icon n="hourglass" s={20} /></span><span class="grow"><span class="t2" style="display:block">{d.n === 1 ? 'Звільнився час для клієнта' : `Є час для ${d.n} клієнтів із черги`}</span><span class="sm cut" style="display:block;margin-top:2px">{((s => s[0].toUpperCase() + s.slice(1))(near(x.local.slice(0, 10), a.today)))} о {time(x.local)}, {x.name}</span></span><Icon n="next" s={18} /></button>;
-}

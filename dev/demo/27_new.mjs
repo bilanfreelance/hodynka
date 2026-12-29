@@ -1,0 +1,14 @@
+// 2.7: пакети з кількістю (проживання й на години), віник до сауни, своя їжа, свої контакти, передоплата на картку в «Садибі»
+export default async pool => {
+  const id = (await pool.query(`select id from auth.users where email = 'sadyba@test.ua'`)).rows[0].id, B = (await pool.query(`select id from businesses where slug = 'sadyba'`)).rows[0].id;
+  const as = async (fn, a) => { const c = await pool.connect(); try { await c.query('begin'); await c.query(`select set_config('role','authenticated',true), set_config('request.jwt.claims',$1,true)`, [JSON.stringify({ sub: id, role: 'authenticated' })]); const k = Object.keys(a), r = await c.query(`select public.${fn}(${k.map((x, i) => `${x} => $${i + 1}`)}) x`, Object.values(a).map(v => v && typeof v === 'object' ? JSON.stringify(v) : v)); await c.query('commit'); return r.rows[0].x; } catch (e) { await c.query('rollback'); e.message = `27_new ${fn}: ${e.message}`; throw e; } finally { c.release(); } };
+  const u = async (n, m = 'hour') => (await pool.query('select id from units where business_id = $1 and name = $2 and mode = $3', [B, n, m])).rows[0].id, a = async n => (await pool.query('select id from addons where business_id = $1 and name = $2', [B, n])).rows[0].id, add = p => as('save_addon', { p_business_id: B, p }), pack = p => as('save_package', { p_business_id: B, p });
+  const S = await u('Сауна'), H3 = await u('Будиночок 3'), G = await u('Альтанка');
+  await add({ name: 'Віник і аромат', icon: 'sauna', price: 120, per: 'once', unit_ids: [S], max_qty: 4 }); await add({ name: 'Вечеря', icon: 'moon', price: 350, meal: 'dinner', unit_ids: [], max_qty: 1 }); await add({ name: 'Полуденок', icon: 'cup', price: 150, meal: 'own', serve: '16:30', note: 'Пиріг із ягодами й чай', unit_ids: [], max_qty: 1 });
+  const wood = await a('Дрова'), food = await a('Сніданок'), broom = await a('Віник і аромат');
+  await pack({ kind: 'stay', name: 'Вікенд удвох', text: 'Сніданки, сауна ввечері й дрова', unit_ids: [], min_nights: 2, price: 2200, parts: { hours: [{ id: S, hours: 2, per: 'stay' }], addons: [{ id: food }, { id: wood, qty: 2 }] } });
+  await pack({ kind: 'hour', name: 'Лазневий вечір', text: 'Три години сауни, віник і дрова', unit_ids: [S], main_hours: 3, percent: 15, parts: { hours: [], addons: [{ id: broom, qty: 2 }, { id: wood, qty: 1 }] } });
+  await pack({ kind: 'hour', name: 'Свято в будиночку', unit_ids: [H3], main_hours: 4, price: 3900, parts: { hours: [{ id: S, hours: 2, per: 'stay' }], addons: [{ id: wood, qty: 2 }] } });
+  await as('save_business', { p_business_id: B, p: { extra: { contacts: [{ name: 'Адміністратор', value: '+380671112233', kind: 'phone', who: 'all' }, { name: 'Канал із новинами', value: 'https://t.me/sadyba_news', kind: 'link', who: 'all' }, { name: 'Охорона вночі', value: '+380501112244', kind: 'phone', who: 'booked' }] } } });
+  void G;
+};

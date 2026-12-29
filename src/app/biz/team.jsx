@@ -3,7 +3,7 @@ import { useMaps } from '../store.jsx'; import { BizTabs, Screen } from '../fram
 import { Avatar, Btn, Empty, Field, Icon, Round, Segmented, Sheet, Skeleton, cx, tint, toast, useLoad } from '../../shared/ui.jsx';
 import { FacePick } from './face.jsx'; import { onlyRent, unitsOf } from '../stay/tidy.js'; import { ApiError, cached } from '../../shared/api.js'; import { inviteUrl } from '../../shared/config.js';
 import { addDays, cnt, diffDays, dm, dur, hm, mins, money, time } from '../../shared/dates.js';
-import { Offs } from './offs.jsx'; import { AddBtn, Confirm, Fail, Go, Sec, Switch, Tick, attempt, axisOf, blockSpans, copy, dayHours, local, offText, ownWeek, priceOf, rpc, say, share, useAuto, visitSpans, withCfg } from './lib.jsx';
+import { Offs } from './offs.jsx'; import { AddBtn, Confirm, Fail, Go, Sec, Switch, Tick, at, attempt, axisOf, blockSpans, copy, dayHours, local, offText, ownWeek, priceOf, rpc, say, share, useAuto, visitSpans, withCfg } from './lib.jsx';
 
 /** Календар проміжку: кеш лише для «сьогодні» */
 export const useCal = (a, from, to = from) => useLoad(cb => a.cfg && cached(`cal.${a.biz.id}.biz.${diffDays(a.today, from)}.${diffDays(a.today, to)}`, () => rpc('app_calendar', { p_business_id: a.biz.id, p_from: from, p_to: to }).then(d => { a.setOffline(false); return { ...d, from }; }, e => { if (e.code === 'OFFLINE') a.setOffline(true); throw e; }), (d, m) => d.from === from && cb(d, m)).then(d => { if (d?.from === from) return d; throw new ApiError('OFFLINE'); }), [a.biz?.id, from, to, a.rev]);
@@ -24,7 +24,7 @@ function status(hours, vis, blk, now) {
 const Now = ({ now }) => <span class="row g8 sm dim" style="flex:none"><span style="width:3px;height:18px;border-radius:9px;background:var(--vio)" />Зараз {time(now)}</span>;
 
 function Day({ s, a, cal, ax, i, level, invited }) {
-  const t = tint(i), hours = dayHours(a.cfg, s.id, a.today), vis = visitSpans(cal, s.id, a.today, a.tz), blk = blockSpans(cal, s.id, a.today), now = mins(a.now), sees = a.seesAll || a.cfg.me.resource_id === s.id;
+  const t = tint(i), hours = dayHours(a.cfg, s.id, a.today), vis = [...visitSpans(cal, s.id, a.today, a.tz), ...(cal?.classes || []).filter(c => c.staff_ids.includes(s.id) && c.local_start.slice(0, 10) === a.today).map(c => [at(a.today, c.local_start), Math.min(1440, at(a.today, c.local_end)), { visit_id: 'c' + c.id }])].sort((x, y) => x[0] - y[0]), blk = blockSpans(cal, s.id, a.today), now = mins(a.now), sees = a.seesAll || a.cfg.me.resource_id === s.id;
   const gaps = hours.slice(1).map((h, k) => [hours[k][1], h[0]]), work = hours.reduce((x, h) => x + h[1] - h[0], 0) - hours.reduce((x, h) => x + blk.reduce((y, b) => y + Math.max(0, Math.min(h[1], b[1]) - Math.max(h[0], b[0])), 0), 0), busy = vis.reduce((x, v) => x + v[1] - v[0], 0), pct = work > 0 ? Math.min(100, Math.round(busy / work * 100)) : busy ? 100 : 0, n = new Set(vis.map(v => v[2].visit_id)).size;
   const [text, free] = status(hours, vis, blk, now);
   const bar = ([x, y], style, k) => { const l = Math.max(0, ax.x(x)), r = Math.min(100, ax.x(y)); return r > l && <span key={k} style={{ position: 'absolute', top: 0, bottom: 0, left: l + '%', width: r - l + '%', ...style }} />; };

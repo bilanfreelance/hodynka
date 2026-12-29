@@ -68,7 +68,7 @@ export const files = {
   put: (path, blob) => box('photos/' + path, { body: blob, timeout: 60000, headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=31536000' } }),
   /** kind: cover | logo | work | face, без нього всі фото бізнесу */
   list: async (biz, kind = '') => (await box('list/photos', { body: { prefix: biz, limit: 100, sortBy: { column: 'created_at', order: 'desc' } } })).filter(x => x.name.startsWith(kind) && x.name.endsWith('.jpg')).map(x => biz + '/' + x.name),
-  drop: async paths => paths.length ? box('photos', { method: 'DELETE', body: { prefixes: paths.flatMap(p => p.includes('/unit-') ? [p, p.replace('/unit-', '/mini-')] : [p]) } }) : null,
+  drop: async paths => paths.length ? box('photos', { method: 'DELETE', body: { prefixes: paths.flatMap(p => /\/(unit|svc)-/.test(p) ? [p, p.replace('/unit-', '/mini-').replace('/svc-', '/svm-')] : [p]) } }) : null,
 };
 
 /** Спершу кеш, потім свіже. cb(data, {stale}) може спрацювати двічі. Повертає свіже або кидає, якщо й кешу нема. */

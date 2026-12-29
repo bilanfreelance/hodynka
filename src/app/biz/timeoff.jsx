@@ -3,7 +3,7 @@ import { useMaps } from '../store.jsx'; import { Screen } from '../frame.jsx';
 import { Avatar, Btn, Empty, Field, Icon, Lily, Round, Segmented, Sheet, Skeleton, tint, toast, useBack } from '../../shared/ui.jsx';
 import { WD, WDF, addDays, cnt, dm, full, hm, mins, money, relDay, time, toUtc, wd } from '../../shared/dates.js';
 import { Confirm, DatePick, Fail, Sec, Times, at, attempt, blockSpans, copy, dayHours, days, lastDay, local, offText, openUri, rng, rpc, say, visitSpans, withCfg } from './lib.jsx';
-import { firstName, useCal } from './team.jsx'; import { smsHref, vocative } from '../day/util.jsx';
+import { ClassHold } from '../classes/warn.jsx'; import { firstName, useCal } from './team.jsx'; import { smsHref, vocative } from '../day/util.jsx';
 
 const WHY = ['Відпустка', 'Вихідний', 'Лікарняний', 'Навчання'], LIVE = ['confirmed', 'cancel_requested'];
 const DAYIN = ['у понеділок', 'у вівторок', 'у середу', 'у четвер', 'у пʼятницю', 'у суботу', 'у неділю'];
@@ -18,14 +18,14 @@ export const TimeOff = withCfg('Відпустка або вихідний', ({ 
 
 function Plan({ a, p, only, onJob }) {
   const { cfg, today, tz } = a, m = useMaps(), team = cfg.staff.filter(s => s.active && (!only || s.id === only));
-  const [res, setRes] = useState(only || p.resource_id || (team.length === 1 ? team[0].id : null)), [mode, setMode] = useState('days'), [from, setF] = useState(p.from || null), [to, setT] = useState(p.to && p.to !== p.from ? p.to : null), [tm, setTm] = useState([Math.min(1380, Math.ceil(mins(a.now) / 60) * 60), Math.min(1439, 1140)]), [open, setOpen] = useState(null), [why, setWhy] = useState('Відпустка'), [own, setOwn] = useState(''), [del, setDel] = useState(null);
+  const [res, setRes] = useState(only || p.resource_id || (team.length === 1 ? team[0].id : null)), [mode, setMode] = useState('days'), [from, setF] = useState(p.from || null), [to, setT] = useState(p.to && p.to !== p.from ? p.to : null), [tm, setTm] = useState([Math.min(1380, Math.ceil(mins(a.now) / 60) * 60), Math.min(1439, 1140)]), [open, setOpen] = useState(null), [why, setWhy] = useState('Відпустка'), [own, setOwn] = useState(''), [del, setDel] = useState(null), [hold, setHold] = useState(null);
   const [cal, err, retry] = useCal(a, today, addDays(today, 60));
   const offs = useMemo(() => { const o = new Map(); for (const b of cal?.blocks || []) if (b.kind !== 'booking' && b.kind !== 'break' && m.staff[b.resource_id] && (!only || b.resource_id === only) && b.local_end > a.now) o.set(b.id, b); return [...o.values()].sort((x, y) => x.local_start < y.local_start ? -1 : 1); }, [cal, m]);
   const hours = mode === 'hours', end = hours ? from : to || from, badT = hours && tm[1] <= tm[0], past = hours && from === today && tm[1] <= mins(a.now), text = why === 'other' ? own.trim() : why;
   const pick = d => { if (hours || !from || to || d < from) { setF(d); setT(null); } else if (d !== from) setT(d); };
   const add = async () => {
     const L = hours ? [`${from}T${hm(tm[0])}`, `${from}T${hm(tm[1])}`] : [`${from}T00:00`, `${addDays(end, 1)}T00:00`];
-    try { const r = await rpc('add_timeoff', { p_resource_id: res, p_from: toUtc(L[0], tz), p_to: toUtc(L[1], tz), p_kind: 'timeoff', p_reason: text || null }); a.touch(); toast('Час закрито для запису'); setF(null); setT(null); if (r.affected_visits.length) onJob({ res, from: L[0], to: L[1] }); } catch (e) { say(e); }
+    try { const r = await rpc('add_timeoff', { p_resource_id: res, p_from: toUtc(L[0], tz), p_to: toUtc(L[1], tz), p_kind: 'timeoff', p_reason: text || null }); a.touch(); toast('Час закрито для запису'); setF(null); setT(null); const next = r.affected_visits.length && { res, from: L[0], to: L[1] }; if (r.classes?.length) setHold({ l: r.classes, next }); else if (next) onJob(next); } catch (e) { say(e); }
   };
   const drop = async () => { if (await attempt(async () => { await rpc('remove_timeoff', { p_timeoff_id: del.id }); a.touch(); }, 'Час знову відкрито для запису')) setDel(null); };
   const s = m.staff[res], lab = !res ? 'Обери майстра' : !from ? hours ? 'Обери день' : 'Обери дні' : badT ? 'Перевір час' : past ? 'Цей час уже минув' : hours ? `Закрити ${dm(from)}, ${rng(...tm)}` : `Закрити ${days(from, end)}`;
@@ -39,7 +39,7 @@ function Plan({ a, p, only, onJob }) {
     {hours && <div style="margin-top:8px"><Times fields={[['a', 'З', tm[0]], ['b', 'До', tm[1]]]} open={open} setOpen={setOpen} onChange={(k, v) => setTm(k === 'a' ? [v, v >= tm[1] ? Math.min(v + 60, 1425) : tm[1]] : [tm[0], v])} />{badT && <div class="bad-t" role="alert">Кінець має бути пізніше за початок</div>}</div>}
     <Sec>Причина</Sec><div class="b-chips" role="group" aria-label="Причина">{[...WHY.map(x => [x, x]), ['other', 'Інше']].map(([k, t]) => <button type="button" class="chip" key={k} aria-pressed={why === k} onClick={() => setWhy(k)}>{t}</button>)}</div>
     {why === 'other' && <div style="margin-top:8px"><Field label="Своя причина" value={own} maxLength={80} placeholder="Необовʼязково" onInput={setOwn} /></div>}<p class="sm dim" style="padding:12px 4px 0">Клієнти причини не побачать, лише те, що час зайнятий.</p>
-    {del && <Confirm title="Відкрити цей час?" text={`${m.staff[del.resource_id].name}, ${offText(del)}. Клієнти знову зможуть записатися.`} yes="Відкрити" onYes={drop} onClose={() => setDel(null)} />}
+    {hold && <ClassHold list={hold.l} onClose={() => { const { next } = hold; setHold(null); if (next) onJob(next); }} />}{del && <Confirm title="Відкрити цей час?" text={`${m.staff[del.resource_id].name}, ${offText(del)}. Клієнти знову зможуть записатися.`} yes="Відкрити" onYes={drop} onClose={() => setDel(null)} />}
   </Screen>;
 }
 

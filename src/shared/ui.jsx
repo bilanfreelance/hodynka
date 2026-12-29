@@ -13,6 +13,7 @@ export const Spin = ({ s = 22 }) => <svg class="spin" role="status" aria-label="
 export function Btn({ kind = 'pri', size, icon, children, onClick, disabled, class: c, busy, ...p }) {
   const [b, set] = useState(false), live = useRef(true); useEffect(() => () => { live.current = false; }, []);
   const go = async e => { if (b) return; const r = onClick?.(e); if (r?.then) { set(true); try { await r; } finally { live.current && set(false); } } };
+  if (p.href) return <a class={cx('btn', kind, size, c)} onClick={onClick} {...p}>{icon && <Icon n={icon} s={20} />}{children}</a>;
   return <button type="button" class={cx('btn', kind, size, c)} disabled={disabled} aria-busy={b || busy || undefined} onClick={go} {...p}>{b || busy ? <Spin /> : icon && <Icon n={icon} s={20} />}{children}</button>;
 }
 export const Round = ({ icon, label, s = 22, class: c, dot, ...p }) => { const T = p.href ? 'a' : 'button'; return <T {...(p.href ? {} : { type: 'button' })} class={cx('rb', c)} aria-label={label} {...p}><Icon n={icon} s={s} />{dot && <i style="position:absolute;top:11px;right:12px;width:9px;height:9px;border-radius:9px;background:var(--red);border:2px solid var(--card);box-sizing:content-box" />}</T>; };

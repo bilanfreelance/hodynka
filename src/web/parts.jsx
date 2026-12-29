@@ -1,7 +1,7 @@
 import { EN, setLang } from './lang.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { useBack, Face, Icon, Lily, Round, Btn, Avatar, Sheet, MonthGrid, Skeleton, cx, tint, Spin } from '../shared/ui.jsx';
+import { calm, useBack, Face, Icon, Lily, Round, Btn, Avatar, Sheet, MonthGrid, Skeleton, cx, tint, Spin } from '../shared/ui.jsx';
 import { BizLogo, Flower, Photo, photoUrl, isPhoto } from '../shared/photo.jsx';
 import { addDays, addMonths, cnt, diffDays, dm, dur as len, dayNum, full, hm, mins, monday, money, monthTitle, nowIn, wd, WDF, WD, initials } from '../shared/dates.js';
 import { able, city, EMBED, errVy, levelName, mapUrl, nb, openNow, otherClock, place, priceBy, showPhone, weekRows } from './lib.js';
@@ -21,18 +21,13 @@ export const Title = ({ children, class: c, focus }) => { const r = useRef(); us
 export const petals = c => { const [a, z] = String(c).match(/\d+/g) || [1, 1]; return Math.round(a / z * 11); };
 export const Head = ({ back, label = 'Назад', title, count, focus }) => <header class={cx('hd', !back && 'solo')}>{back && <Round icon="back" label={label} onClick={back} />}<Title focus={focus}>{title}</Title>{count && <span class="sm dim cnt-f"><Lily size={26} disc open={petals(count)} />{count}</span>}<Call /></header>;
 
-const PT = 'M-13,0 C-5,-9 5,-9 13,0 C5,9 -5,9 -13,0Z';
-/** Місце пелюстки в ряду: групами по кроках */
-const spot = (i, of) => { const per = 12 / of; return 14 + i * (312 - 6 * (of - 1)) / 11 + Math.floor(i / per) * 6; };
-/** Ряд пелюсток логотипа: скільки кроків пройдено, стільки їх заповнено; остання жовта */
-export const PetalRow = ({ n, of }) => { const per = 12 / of; return <svg class="pt-r" viewBox="0 0 340 24" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <g key={i} transform={`translate(${spot(i, of).toFixed(1)},12)`} class={i < per * (n - 1) ? 'on' : i < per * n ? 'on new' : ''} style={{ '--i': i % per }}><path d={PT} class="o" /><path d={PT} class="f" style={i === 11 ? 'fill:var(--ccore,var(--lem))' : null} /></g>)}</svg>; };
-/** Шапка кроку: який це крок і що зробити. Однакова в «Подобово», «Погодинно» й послугах */
-export const Steps = ({ n, of = 3, title, sub, back, label = 'Назад', focus }) => <header class="stp"><div class="stp-t">{back && <Round icon="back" label={label} onClick={back} />}<p class="t2 grow">{`Крок ${n} з ${of}`}</p>{n > 1 && <Call />}</div><PetalRow n={n} of={of} /><Title class="stp-h" focus={focus}>{title}</Title>{sub && <p class="sm">{sub}</p>}</header>;
-/** Забронювали: ряд пелюсток складається в коло логотипа */
-export function PetalFold({ size = 372, ...p }) {
-  const [on, set] = useState(false); useEffect(() => { const t = setTimeout(() => set(true), 350); return () => clearTimeout(t); }, []);
-  return <svg {...p} class={cx('pt-f', on && 'on')} viewBox="0 0 340 128" aria-hidden="true"><g class="ck" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M161 65l6.4 6.4L180 58" /></g>{Array.from({ length: 12 }, (_, i) => { const a = (i + 3) * 30, r = a * Math.PI / 180; return <path key={i} d={PT} style={{ transform: on ? `translate(${(170 + 41 * Math.cos(r)).toFixed(1)}px,${(64 + 41 * Math.sin(r)).toFixed(1)}px) rotate(${a}deg) scale(1.15)` : `translate(${spot(i, 3).toFixed(1)}px,64px)`, transitionDelay: i * .035 + 's', fill: i === 11 ? 'var(--ccore,var(--lem))' : null }} />; })}</svg>;
+/** Квітка поступу: чотири пелюстки на крок. Жовта лишається блідою, поки не забронювали */
+export function StepLily({ n, of = 3, size = 84 }) {
+  const per = 12 / of, to = n >= of ? 11 : per * n, [open, set] = useState(calm() ? to : per * (n - 1)); useEffect(() => { const t = setTimeout(() => set(to), 140); return () => clearTimeout(t); }, [to]);
+  return <span class="stp-f" aria-hidden="true"><Lily size={size} open={open} front="var(--cfront,#fff)" core="var(--ccore,var(--lem))" /></span>;
 }
+/** Шапка кроку: який це крок і що зробити. Однакова в «Подобово», «Погодинно» й послугах. big: поступ уже показує велика квітка ліворуч */
+export const Steps = ({ n, of = 3, title, sub, back, label = 'Назад', focus, big, hero }) => <header class={cx('stp', big && 'led')}><div class="grow"><div class="stp-t">{back && <Round icon="back" label={label} onClick={back} />}<p class="t2">{`Крок ${n} з ${of}`}</p>{n > 1 && <Call class={hero && 'only-m'} />}</div><Title class="stp-h" focus={focus}>{title}</Title>{sub && <p class="sm">{sub}</p>}</div><StepLily n={n} of={of} /></header>;
 
 const isLong = t => t.length > 18 || t.split(/\s+/).some(w => w.length > 8);
 /** «Час<br />заброньовано» → «Час заброньовано» */
@@ -55,12 +50,12 @@ function useFit(title) {
   return r;
 }
 export const Hero = ({ pill, title, sub, foot, class: c, back, lily = {}, live, photo, extra }) => { const long = typeof title === 'string' && isLong(title), h = useFit(title); return <section class={cx('hero', c, long && 'long')}>
-  {photo && <Photo src={photo} />}{lily.fold ? <PetalFold /> : photo ? lily.check && <Flower {...lily} style={{ width: 132, height: 132, right: 16, top: 16 }} /> : <Flower size={372} {...lily} />}
+  {photo && <Photo src={photo} />}{(!photo || lily.check) && <Flower size={372} {...lily} />}
   <div class="row g12" style={{ minHeight: 32, alignItems: extra ? 'center' : 'flex-start' }}>{back && <Round class="only-m" icon="back" label={back[0]} onClick={back[1]} />}{extra}{pill && <p class="pill">{pill}</p>}<Call /><button type="button" class="lang" lang={EN ? 'uk' : 'en'} aria-label={EN ? 'Українською' : 'In English'} onClick={() => setLang(EN ? 'uk' : 'en')}>{EN ? 'УКР' : 'EN'}</button></div>
   <div class="txt" role={live ? 'status' : undefined}><h1 ref={h} class={cx('big', long && 'm')}>{title}</h1>{sub && <p class="sm" style="margin-top:12px;color:var(--ti2)">{sub}</p>}{foot && <div class="foot">{foot}</div>}</div>
 </section>; };
 
-export const BizHero = ({ biz, foot, off }) => <Hero title={biz.name} sub={place(biz)} pill={off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz) || null} foot={foot} photo={isPhoto(biz.cover) && photoUrl(biz.cover)} extra={biz.logo && <BizLogo biz={biz} s={64} class="hl" />} />;
+export const BizHero = ({ biz, foot, off, open }) => <Hero title={biz.name} sub={place(biz)} pill={off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz) || null} foot={foot} photo={isPhoto(biz.cover) && photoUrl(biz.cover)} extra={biz.logo && <BizLogo biz={biz} s={64} class="hl" />} lily={open ? { open } : {}} />;
 export { BizInfo } from './contacts.jsx';
 
 /** Портфоліо: стрічка фото, натискання відкриває на весь екран */
@@ -85,9 +80,9 @@ export const Fail = ({ e, retry }) => <div class="none" role="alert"><Icon n={e.
 
 /** Майстри. who: 'any' | id */
 export function StaffPick({ biz, list, team, who, onPick, dur }) {
-  const cur = biz.currency, staffed = list.filter(s => s.staff.length), sum = st => list.reduce((a, s) => a + priceBy(s, st, dur[s.id]), 0), low = Math.min(...list.length ? [list.reduce((a, s) => { const t = biz.staff.filter(x => s.staff.includes(x.id)).map(x => priceBy(s, x, dur[s.id])); return a + (t.length ? Math.min(...t) : priceBy(s, null, dur[s.id])); }, 0)] : [0]);
+  const cur = biz.currency, staffed = list.filter(s => s.staff.length), sum = st => list.reduce((a, s) => a + priceBy(s, st, dur[s.id]), 0), ends = f => list.reduce((a, s) => { const t = biz.staff.filter(x => s.staff.includes(x.id)).map(x => priceBy(s, x, dur[s.id])); return a + (t.length ? f(...t) : priceBy(s, null, dur[s.id])); }, 0), low = Math.min(...list.length ? [ends(Math.min)] : [0]), dear = ends(Math.max) > low;
   return <div role="group" aria-label="Майстер" class={cx('staff', team.length > 3 && 'many')}>
-    <button type="button" aria-pressed={who === 'any'} aria-label={'Будь-хто вільний, від ' + money(low, cur)} onClick={() => onPick('any')}><span class="av" style="width:48px;height:48px;background:var(--lil)"><Lily size={40} /></span><span class="nm">Будь-хто</span><span class="lv">вільний</span><span class="pr">від {money(low, cur)}</span></button>
+    <button type="button" aria-pressed={who === 'any'} aria-label={`Будь-хто вільний, ${dear ? 'від ' : ''}${money(low, cur)}`} onClick={() => onPick('any')}><span class="av" style="width:48px;height:48px;background:var(--lil)"><Lily size={40} /></span><span class="nm">Будь-хто</span><span class="lv">вільний</span><span class="pr">{dear && 'від '}{money(low, cur)}</span></button>
     {team.map(m => { const no = !able(m, staffed), i = biz.staff.indexOf(m), l = levelName(m); return <button type="button" key={m.id} disabled={no} aria-pressed={who === m.id} aria-label={[m.name, l, no ? 'не виконує обрані послуги' : money(sum(m), cur)].filter(Boolean).join(', ')} onClick={() => onPick(m.id)}><span class="av" style={{ width: 48, height: 48, fontSize: 16, background: tint(i)[0], color: tint(i)[1], boxShadow: tint(i)[3] !== 'transparent' ? `inset 0 0 0 1px ${tint(i)[3]}` : null }}>{initials(m.name)}{m.photo && <Face photo={m.photo} />}</span><span class="nm cut">{m.name.split(/\s+/)[0]}</span><span class="lv cut">{l || '\u00a0'}</span><span class="pr">{no ? 'не виконує' : money(sum(m), cur)}</span></button>; })}
   </div>;
 }
@@ -116,7 +111,7 @@ function MonthSheet({ onClose, onPick, sel, near, sl, ...p }) {
  */
 const localEnd = s => new Date(Date.parse(s.local.slice(0, 16) + ':00Z') + Date.parse(s.end) - Date.parse(s.at)).toISOString().slice(11, 16);
 export function TimePick({ biz, sl, today, last, day, setDay, slot, setSlot, need, others, change, whole, crew = 1 }) {
-  const wide = useWide('(min-width:1120px)'), [open, setOpen] = useState(false), strip = useRef(today);
+  const wide = useWide(biz.units?.length ? '(min-width:1300px)' : '(min-width:1120px)'), [open, setOpen] = useState(false), strip = useRef(today);
   const near = sl.nearest(today), cur = day || near || (near === null ? today : null);
   if (cur && !(cur >= strip.current && diffDays(strip.current, cur) < 7)) strip.current = diffDays(today, cur) < 7 ? today : monday(cur);
   const x = cur ? sl.day(cur) : { list: [], busy: true }, inline = EMBED === 'inline';

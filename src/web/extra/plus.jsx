@@ -64,14 +64,14 @@ export function CertField({ biz, f, put, show }) {
 export const plusClient = (biz, f, friend) => { const me = myKeys(biz.slug); return { ...(biz.extra?.cert && f.cert && { cert: f.cert }), ...(friend && { friend }), ...(me.length && { me }) }; };
 
 // ---------- сторінка запису клієнта ----------
-/** Зверху Telegram, далі деталі запису (children), під ними запрошення. only: у віджеті без запрошення */
-export function VisitPlus({ v, token, biz, only, children }) {
+/** Деталі запису (head), під ними Telegram, далі решта (children) і наприкінці запрошення. only: у віджеті без запрошення */
+export function VisitPlus({ v, token, biz, only, head, children }) {
   const x = biz?.extra, [d, set] = useState(null), wait = useRef(false), args = { p_visit_id: v.visit_id, ...(token ? { p_token: token } : {}) }, soon = Date.parse(v.starts_at) > Date.now() && ['confirmed', 'cancel_requested'].includes(v.status), need = !!x && (!!x.telegram && soon || !!x.friend && !only);
   const load = () => call('my_extra', args).then(set, () => {});
   useEffect(() => { if (need) load(); }, [need, v.visit_id, v.pay_until, v.status]);
   // Повернулися з Telegram: показуємо, що вже увімкнено
   useEffect(() => { const f = () => { if (wait.current && document.visibilityState === 'visible') load(); }; document.addEventListener('visibilitychange', f); window.addEventListener('focus', f); return () => { document.removeEventListener('visibilitychange', f); window.removeEventListener('focus', f); }; });
-  if (!need || !d) return children;
+  if (!need || !d) return <>{head}{children}</>;
   const connect = async () => {
     // Вікно відкриваємо одразу, бо після запиту браузер його вже не дозволить
     const w = window.open('', '_blank'); if (w) w.opener = null;
@@ -82,7 +82,7 @@ export function VisitPlus({ v, token, biz, only, children }) {
     if (navigator.share) { try { return await navigator.share({ text: tr(text), url: link }); } catch (e) { if (e.name === 'AbortError') return; } }
     toast(await copy(text + ' ' + link) ? 'Запрошення скопійовано. Надішліть його другові' : 'Не вдалося скопіювати');
   };
-  return <>{x.telegram && soon && (d.telegram ? <div class="tgc on" role="status"><span class="av"><Icon n="check" s={22} w={2.2} /></span><span class="grow"><span class="t2">Telegram увімкнено</span><span class="sm">Нагадаємо там про візит і зміни</span></span></div>
+  return <>{head}{x.telegram && soon && (d.telegram ? <div class="tgc on" role="status"><span class="av"><Icon n="check" s={22} w={2.2} /></span><span class="grow"><span class="t2">Telegram увімкнено</span><span class="sm">Нагадаємо там про візит і зміни</span></span></div>
     : <button type="button" class="tgc" onClick={connect}><span class="av"><Icon n="send" s={22} /></span><span class="grow"><span class="t2">Нагадати в Telegram</span><span class="sm">Відкриється бот. Натисніть у ньому «Start»</span></span><Icon n="arrow" s={20} /></button>)}{children}
     {!only && (d.ready ? <section class="fr" aria-label="Ваша знижка"><h2 class="h2">Ваша знижка {d.ready}%</h2><p style="margin-bottom:0">Друг уже побував тут. Запишіться з цього пристрою, і знижка врахується сама.</p></section>
       : d.code && <section class="fr" aria-label="Запросити друга"><h2 class="h2">Приведіть друга</h2><p>Він отримає {d.percent}% знижки на перший візит. А ви {d.percent}% на свій наступний, коли друг прийде.</p><Btn class="full m" onClick={invite}><Icon n="share" s={20} />Запросити</Btn></section>)}</>;

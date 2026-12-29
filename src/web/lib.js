@@ -47,7 +47,7 @@ export const saved = () => (store.get(MINE) || []).filter(x => x && x.v && x.t);
 export function remember(visit, token, extra) {
   if (!token) return;
   const old = saved(), was = old.find(x => x.v === visit.visit_id);
-  const row = { claimed: false, ...was, v: visit.visit_id, t: token, slug: visit.slug, business: visit.business, at: visit.starts_at, end: visit.ends_at, local: visit.local_start.slice(0, 16), what: visit.items.map(i => i.service).join(', '), status: visit.status, ...extra };
+  const row = { claimed: false, ...was, v: visit.visit_id, t: token, slug: visit.slug, business: visit.business, at: visit.starts_at, end: visit.ends_at, local: visit.local_start.slice(0, 16), what: visit.items.map(i => i.service).join(', '), status: visit.status, ...(visit.stay && { stay: { from: visit.stay.from, to: visit.stay.to, unit: visit.stay.unit } }), ...(visit.place && { rent: true }), ...extra };
   store.set(MINE, [row, ...old.filter(x => x.v !== visit.visit_id && Date.now() - Date.parse(x.end) < 60 * 864e5)].slice(0, 20));
 }
 /** Чужий чи неіснуючий: більше не пропонуємо додати */
@@ -141,7 +141,7 @@ export const durOf = (s, min, st) => range(s) ? (min || s.min_duration_min) : ow
 export const levelName = st => st?.title || st?.level?.name || (typeof st?.level === 'string' ? st.level : '');
 export const doers = (biz, s) => biz.staff.filter(x => s.staff.includes(x.id));
 export const fromPrice = (biz, s, min) => { const t = doers(biz, s).map(x => priceBy(s, x, min)); return t.length ? Math.min(...t) : hours(s, s.price_from ?? s.price, min); };
-export const varies = (biz, s) => new Set(doers(biz, s).map(x => priceBy(s, x))).size > 1 || (s.price_from != null && s.price_from < s.price);
+export const varies = (biz, s) => (l => l.length ? new Set(l.map(x => priceBy(s, x))).size > 1 : s.price_from != null && s.price_from < s.price)(doers(biz, s));
 /** Чи виконує майстер усе обране (послуги без майстра, як-от зал, не рахуються) */
 export const able = (st, list) => list.every(s => !s.staff.length || s.staff.includes(st.id));
 export const place = biz => biz.address || biz.locations?.[0]?.address || '';

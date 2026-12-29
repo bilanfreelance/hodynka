@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { useMaps } from '../store.jsx'; import { BizTabs, Screen } from '../frame.jsx';
 import { Btn, Empty, Field, Icon, Round, Segmented, Sheet, cx } from '../../shared/ui.jsx';
 import { WD, WDF, addDays, cnt, cycleDay, dm, dur, hm, relDay, wd } from '../../shared/dates.js';
-import { Offs } from './offs.jsx'; import { AddBtn, Confirm, Conflicts, DatePick, Go, Sec, Switch, Times, attempt, axisOf, ownWeek, rng, rpc, say, weekDay, withCfg } from './lib.jsx';
+import { Offs } from './offs.jsx'; import { ClassHold } from '../classes/warn.jsx'; import { AddBtn, Confirm, Conflicts, DatePick, Go, Sec, Switch, Times, attempt, axisOf, ownWeek, rng, rpc, say, weekDay, withCfg } from './lib.jsx';
 import { firstName } from './team.jsx';
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -84,12 +84,18 @@ function Rules({ a }) {
 }
 export function Pick({ opts, value, f, onPick }) { const [w, set] = useState(null); return <div class="b-chips">{opts.map(v => <button type="button" class="chip" key={String(v)} disabled={w !== null} aria-pressed={(w !== null ? w[0] : value) === v} onClick={async () => { set([v]); try { await onPick(v); } finally { set(null); } }}>{f(v)}</button>)}</div>; }
 
+/** Заїзд і виїзд, які ніхто не позначив, застосунок позначає сам. Власник може вимкнути */
+function Auto({ a }) {
+  const [flip, set] = useState(null), on = flip ?? a.cfg.business.more?.auto !== false;
+  return <><Sec>Заїзд і виїзд</Sec><div class="card" style="padding:4px 16px"><Switch label="Позначати самому застосунку" sub={on ? 'Якщо ніхто не натиснув «Заїхали», позначимо ввечері того дня, а виїзд через годину після часу виїзду. Завжди можна скасувати' : 'Заїзд і виїзд позначаєш лише ти або гість зі своєї сторінки'} checked={on} disabled={flip !== null} onChange={async v => { set(v); await attempt(async () => { await rpc('save_more', { p_business_id: a.biz.id, p: { auto: v } }); await a.reload(); }, v ? 'Увімкнено' : 'Вимкнено'); set(null); }} /></div></>;
+}
+
 // ---------- екран ----------
 export const Schedule = withCfg('Графік', ({ a, p }) => {
   const { cfg } = a, m = useMaps(), mine = !a.isDesk, team = cfg.staff.filter(s => s.active);
-  const [who, setWho] = useState(mine ? cfg.me.resource_id : p.resource_id || null), [day, setDay] = useState(null), [ex, setEx] = useState(null), [bad, setBad] = useState(null), [drop, setDrop] = useState(null), [reset, setReset] = useState(false), [draft, setDraft] = useState(false);
+  const [who, setWho] = useState(mine ? cfg.me.resource_id : p.resource_id || null), [day, setDay] = useState(null), [ex, setEx] = useState(null), [bad, setBad] = useState(null), [hold, setHold] = useState(null), [drop, setDrop] = useState(null), [reset, setReset] = useState(false), [draft, setDraft] = useState(false);
   const deep = !!p.resource_id, s = who && m.staff[who], own = who ? ownWeek(cfg, who) : null, cyc = who && cfg.business.cycles?.[who], mode = cyc || draft ? 'cycle' : own ? 'own' : 'biz', week = own || cfg.hours.business, can = a.isAdmin || (who && who === cfg.me.resource_id && cfg.me.can_edit_schedule), off = a.isDesk || can;
-  const act = async (fn, a1, ok) => { try { const r = await rpc(fn, a1); await a.reload(); a.touch(); setDay(null); setEx(null); setDrop(null); setReset(false); if (r?.conflicts?.length) setBad(r.conflicts); else a.toast(ok); } catch (e) { say(e); } };
+  const act = async (fn, a1, ok) => { try { const r = await rpc(fn, a1); await a.reload(); a.touch(); setDay(null); setEx(null); setDrop(null); setReset(false); if (r?.classes?.length) setHold(r.classes); if (r?.conflicts?.length) setBad(r.conflicts); else if (!r?.classes?.length) a.toast(ok); } catch (e) { say(e); } };
   const save = w => { setDraft(false); return act('save_hours', { p_business_id: a.biz.id, p_resource_id: who || null, p_week: w }, 'Графік збережено'); }, pickWho = id => { setWho(id); setDraft(false); };
   if (mine && !s) return <Screen title="Графік" back nav><BizTabs /><Empty icon="clock" title="Твого графіка ще немає" text="Попроси власника додати тебе до команди" /></Screen>;
   const list = cfg.exceptions.filter(e => (e.resource_id || null) === (who || null) && e.date >= a.today).sort((x, y) => x.date < y.date ? -1 : 1), all = who ? cfg.exceptions.filter(e => !e.resource_id && e.date >= a.today).sort((x, y) => x.date < y.date ? -1 : 1) : [];
@@ -100,7 +106,7 @@ export const Schedule = withCfg('Графік', ({ a, p }) => {
     {who && can && <div class="b-fit" style="margin-bottom:8px"><Segmented label="Який графік" value={mode} options={[['biz', 'Як у бізнесу'], ['own', 'Щотижня свій'], ['cycle', 'Змінний']]} onChange={v => { if (v === mode) return; if (v === 'cycle') setDraft(true); else if (!cyc && draft && (v === 'own') === !!own) setDraft(false); else if (v === 'own') save(own && Object.keys(own).length ? own : cfg.hours.business); else setReset(true); }} /></div>}
     {who && !can && <p class="sm dim" style="margin:0 4px 12px">{cyc ? 'Змінний графік.' : own ? 'Свій графік.' : 'Графік як у бізнесу.'}{mine && ' Змінити його може власник'}</p>}
     {mode === 'cycle' ? <Cycle key={who + JSON.stringify(cyc || 0)} c={cyc} week={week} today={a.today} can={can} onSave={async p => { await act('save_cycle', { p_business_id: a.biz.id, p_resource_id: who, p }, 'Змінний графік збережено'); setDraft(false); }} /> : <Week week={week} today={wd(a.today)} onDay={can && (!who || own) ? setDay : null} />}
-    {!who && <Rules a={a} />}
+    {!who && <Rules a={a} />}{!who && a.isAdmin && (cfg.business.units || []).some(u => u.by === 'night') && <Auto a={a} />}
     <Sec right={can && <AddBtn soft aria-label="Додати особливий день" onClick={() => setEx({})} />}>{who ? 'Особливі дні' : 'Свята й особливі дні'}</Sec>
     <div class="card b-list" style="padding:4px 16px">{list.map(e => exRow(e, can))}{all.length > 0 && who && all.map(e => <div class="b-line" key={e.id}><span class="grow"><span class="t2" style="display:block">{dm(e.date)}{e.note && `, ${e.note}`}</span><span class="sm dim" style="display:block;margin-top:2px">Для всього бізнесу, {e.closed ? 'вихідний' : e.intervals.map(i => i.join('–')).join(', ')}</span></span></div>)}{!list.length && !all.length && <p class="sm dim" style="padding:16px 0">{!can ? 'Поки немає' : !who ? 'Додай свято або день, коли працюєте не так, як завжди' : mine ? 'Додай дату, коли працюєш не так, як завжди' : 'Додай дату, коли майстер працює не так, як завжди'}</p>}</div>
     {who && <Offs id={who} />}{off && team.length > 0 && <Btn icon="sun" style="width:100%;margin-top:16px;padding:0 12px" onClick={() => a.go('timeoff', who ? { resource_id: who } : {})}>Додати відпустку або вихідний</Btn>}
@@ -108,6 +114,6 @@ export const Schedule = withCfg('Графік', ({ a, p }) => {
     {ex && <ExSheet a={a} id={who || null} x={ex.id != null ? ex : null} onClose={() => setEx(null)} onDrop={() => { setDrop(ex); setEx(null); }} onSave={x => act('save_exception', { p_business_id: a.biz.id, p: x }, 'Збережено')} />}
     {drop && <Confirm title={`Видалити ${dm(drop.date)}?`} text="Цей день знову буде за звичайним графіком." yes="Видалити" onYes={() => act('delete_exception', { p_id: drop.id }, 'Видалено')} onClose={() => setDrop(null)} />}
     {reset && <Confirm title="Повернути графік бізнесу?" text={`Свій графік ${mine ? '' : `(${s.name}) `}зникне, діятиме спільний.`} yes="Повернути" onYes={() => save(null)} onClose={() => setReset(false)} />}
-    {bad && <Conflicts list={bad} onClose={() => setBad(null)} />}
+    {bad ? <Conflicts list={bad} onClose={() => setBad(null)} /> : hold && <ClassHold list={hold} onClose={() => setHold(null)} />}
   </Screen>;
 }, { nav: true });

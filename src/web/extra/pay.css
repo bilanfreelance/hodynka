@@ -5,3 +5,5 @@
 .pay-x{margin-top:12px;border-radius:16px;background:var(--lem);color:var(--ti);padding:10px 14px;font-size:14px;line-height:19px;font-weight:500}
 .pay-n{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;color:var(--ink2)}
 @media(min-width:900px){.pay{padding:28px;margin-top:0}}
+.su-code{display:flex;align-items:center;gap:12px;border-radius:18px;background:var(--lem);color:var(--ti);padding:8px 8px 8px 16px;margin-top:8px}.su-code .xs,.su-code b{display:block}.su-code b{font-size:22px;line-height:28px;font-weight:600;overflow-wrap:anywhere;letter-spacing:-.01em}
+.cd-u{display:grid;gap:8px;margin-top:16px;padding:20px;border-radius:28px;background:var(--lil2)}.cd-u .su-t{font-size:30px;line-height:36px}.cd-u .su-code{margin:4px 0;background:var(--card);color:var(--ink)}.cd-u .su-code b{display:block;font-size:17px;line-height:24px;letter-spacing:-.02em;white-space:nowrap}.cd-u .su-code .ib{font-size:15px;line-height:21px;white-space:normal}

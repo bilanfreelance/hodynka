@@ -1,10 +1,17 @@
 // Харчування: сніданок, обід, вечеря. Ціна за порцію, гість каже, на скількох людей і в які дні. День рахуємо від заїзду (0), так само як база.
 import './meals.css';
 import { addDays, cnt, dayNum, diffDays, dm, full } from './dates.js';
-export const MEALS = { breakfast: ['Сніданок', 'sun', '09:00', 'Зранку після кожної ночі, разом із днем виїзду'], lunch: ['Обід', 'pot', '13:00', 'У дні між заїздом і виїздом, тож для однієї ночі обіду немає'], dinner: ['Вечеря', 'moon', '19:00', 'Щовечора, крім дня виїзду'] };
+export const MEALS = { breakfast: ['Сніданок', 'm-sunrise', '09:00', 'Зранку після кожної ночі, разом із днем виїзду', [1, '20:00']], lunch: ['Обід', 'm-sun', '13:00', 'У дні між заїздом і виїздом, тож для однієї ночі обіду немає', [0, '09:00']], dinner: ['Вечеря', 'm-moon', '19:00', 'Щовечора, крім дня виїзду', [0, '14:00']], own: ['Своє', 'm-clock', '16:00', 'У дні проживання, коли гість уже заїхав і ще не виїхав', [0, '10:00']] };
+/** Тарілка з виделкою й ножем, у кутку знак часу доби */
+export const mealIcon = a => (MEALS[a?.meal || a] || MEALS.own)[1];
 const WD = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-/** Дні, коли цю їжу подають: [{i, d}] */
-export const mealDays = (meal, from, to) => { const n = diffDays(from, to), a = meal === 'dinner' ? 0 : 1, b = meal === 'breakfast' ? n : n - 1; return Array.from({ length: Math.max(0, b - a + 1) }, (_, k) => ({ i: a + k, d: addDays(from, a + k) })); };
+/** Дні, коли цю їжу подають: [{i, d}]. a: сама послуга або лише її вид; w = {ci, co}: своя їжа дивиться на час заїзду й виїзду */
+export const mealDays = (a, from, to, w) => { const meal = a?.meal || a, n = diffDays(from, to), own = meal === 'own', x = own ? a.serve >= (w?.ci || '14:00') ? 0 : 1 : meal === 'dinner' ? 0 : 1, z = own ? a.serve <= (w?.co || '11:00') ? n : n - 1 : meal === 'breakfast' ? n : n - 1; return Array.from({ length: Math.max(0, z - x + 1) }, (_, k) => ({ i: x + k, d: addDays(from, x + k) })); };
+/** До котрої приймають замовлення на день d: місцевий час «2027-01-03T20:00» */
+export const mealCut = (a, d) => { const [k, t] = a.cut_time ? [a.cut_days || 0, a.cut_time] : MEALS[a.meal]?.[4] || [0, a.serve], x = `${addDays(d, -k)}T${t}`, z = `${d}T${a.serve || '23:59'}`; return x < z ? x : z; };
+export const mealOpen = (a, d, now) => !now || now.slice(0, 16) < mealCut(a, d);
+/** «Замовити можна до 20:00 напередодні» */
+export const cutText = a => { const [k, t] = a.cut_time ? [a.cut_days || 0, a.cut_time] : MEALS[a.meal]?.[4] || [0, a.serve]; return `Замовити чи змінити можна до ${t} ${k === 0 ? 'того самого дня' : k === 1 ? 'напередодні' : `за ${k} дні`}`; };
 /** Обрані дні, що справді є: усі, якщо нічого не обирали або обране вже не потрапляє в дати */
 export const chosen = (days, on) => { const x = on ? days.filter(d => on.includes(d.i)) : days; return x.length ? x : days; };
 /** Що піде в базу: {qty} або {qty, days}, коли обрано не всі дні */

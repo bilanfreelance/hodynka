@@ -8,7 +8,7 @@ export default async t => {
   const cash = async () => (await rpc(U, 'app_cash', { p_business_id: B })).tills.cash.now, mark = (v, on, till) => rpc(U, 'set_visit_paid', { p_visit_id: v.visit_id, p_paid: on, ...(till && { p_till: till }) });
   const prepay = (on, percent = 30) => rpc(U, 'prepay_set', { p_business_id: B, p_on: on, p_percent: percent }), form = v => rpc(null, 'prepay_form', { p_visit_id: v.visit_id, p_token: v.manage_token });
   const order = v => one('select id from internal.prepay_orders where visit_id=$1 order by created_at limit 1', [v.visit_id]), bank = async v => q(`select internal.prepay_apply($1,'approved',true)`, [await order(v)]), back = async (v, what) => rpc(U, 'prepay_return', { p_id: await order(v), p_what: what });
-  const drop = v => rpc(U, 'cancel_booking', { p_visit_id: v.visit_id });
+  const drop = v => rpc(U, 'cancel_booking', { p_visit_id: v.visit_id }).then(async r => { if ((await rpc(U, 'app_visit', { p_visit_id: v.visit_id })).in_hand > 0) await rpc(U, 'money_back', { p_visit_id: v.visit_id, p_how: 'returned' }); return r; });
 
   await section('Рецензія: онлайн-оплата й каса', async () => {
     U = await newUser('rev24@test.ua'); B = (await rpc(U, 'start_business', { p_name: 'Сосни', p_slug: 'sosny-24', p_sphere: 'rooms', p_owner_name: 'Ганна', p_units: [{ kind: 'cabin', count: 3, price: 1000 }, { kind: 'sauna', price: 700 }, { kind: 'tub', price: 600 }] })).business_id;

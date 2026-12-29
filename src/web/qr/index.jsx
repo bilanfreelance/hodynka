@@ -28,7 +28,7 @@ export function Qr({ code }) {
   const [d, set] = useState(null), [e, setE] = useState(null), live = useRef(true);
   const load = async () => { const p_mine = [...passes(), ...saved()].slice(0, 20).map(x => x.v + '.' + x.t); try { const r = await call('qr_open', { p_code: code, ...(p_mine.length ? { p_mine } : {}) }); if (live.current) { set(r); setE(null); } } catch (x) { if (live.current) { setE(x); if (x.code !== 'OFFLINE') set(null); } } };
   useEffect(() => { live.current = true; load(); const f = () => { if (!document.hidden) load(); }; document.addEventListener('visibilitychange', f); return () => { live.current = false; document.removeEventListener('visibilitychange', f); }; }, [code]);
-  const { d: biz } = useBiz(d?.business.slug), K = useStay(!!biz?.territory)?.StayVisit;
+  const { d: biz } = useBiz(d?.business.slug), K = useStay(!!biz?.territory || !!d?.stay)?.StayVisit;
   useEffect(() => { seo({ title: d ? `${d.unit.name}, ${d.business.name}` : 'Для гостей' }); }, [d?.unit.name]);
   if (!d && e) return <div class="lay" style="justify-content:center">{e.code === 'QR_OLD' ? <div class="none" style="align-items:center;text-align:center;padding:32px 24px"><Lily size={72} disc /><h1 class="h2" style="margin-top:20px">Цей код уже не діє</h1><p class="p dim" style="margin-top:8px">Його замінили на новий. Скажіть, будь ласка, власнику, що тут висить старий.</p></div> : <Fail e={e} retry={load} />}</div>;
   if (!d) return <div class="lay s4" aria-busy="true"><div class="side"><div class="sk hero" style="background:var(--mut)" /></div><div class="main"><div class="body" style="padding-top:8px"><Skeleton h={120} n={3} /></div></div></div>;
@@ -36,7 +36,7 @@ export function Qr({ code }) {
   return <div class={'lay s4 qr ' + coverClass(b.cover)}><div class="side"><Hero title={u.name} sub={b.name} photo={ph && photoUrl(ph)} pill={me?.here && me.stay ? 'Ви тут' : null} foot={u.note && <p class="p" translate="no">{u.note}</p>} /></div>
     <div class="main"><div class="body">
       {me?.wifi && <Wifi w={me.wifi} />}{!me && (d.over ? <p class="note soft" style="margin-top:8px"><Icon n="heart" s={20} /><span>Ваше проживання завершилося. Дякуємо, що були з нами.</span></p> : <Prove code={code} done={load} />)}
-      {me?.stay && <StayMore id={me.visit_id} token={t} changed={() => {}} />}
+      {me?.stay && <StayMore id={me.visit_id} token={t} changed={() => {}} biz={biz} Goods={K?.Goods} />}
       {link && <a class="row-b" style="margin-top:12px" {...href(visitUrl(link.v, link.t))}><Icon n="calendar" /><span class="grow t2">Моє бронювання</span><Icon n="next" s={20} /></a>}
       {u.amenities.length > 0 && <><div class="sech"><h2 class="h2">Зручності</h2></div><ul class="qr-am">{u.amenities.filter(x => AMEN[x]).map(x => <li key={x}><Icon n={x} s={20} />{AMEN[x]}</li>)}</ul></>}
       <div class="sech"><h2 class="h2">Правила</h2></div><ul class="qr-ru">

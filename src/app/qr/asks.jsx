@@ -29,12 +29,6 @@ export const Asks = withCfg('Запити гостей', ({ a }) => {
     : <div class="ak-g">{live.map(x => <Ask key={x.id} a={x} full done={done} />)}{dead.map(x => <Ask key={x.id} a={x} full done={done} />)}</div>}</Screen>;
 }, { can: a => a.isDesk });
 
-/** «Сьогодні»: скільки гостей чекає на відповідь */
-export const AskHint = () => { const a = useApp(); return a.isDesk && a.cfg?.business.units?.length > 0 ? <Hint a={a} /> : null; };
-function Hint({ a }) {
-  const [d] = useLoad(() => rpc('app_asks', { p_business_id: a.cfg.business.id }).catch(() => null), [a.cfg.business.id, a.rev]), l = (d || []).filter(x => x.state === 'new'), x = l.find(y => big(y.kind)) || l[0];
-  return x ? <button type="button" class="ak-t" onClick={() => a.go('asks')}><span class="av"><Icon n="bell" s={21} /></span><span class="grow"><b>{cnt(l.length, 'запит', 'запити', 'запитів')} від гостей</b><span class="sm cut">{x.unit}: {big(x.kind) ? `${LOOK[x.kind][2].toLowerCase()}, ${x.title[0].toLowerCase()}${x.title.slice(1)}` : x.title}</span></span><Icon n="next" s={18} /></button> : null;
-}
 /** На екрані бронювання */
 export function VisitAsks({ v, run }) {
   const a = useApp(), on = !!v.stay && a.isDesk, [d, , reload] = useLoad(() => on ? rpc('app_asks', { p_business_id: a.biz.id, p_visit_id: v.visit_id }).catch(() => null) : Promise.resolve(null), [v.visit_id, on, a.rev]), [all, setAll] = useState(false);

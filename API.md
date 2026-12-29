@@ -270,3 +270,11 @@ line   = {t,n,price|null,sum,kind:'night'|'weekend'|'season'|'guest'|'clean'|'pa
 - `copies`, `copy_back(p_day, p_parts)`: копія налаштувань щоночі, 14 днів. Записи й оплати копія не чіпає.
 - `territory.style`: `city topo hodynka paper above evening` або нічого (звичайний); `items` має новий вид `hill`.
 - `more.shut`: дні, коли заклад зачинено (для примітки гостю).
+
+## 2.7: кухня, повернення грошей, приїзд сам (032_kitchen)
+- `meal_served(p_visit_id, p_addon_id, p_d, p_on?)`: порцію подано; відповідь як у `meals_plan`. Нагадування кухні приходять перед часом страви.
+- `money_back(p_visit_id, p_how: 'kept'|'returned', p_till?)`: що зробили з оплатою скасованого візиту. `visit.in_hand` скільки грошей ще в закладі, `visit.back` що вирішили.
+- `app_due(p_business_id)`: `back` скасовані з оплатою, `card` чекають на переказ.
+- `guest_here(p_visit_id, p_token)`: гість сам натиснув «Ми приїхали». Приїзд і виїзд можуть позначатися самі, це вимикають у графіку.
+- `class_keep(p_session_ids)`: заняття у вихідний чи поза графіком лишити й знову відкрити для запису. Доти воно `held`: у розкладі є, онлайн не продається.
+- `visit_mail(p_visit_id, p_token, p_email)`: додати пошту до вже зробленого запису.

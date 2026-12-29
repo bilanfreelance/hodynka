@@ -38,9 +38,9 @@ export default async t => {
 
   await section('2.5 прибирання: кому що приходить', async () => {
     const tok = async u => (await rpc(u, 'news_token')).token, ot = await tok(U); await rpc(U, 'unit_clean', { p_unit_id: C2.id }); const v = await stay('Ірина', C2, -2, 0); await state(v, 'in');
-    await q(`update stays set out_at=now()-interval '1 minute' where visit_id=$1`, [v.visit_id]); await q('select internal.tick_stay()');
+    await q(`update stays set out_at=now()-interval '61 minutes' where visit_id=$1`, [v.visit_id]); await q('select internal.tick_stay()');
     let a = await news(ot); eq(a.map(x => x.news), ['clean'], 'власник прибирає сам: на телефон лише прибирання'); eq(a[0].title, 'Треба прибрати: Будиночок 2', 'зрозумілий текст'); ok(a[0].dirty && a[0].unit_id === C2.id, 'є що натиснути'); ok(!JSON.stringify(a).includes('Ірина'), 'без імен');
-    const all = await news(ot, true); ok(all.some(x => x.news === 'gone' && x.quiet && x.body === 'Ірина'), 'у застосунку видно й виїзд'); ok(!all.some(x => x.news === 'come'), 'свою дію собі не показуємо');
+    const all = await news(ot, true); ok(all.some(x => x.news === 'gone' && x.quiet && x.body.startsWith('Ірина. Позначено автоматично')), 'у застосунку видно й виїзд'); ok(!all.some(x => x.news === 'come'), 'свою дію собі не показуємо');
     const inv = await rpc(U, 'invite_cleaner', { p_business_id: B, p_name: 'Галя' }), H = await newUser('halia25@test.ua'); eq((await rpc(H, 'accept_invite', { p_token: inv.token })).role, 'cleaner', 'запросили'); const ht = await tok(H); eq((await rpc(H, 'app_me')).businesses.map(b => b.role), ['cleaner'], 'роль видно');
     const cfg = await rpc(H, 'app_config', { p_business_id: B }); eq([cfg.business.units, cfg.staff, cfg.members, cfg.business.clean_by], [undefined, [], [], 'staff'], 'ні цін, ні людей; «прибирає працівник» увімкнулося саме');
     for (const [f, p] of [['app_calendar', { p_from: D(0), p_to: D(1) }], ['app_stays', { p_from: D(0), p_to: D(1) }], ['app_clients', {}], ['app_money', { p_month: D(0) }], ['app_stats', {}], ['stay_quote', { p: { unit_id: C1.id, from: D(40), to: D(41), guests: 1 } }]]) await rpc(H, f, { p_business_id: B, ...p }).then(r => ok(f === 'stay_quote', 'прибиральнику зась: ' + f, JSON.stringify(r).slice(0, 80)), () => ok(true));

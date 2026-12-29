@@ -2,7 +2,7 @@
 import { ReplyBtn } from './reply.jsx'; import { useEffect, useMemo, useState } from 'preact/hooks';
 import { store, rpc } from '../../shared/api.js'; import { bigIfNot, photoUrl, thumbUrl } from '../../shared/config.js'; import { SnagSheet } from './care.jsx'; import { WD, addDays, cnt, dayNum, diffDays, dm, full, hm, mins, money, phoneFmt, relDay, time, wd } from '../../shared/dates.js';
 import { Btn, Icon, Round, Sheet, Skeleton, cx, tint } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Nav, Screen } from '../frame.jsx'; import { Head } from '../day/calendar.jsx';
-import { Ava, MonthSheet, Retry, dayTitle, openAt, tel, toPay } from '../day/util.jsx'; import { STATES, Territory, useSheets } from '../../shared/territory.jsx'; import { dayOnlyStay, homeOf, hostOf, isSole, layout, stayOnly, plusText, rankOf } from '../../shared/territory-groups.js';
+import { Ava, MonthSheet, Retry, dayTitle, openAt, tel } from '../day/util.jsx'; import { MoneyChip } from '../day/marks.jsx'; import { STATES, Territory, useSheets } from '../../shared/territory.jsx'; import { dayOnlyStay, homeOf, hostOf, isSole, layout, stayOnly, plusText, rankOf } from '../../shared/territory-groups.js';
 import { Count, DatesField, ICON, guestsOn, UnitDot, WARN, nightsText, range, upTo, useStays, whoText } from './dates.jsx'; import { BlockUnit } from './grid.jsx'; import { StayGo } from './go.jsx'; import { cleanDone } from './clean.jsx'; import { objectsOf } from './tidy.js';
 import './live.css';
 
@@ -78,7 +78,7 @@ export function UnitCard({ u, s, day, onClose }) {
   const app = useApp(), { cfg, today, go, isDesk, isAdmin, seesAll } = app, live = day === today, [block, setBlock] = useState(false), [snag, setSnag] = useState(false), [big, setBig] = useState(false), v = s.v, st = v?.stay, by = u.by === 'night', away = (n, p) => { onClose(); go(n, p); }, only = stayOnly(u, objectsOf(cfg)) && !isSole(u), here = only && s.stays ? guestsOn(u, s.stays, day) : [];
   if (block) return <BlockUnit u={u} from={day >= today ? day : undefined} onClose={onClose} />; if (snag) return <SnagSheet unit={u} onClose={onClose} />;
   const book = () => by ? away('new', { kind: 'stay', unit_id: u.id, date: day >= today ? day : today }) : away('new', { kind: 'hour', roomId: u.resource_id, date: day }), can = isDesk && day >= today && u.access !== 'free' && !isSole(u) && !dayOnlyStay(u) && !only, free = s.st === 'free' || s.st === 'booked' && !v, cur = cfg.business.currency;
-  const owe = x => seesAll && x.total > 0 && x.status !== 'waitlisted' && (toPay(x) > 0 && !x.paid ? <span class="lv-owe">{toPay(x) < x.total ? <>{money(x.total, cur)}, ще взяти <b>{money(toPay(x), cur)}</b></> : <>До сплати <b>{money(x.total, cur)}</b></>}</span> : <span class="lv-owe ok"><Icon n="check" s={14} w={2.4} />Оплачено {money(x.total, cur)}</span>);
+  const owe = x => seesAll && x.total > 0 && x.status !== 'waitlisted' && <span class="lv-owe"><MoneyChip v={x} now={app.now} full /></span>;
   const clean = isDesk && live && s.st === 'clean' && !s.gap, person = (x, t) => <div class="lv-p"><button type="button" disabled={!x.client_name} aria-label={x.client_name && `Відкрити бронювання: ${x.client_name}`} onClick={() => away('visit', { id: x.visit_id, visit: x })}><Ava name={x.client_name || 'Г'} t={tint(0)} /><span class="grow"><b class="t2 cut">{x.client_name || 'Гості'}</b><span class="sm dim cl2">{t}</span>{owe(x)}</span></button>{x.client_phone && <Round icon="phone" label={`Подзвонити: ${x.client_name}, ${phoneFmt(x.client_phone)}`} href={tel(x.client_phone)} />}</div>;
   const main = v && live && ['today', 'out', 'in'].includes(s.st) && isDesk && !v.pay_until && v.status === 'confirmed', host = isDesk && only && !dayOnlyStay(u) && day >= today && here.length === 1, pic = u.photos?.[0];
   const more = [s.st !== 'closed' && u.access !== 'free' && !isSole(u) && isDesk && ['lock', 'Закрити дати', () => setBlock(true)], isDesk && by && live && s.st !== 'clean' && s.st !== 'in' && ['broom', 'Треба прибрати', async () => { onClose(); await cleanDone(app, u.id, u.name, false); }], isDesk && u.kind !== 'spot' && ['bell', 'Щось зламано', () => setSnag(true)], isAdmin && ['edit', 'Змінити обʼєкт', () => away('place', { id: u.id })]].filter(Boolean);
@@ -108,7 +108,7 @@ export const WAYS = [['draw', 'edit', 'Скласти самому', 'Прост
 const SAMPLE = { live: true, items: [{ k: 'water', pts: [[58, 30], [78, 24], [96, 34], [92, 52], [72, 56], [58, 46]] }, { k: 'path', pts: [[0, 82], [22, 70], [44, 68], [60, 78], [100, 74]] }, { k: 'trees', x: 18, y: 36, s: 1.2, r: 0 }, { k: 'trees', x: 40, y: 28, s: 1, r: 0 }, { k: 'fire', x: 38, y: 54, s: 1.2, r: 0 }, { k: 'bush', x: 12, y: 60, s: 1.2, r: 0 }] };
 
 /** Карта на «Сьогодні»: є карта, показуємо її; немає, пропонуємо зробити */
-export const TodayMap = () => { const { cfg, today, wide } = useApp(), [day, set] = useState(today); return !mapped(cfg).length ? <MapInvite /> : <section class="lv-t" aria-label="Карта території"><LiveMap day={day} set={set} fill={wide} /></section>; };
+export const TodayMap = ({ day, set }) => { const { cfg, wide } = useApp(); return !mapped(cfg).length ? <MapInvite /> : <section class="lv-t" aria-label="Карта території"><LiveMap day={day} set={set} fill={wide} /></section>; };
 
 /** Вид календаря «Карта» */
 export function MapView({ s, set }) {

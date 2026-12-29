@@ -11,11 +11,7 @@ export function gapsOf(cfg, d, today) {
     for (let i = 0, last = null; i < busy.length; i++) { const [a, b, live] = busy[i]; if (last && a > last[0] && (live || last[1])) { const from = last[0] < today ? today : last[0], n = diffDays(from, a); if (n >= 1 && n <= MAX && from < end && from >= today) out.push({ u, from, to: a, n }); } if (!last || b > last[0]) last = [b, live]; }
     return out; }).sort((a, b) => a.from < b.from ? -1 : 1);
 }
-const dealOf = (cfg, g) => (cfg.business.seasons || []).find(s => s.unit_ids?.length === 1 && s.unit_ids[0] === g.u.id && s.from <= g.from && s.to >= addDays(g.to, -1) && s.percent < 0);
-export function GapsHint() {
-  const { cfg, today, go, isDesk } = useApp(), [d] = useStays(today, addDays(today, FAR + 5)); if (!isDesk || !d) return null; const l = gapsOf(cfg, d, today).filter(g => !dealOf(cfg, g)); if (!l.length) return null;
-  return <button type="button" class="pd" onClick={() => go('gaps')}><span class="av" style="background:var(--blu);color:var(--ti)"><Icon n="calendar" s={20} /></span><span class="grow"><b class="t2">Порожні дні між гостями: {l.length}</b><span class="sm dim cut" style="display:block">{l.slice(0, 2).map(g => `${g.u.name}, ${range(g.from, g.to)}`).join('; ')}</span></span><Icon n="next" s={18} /></button>;
-}
+export const dealOf = (cfg, g) => (cfg.business.seasons || []).find(s => s.unit_ids?.length === 1 && s.unit_ids[0] === g.u.id && s.from <= g.from && s.to >= addDays(g.to, -1) && s.percent < 0);
 export function Gaps() {
   const { cfg, today, back, go, biz, reload, isAdmin } = useApp(), [d, e, again] = useStays(today, addDays(today, FAR + 5)), [pick, set] = useState(null), l = d && gapsOf(cfg, d, today), [busy, wait] = useState(false), cur = cfg.business.currency;
   const deal = async p => { wait(true); const ok = await attempt(async () => { await rpc('save_season', { p_business_id: biz.id, p: { name: 'Вільні дні', from: pick.from, to: addDays(pick.to, -1), unit_ids: [pick.u.id], percent: -p, price: null, min_nights: 1 } }); await reload(); }, `Знижка ${p}% діє на ${range(pick.from, pick.to)}`); wait(false); if (ok) set(null); };

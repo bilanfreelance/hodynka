@@ -56,11 +56,11 @@ function Split({ d, c }) {
       {parts.map(([t, , bg, s], i) => <div class={cx('mn-line', i === 2 && 'mn-sum')} key={t}>{bg && <i style={{ background: bg }} />}<span class="grow t2" style={{ fontWeight: i === 2 ? 600 : 500 }}>{t}</span><b>{s}</b></div>)}</div></>;
 }
 
-const Money = withCfg('Гроші', ({ a }) => {
+const Money = withCfg('Доходи й витрати', ({ a }) => {
   const now = a.today.slice(0, 7) + '-01', c = a.cfg.business.currency, maps = useMaps(), [m, set] = useMonth(a, now), [d, e, reload, old] = useMoney(a, m), [edit, setEdit] = useState(null), me = a.cfg.me.resource_id;
   const cur = d?.current || now, idle = d && !d.history.some(h => h.revenue || h.expenses || h.pay);
   const sub = s => s.ruled ? [s.percent > 0 && `${s.percent}% від ${money(s.base, c)}`, s.fixed > 0 && `оклад ${money(s.fixed, c)}`, s.bonus > 0 && `премії ${money(s.bonus, c)}`, s.fine > 0 && `штрафи ${money(s.fine, c)}`].filter(Boolean).join(' + ').replace(/ \+ штрафи/, ' − штрафи') || 'Нарахувань немає' : s.id === me ? 'Це ти. Можна не налаштовувати' : s.base > 0 ? `Послуг на ${money(s.base, c)}` : 'Ще не вирішено, як платити';
-  return <Screen back title="Гроші" class="ln" sub="Виручка, витрати й зарплата за місяць. Бачить лише власник">
+  return <Screen back title="Доходи й витрати" class="ln" sub="Виручка, витрати й зарплата за місяць. Бачить лише власник">
     <Months m={m} set={set} cur={cur} />
     {e ? <Fail e={e} retry={reload} /> : !d ? <Skeleton h={180} n={3} /> : <div class={old ? 'st-dim' : undefined} aria-busy={old || undefined}>
       <section class="card" aria-label="Підсумок місяця"><p class="sm dim">{d.month === cur ? 'Підсумок місяця на сьогодні' : 'Підсумок місяця'}</p><p class="st-hero">{signed(d.profit, c)}</p><Split d={d} c={c} /></section>
