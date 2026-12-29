@@ -109,7 +109,7 @@ a.lnk,button.lnk{text-decoration:underline;text-decoration-color:var(--line);tex
  .em-inline .hero>svg,.em-inline .hero.done>svg,.em-inline .hero.gone>svg{width:180px;height:180px;right:32px;top:84px}
  .side,.s2 .side{display:block;position:sticky;top:24px}.em-inline .side{position:static}
  .hd{padding:0 4px 16px 0}.hd.solo{padding-left:4px}.body{padding-bottom:32px;flex:1}
- .bar{border-radius:28px;bottom:24px;padding:16px;margin-top:auto}.bar::after{bottom:-24px;top:-36px;margin:0 -4px;background:linear-gradient(transparent,var(--bg) 40px)}.bar::before{border-radius:28px;box-shadow:0 14px 34px -14px rgba(48,36,110,.4)}
+ .bar{border-radius:28px;bottom:24px;padding:16px;margin-top:auto}.bar>:last-child::after{content:'';position:absolute;left:0;right:0;top:100%;height:24px}.bar::after{bottom:-24px;top:-36px;margin:0 -4px;background:linear-gradient(transparent,var(--bg) 40px)}.bar::before{border-radius:28px;box-shadow:0 14px 34px -14px rgba(48,36,110,.4)}
  .hero,.hero.done,.hero.gone,.hero.long,.side .sum{height:calc(100vh - 48px);min-height:600px;max-height:900px;padding:32px;border-radius:36px}.em-inline .side,.em-inline .hero,.em-inline .side .sum{height:100%;max-height:none}
  html:not(.em-inline) .hero>svg,html:not(.em-inline) .hero.done>svg,html:not(.em-inline) .hero.gone>svg{width:min(240px,30vh);height:min(240px,30vh);right:36px;top:96px}.hero .txt{padding:0!important}.hero.long .big{padding-top:0}
  .hero .big,.sum .big{font-size:clamp(56px,5.6vw,76px);line-height:.94}.hero .big.m{font-size:clamp(40px,3.8vw,52px);line-height:1}

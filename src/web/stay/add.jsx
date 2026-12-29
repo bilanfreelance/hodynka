@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { Btn, Icon, Round, Sheet, cx } from '../../shared/ui.jsx'; import { ICONS } from '../../shared/icons.js'; import { dayNum, dm, full, money } from '../../shared/dates.js';
 import { perPiece, pieces, FREE_QTY } from '../../shared/piece.js'; import { cutText, mealIcon, mealDays, mealOpen, portions } from '../../shared/meals.jsx'; import { Field2 } from '../parts.jsx';
-import { nb } from '../lib.js'; import { Count, freeFor, inPrice, kindIcon, rateIn } from './kit.jsx'; import { isOwn } from '../../shared/territory-groups.js'; import { HourRows } from './extras.jsx';
+import { nb } from '../lib.js'; import { Count, freeFor, inPrice, kindIcon, rateIn, cleanText } from './kit.jsx'; import { isOwn } from '../../shared/territory-groups.js'; import { HourRows } from './extras.jsx';
 
 const PER = { once: '', night: ' за добу', guest: ' з гостя', guest_night: ' з гостя за добу', hour: ' за годину' };
 export const goodIcon = a => a.meal ? mealIcon(a) : ICONS[a.icon] ? a.icon : 'sparkle';
@@ -35,12 +35,15 @@ export const goodNote = (a, v, guests, from, to, w) => { if (!v) return ''; if (
 /** goods: додаткові послуги, hours: платне погодинне. rows: що передати рядкам із часом. few: на телефоні спершу лише стільки */
 export function Extras({ biz, u, goods, hours, hrs, adds, set, add, rows, inPack = [], guests, from, to, w, few = 0, title = 'Можна додати за доплату', sub }) {
   const [all, more] = useState(false), [open, setOpen] = useState(null), cur = biz.currency, mine = hours.filter(h => isOwn(h, u) || hrs.some(x => x.unit_id === h.id)), rest = hours.filter(h => !mine.includes(h));
-  const l = [...rest.map(h => ({ h, id: h.id })), ...goods.map(a => ({ a, id: a.id, on: !!adds[a.id] }))], hide = few > 0 && !all && l.length > few + 1, shown = hide ? [...l.filter(x => x.on), ...l.filter(x => !x.on)].slice(0, Math.max(few, l.filter(x => x.on).length)) : l;
-  if (!l.length && !mine.length) return null;
+  const near = mine.filter(h => isOwn(h, u)), got = mine.filter(h => !near.includes(h)), all4 = [...got, ...rest], l = goods.map(a => ({ a, id: a.id, on: !!adds[a.id] })), hide = few > 0 && !all && l.length > few + 1, shown = hide ? [...l.filter(x => x.on), ...l.filter(x => !x.on)].slice(0, Math.max(few, l.filter(x => x.on).length)) : l;
+  if (!l.length && !hours.length) return null;
   const put = (a, v) => set({ ...adds, [a.id]: v || 0 }), tap = a => !asks(a) ? put(a, adds[a.id] ? 0 : 1) : a.meal && !(from && to) ? put(a, adds[a.id] ? 0 : {}) : setOpen(a);
   return <section class="adt-s" aria-label={title}><h3 class="t1">{title}</h3>{sub && <p class="sm dim">{sub}</p>}
-    <HourRows list={mine} {...rows} />
-    {shown.length > 0 && <div class="adt-g">{shown.map(({ h, a, id, on }) => h ? <Tile key={id} icon={kindIcon(h)} name={h.name} price={freeFor(h, u) || inPrice(h, u) ? 'Для вас безкоштовно' : rateIn(h, u, cur)} onClick={() => add(h)} /> : inPack.includes(id) ? <Tile key={id} icon={goodIcon(a)} name={a.name} off note="Уже входить у пакет" /> : <Tile key={id} icon={goodIcon(a)} name={a.name} price={goodPrice(a, cur)} on={on} note={on ? goodNote(a, adds[id], guests, from, to, w) : ''} onClick={() => tap(a)} />)}</div>}
+    {near.length > 0 && <><h4 class="t2 adt-h">Біля вашого житла</h4><HourRows list={near} {...rows} /></>}
+    {all4.length > 0 && <><h4 class="t2 adt-h">На території</h4><p class="sm dim">{all4.some(h => h.shared) ? 'Спільне для всіх гостей закладу.' : 'Спільне для всіх гостей, але у ваш час лише для вас.'}</p><HourRows list={got} {...rows} />
+      {rest.length > 0 && <div class="adt-g">{rest.map(h => <Tile key={h.id} icon={kindIcon(h)} name={h.name} price={freeFor(h, u) || inPrice(h, u) ? 'Для вас безкоштовно' : [rateIn(h, u, cur), h.cleaning > 0 && cleanText(h, cur)].filter(Boolean).join(', ')} onClick={() => add(h)} />)}</div>}</>}
+    {l.length > 0 && hours.length > 0 && <h4 class="t2 adt-h">Додаткове</h4>}
+    {shown.length > 0 && <div class="adt-g">{shown.map(({ a, id, on }) => inPack.includes(id) ? <Tile key={id} icon={goodIcon(a)} name={a.name} off note="Уже входить у пакет" /> : <Tile key={id} icon={goodIcon(a)} name={a.name} price={goodPrice(a, cur)} on={on} note={on ? goodNote(a, adds[id], guests, from, to, w) : ''} onClick={() => tap(a)} />)}</div>}
     {hide && <button type="button" class="quiet adt-m" onClick={() => more(true)}>{`Показати ще ${l.length - shown.length}`}</button>}
     {open && <AddSheet key={open.id} a={open} v={adds[open.id]} ask={v => put(open, v)} close={() => setOpen(null)} {...{ cur, guests, from, to, w }} />}</section>;
 }

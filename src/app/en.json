@@ -4210,5 +4210,14 @@
 "{} щодня":"{} a day",
 "на всіх гостей щодня":"for all guests every day",
 "щодня":"every day",
-"на кожного гостя":"for each guest"
+"на кожного гостя":"for each guest",
+"Час обирають окремо":"Time is picked separately",
+"З уже взятих годин":"From hours already taken",
+"Доплата: цього дня година дорожча":"Extra charge: an hour costs more on this day",
+"{}: ще {}{}":"{}: {}{} left",
+"Час не обрано. Гість може обрати його на своїй сторінці, або домовся з ним і впиши сам.":"Time not set. The guest can pick it on their page, or agree on it and enter it yourself.",
+"Погодинне до проживання":"Hourly extras with a stay",
+"Гість може обрати час пізніше":"Guests can pick the time later",
+"Години чана, сауни чи альтанки одразу входять у суму й передоплату, а день і час гість обирає сам на своїй сторінці":"Hours of a hot tub, sauna or gazebo go into the total and prepayment right away, and the guest picks the day and time on their page",
+"День і час гість обирає одразу, під час бронювання":"The guest picks the day and time while booking"
 }

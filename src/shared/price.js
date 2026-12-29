@@ -3,7 +3,7 @@ import { cnt, dm, money } from './dates.js';
 const n1 = n => String(n).replace('.', ',');
 /** Кілька однакових годин у різні дні = один рядок з усіма днями. x = скільки разів, ats = [[початок, кінець]] */
 export const packed = lines => (lines || []).reduce((r, l) => {
-  const same = y => y.unit === l.unit && y.kind === l.kind && y.n === l.n && y.price === l.price && y.sum / y.x === l.sum && y.people === l.people && JSON.stringify(y.note || 0) === JSON.stringify(l.note || 0), x = l.unit && !l.whole && r.find(same), at = l.at && l.till ? [[l.at, l.till]] : [];
+  const same = y => y.unit === l.unit && y.kind === l.kind && y.n === l.n && y.price === l.price && y.sum / y.x === l.sum && y.people === l.people && !y.later && !l.later && y.from_later === l.from_later && JSON.stringify(y.note || 0) === JSON.stringify(l.note || 0), x = l.unit && !l.whole && r.find(same), at = l.at && l.till ? [[l.at, l.till]] : [];
   if (x) { x.x++; x.sum += l.sum; x.ats.push(...at); } else r.push({ ...l, x: 1, ats: at }); return r; }, []);
 /** l: рядок після packed. → { when: [рядки про час], how: [рядки про розрахунок], sum, fee: прибирання, яке показуємо окремим рядком } */
 export function explain(l, cur) {
