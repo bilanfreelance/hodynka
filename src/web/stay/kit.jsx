@@ -1,6 +1,6 @@
 // Спільне для сторінки оренди: назви, картинка місця, правила, рядки ціни, запити
 import { explain, packed } from '../../shared/price.js'; import { useEffect, useRef, useState } from 'preact/hooks'; import { doubled } from '../../shared/double.js'; export { doubled };
-import { ICONS } from '../../shared/icons.js'; import { pieces } from '../../shared/piece.js'; import { mealIcon, portions } from '../../shared/meals.jsx'; import { kindIcon } from '../../shared/kinds.js'; import { Row } from '../lines.jsx'; import { bigIfNot, thumbUrl } from '../../shared/photo.jsx'; import { Icon, Round, cx } from '../../shared/ui.jsx'; import { addDays, cnt, diffDays, dm, dur as len, hm, mins, money, nowIn, WDF, wd } from '../../shared/dates.js';
+import { ICONS } from '../../shared/icons.js'; import { pieces } from '../../shared/piece.js'; import { mealIcon, portions } from '../../shared/meals.jsx'; import { kindIcon } from '../../shared/kinds.js'; import { Row } from '../lines.jsx'; import { bigIfNot, thumbUrl } from '../../shared/photo.jsx'; import { Btn, Icon, Round, cx } from '../../shared/ui.jsx'; import { addDays, cnt, diffDays, dm, dur as len, hm, mins, money, nowIn, WDF, wd } from '../../shared/dates.js';
 import { call, errVy, nb, outside, span, weekRows } from '../lib.js'; import { Viewer } from '../parts.jsx'; import { SLEEP, dayPrice, daily, hourPrice, hourly, isOwn, isSole, isWhole } from '../../shared/territory-groups.js';
 
 const TONE = { cabin: 'lil', flat: 'blu', bed: 'lem', bunk: 'lil', dome: 'blu', tent: 'lem', sauna: 'lil', tub: 'blu', gazebo: 'lem', pool: 'lil', lake: 'blu', hall: 'blu', studio: 'lem', office: 'lil', court: 'blu', other: 'lil', spot: 'lem' };
@@ -127,6 +127,13 @@ export function Guests({ g, set, max, noKids, more }) {
     {g.a + g.k >= max && <p class="sm dim" style="padding:12px 0 4px">{more || `Тут уміщується не більше ніж ${max}.`}</p>}</div>;
 }
 /** Два поля зверху, як у макеті: дати й гості */
+/** Скинути лише дати або почати все спочатку. Коли вже щось обрано, перепитуємо один раз; коли обрано лише дати, це одне й те саме, тож кнопка одна */
+export function Reset({ dates, label = 'Скинути дати', chosen, clear, fresh }) {
+  const [ask, set] = useState(false); useEffect(() => { if (!chosen) set(false); }, [chosen]);
+  if (!dates && !chosen) return null;
+  if (ask) return <div class="su-rs on" role="alertdialog" aria-label="Почати спочатку?"><span class="grow sm">Почати спочатку? Усе обране зникне.</span><Btn kind="sec" class="s" onClick={() => set(false)}>Ні</Btn><Btn class="dark s" onClick={fresh}>Так</Btn></div>;
+  return <div class="su-rs">{dates && <button type="button" class="quiet" onClick={clear}><Icon n="x" s={16} />{label}</button>}{chosen && <button type="button" class="quiet" onClick={() => set(true)}><Icon n="undo" s={16} />Почати спочатку</button>}</div>;
+}
 export const Fields = ({ from, to, g, onDates, onGuests, who }) => <div class="su-q" style={onGuests ? null : 'grid-template-columns:1fr'}><button type="button" aria-haspopup="dialog" onClick={onDates}><span class="xs dim">Дати</span><span class="t2 cut">{from && to ? `${span(from, to)}, ${nights(diffDays(from, to))}` : 'Оберіть дати'}</span></button>{onGuests && <button type="button" aria-haspopup="dialog" onClick={onGuests}><span class="xs dim cut">{who ? `Гості, ${who}` : 'Гості'}</span><span class="t2 cut" aria-label={people(g.a + g.k, g.k)}>{g.k ? cnt(g.a + g.k, 'гість', 'гості', 'гостей') : people(g.a, 0)}</span></button>}</div>;
 
 /** Рядки ціни з бази: «Проживання: 2 × 2 200 ₴» */

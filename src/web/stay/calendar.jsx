@@ -80,5 +80,5 @@ export function Dates({ biz, unit, units, guests, today, last, from, to, set, vi
 }
 export function DatesSheet({ onPick, onClose, from, to, ...p }) {
   const [d, set] = useState({ from, to }), n = d.from && d.to ? diffDays(d.from, d.to) : 0;
-  return <Sheet title="Дати проживання" onClose={onClose} footer={<div class="row grow g12"><div class="grow" aria-live="polite" style="padding-left:4px"><div class="t1 cut">{n ? span(d.from, d.to) : 'Оберіть дати'}</div><div class="sm dim">{n ? nights(n) : d.from ? 'лишився день виїзду' : 'приїзд і виїзд'}</div></div><Btn disabled={!n} onClick={() => onPick(d.from, d.to)}>Готово</Btn></div>}><Dates {...p} big from={d.from} to={d.to} set={(a, b) => set({ from: a, to: b })} /></Sheet>;
+  return <Sheet title="Дати проживання" onClose={onClose} footer={<div class="row grow g12"><div class="grow" aria-live="polite" style="padding-left:4px"><div class="t1 cut">{n ? span(d.from, d.to) : 'Оберіть дати'}</div><div class="sm dim">{n ? nights(n) : d.from ? 'лишився день виїзду' : 'приїзд і виїзд'}</div></div>{d.from && <button type="button" class="quiet" onClick={() => onPick(null, null)}>Скинути</button>}<Btn disabled={!n} onClick={() => onPick(d.from, d.to)}>Готово</Btn></div>}><Dates {...p} big from={d.from} to={d.to} set={(a, b) => set({ from: a, to: b })} /></Sheet>;
 }

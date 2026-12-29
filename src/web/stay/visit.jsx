@@ -1,43 +1,74 @@
 // Сторінка бронювання гостя: дати, сума, памʼятка про заїзд, зміна дат і гостей. Скасування, оплата, Telegram і друзі спільні з записом (src/web/visit.jsx)
-import { Total } from '../lines.jsx'; import { CardDue } from '../extra/carddue.jsx'; import { MEALS } from '../../shared/meals.jsx'; import { useEffect, useRef, useState } from 'preact/hooks';
-import { store } from '../../shared/api.js'; import { Btn, Icon, Skeleton, toast } from '../../shared/ui.jsx'; import { addDays, diffDays, dm, dur as len, full, money, plural } from '../../shared/dates.js'; import { routeUrl } from '../../shared/map.jsx';
+import { Total } from '../lines.jsx'; import { isOwn } from '../../shared/territory-groups.js'; import { Split, splitText } from '../extra/split.jsx'; import { CardDue } from '../extra/carddue.jsx'; import { MEALS } from '../../shared/meals.jsx'; import { useEffect, useRef, useState } from 'preact/hooks';
+import { store } from '../../shared/api.js'; import { Btn, Icon, Skeleton, cx, toast } from '../../shared/ui.jsx'; import { addDays, diffDays, dm, dur as len, full, money, plural } from '../../shared/dates.js'; import { routeUrl } from '../../shared/map.jsx';
 import { BASE, bookUrl, href, visitUrl, call, copy, mapUrl, nb, outside, span, useData } from '../lib.js'; import { Head, Hero } from '../parts.jsx'; import { Pay } from '../visit.jsx'; import { payLine } from '../extra/pay.jsx';
-import { Guests, Lines, crowdText, Near, at, errStay, kindIcon, nameIn, nights, people, useAsk, why } from './kit.jsx'; import { Dates, dropDays } from './calendar.jsx'; import { inside } from './place.jsx'; import { Here } from './here.jsx'; import { Goods } from './more.jsx';
+import { Guests, Lines, Pic, crowdText, Near, at, errStay, kindIcon, nameIn, nights, people, useAsk, why } from './kit.jsx'; import { Dates, dropDays } from './calendar.jsx'; import { inside } from './place.jsx'; import { Here } from './here.jsx'; import { Goods } from './more.jsx';
 
 const route = (v, biz) => biz?.extra?.point ? routeUrl(biz.extra.point) : v.address ? mapUrl(v.business, v.address) : null;
 
-/** Решта того самого бронювання: одне посилання й один ключ на всіх */
-export function Party({ v, token }) {
-  const l = v.stay.party; if (!l?.length) return null; const live = l.filter(x => x.status !== 'cancelled'), sum = live.reduce((s, x) => s + x.total, v.status === 'cancelled' ? 0 : v.total);
-  return <section aria-label="Разом заброньовано"><div class="sech"><h2 class="h2">Разом заброньовано</h2>{live.length > 0 && <span class="t2">{money(sum, v.currency)}</span>}</div><div class="pt">{l.map(x => <a key={x.visit_id} {...href(token ? visitUrl(x.visit_id, token) : BASE + '#me/' + x.visit_id)}><Icon n={kindIcon(x.kind)} s={24} /><span class="grow"><span class="t2" style="display:block">{x.unit}</span><span class="sm dim">{x.status === 'cancelled' ? 'Скасовано' : `${span(x.from, x.to)}, ${people(x.guests, x.kids)}, ${money(x.total, v.currency)}`}</span></span><Icon n="next" s={20} /></a>)}</div></section>;
+const TAKEN = ['cancelled'], live = x => !TAKEN.includes(x.status), keyOf = (v, token) => token || v.manage_token || null, sumOf = (l, f) => l.reduce((a, x) => a + (f(x) || 0), 0), before = v => v.total + (v.discount || 0) + (v.covered || 0);
+/** Кілька житл одним бронюванням: усі разом, у тому порядку, що й на карті. l: null, поки вантажиться; bad: не вийшло */
+function useParty(v, token, biz) {
+  const [m, set] = useState({}), p = v.stay.party || [], ids = p.map(x => x.visit_id + x.status + x.total).join(), t = keyOf(v, token);
+  useEffect(() => { if (!p.length) return; let on = true; const load = () => Promise.all(p.filter(live).map(x => call('get_booking', { p_visit_id: x.visit_id, ...(t ? { p_token: t } : {}) }))).then(l => on && set({ l }), () => on && set(o => ({ ...o, bad: true }))); load(); window.addEventListener('hdk:party', load); return () => { on = false; window.removeEventListener('hdk:party', load); }; }, [ids, t, v.version]);
+  const at = x => (i => i < 0 ? 99 : i)((biz?.units || []).findIndex(u => u.id === x.stay.unit_id));
+  return { many: p.some(live), bad: m.bad && !m.l, l: m.l && [v, ...m.l].filter(live).sort((a, b) => at(a) - at(b)), off: p.filter(x => !live(x)) };
 }
-/** Чи чекає заклад на переказ: питаємо щоразу, бо оплату позначає власник */
+/** Чи чекає заклад на переказ: питаємо щоразу, бо оплату позначає власник. Кілька житл: один переказ за все */
 function useDue(v, token) {
-  const [c, set] = useState(null), t = token || v.manage_token;
-  useEffect(() => { let on = true; if (v.status === 'cancelled') { set(null); return; } call('stay_info', { p_visit_id: v.visit_id, ...(t ? { p_token: t } : {}) }).then(d => on && set(d?.card || null), () => {}); return () => { on = false; }; }, [v.visit_id, v.version, v.status]); return c;
+  const [c, set] = useState(null), t = keyOf(v, token), ids = [v, ...(v.stay.party || [])].filter(live).map(x => x.visit_id), k = ids.join();
+  useEffect(() => { let on = true; if (!live(v)) { set(null); return; } Promise.all(ids.map(id => call('stay_info', { p_visit_id: id, ...(t ? { p_token: t } : {}) }))).then(l => { const a = l.map(d => d?.card).filter(Boolean); if (on) set(a.length ? { ...a[0], sum: sumOf(a, x => x.sum), rest: sumOf(a, x => x.rest) } : null); }, () => {}); return () => { on = false; }; }, [k, v.version, v.status]); return c;
 }
-function Details({ v, biz, token }) {
-  const due = useDue(v, token);
-  const s = v.stay, all = v.total + (v.discount || 0) + (v.covered || 0), go = route(v, biz), nameOf = h => (x => x ? nameIn(x, { id: s.unit_id, kind: s.kind }, biz.units) : h.unit)(biz?.units?.find(x => x.id === h.unit_id));
-  return <><section class="det" aria-label="Деталі бронювання"><p class="sm dim">{nights(s.nights)}, {people(s.guests, s.kids)}{s.pets > 0 && ', з твариною'}</p><p class="hr">{span(s.from, s.to)}</p>
-    <div class="r"><Icon n={kindIcon(s.kind)} style="color:var(--ink2);flex:none" /><span class="t2">{s.unit}</span></div>
-    <div class="r su-in"><div><span class="xs dim">Заїзд</span><span class="t2">{dm(s.from)}</span><span class="xs dim">{full(s.from).split(',')[0].toLowerCase()}, з {s.check_in}</span>{s.arrive && s.state === 'booked' && <span class="xs">чекаємо вас близько {s.arrive}</span>}</div><div><span class="xs dim">Виїзд</span><span class="t2">{dm(s.to)}</span><span class="xs dim">{full(s.to).split(',')[0].toLowerCase()}, до {s.late_out || s.check_out}</span></div></div>
+/** Час і порції, яких не видно з рядків ціни, та години з пакета, для яких час ще не обрано */
+const Bits = ({ v, biz, open }) => { const s = v.stay, nameOf = h => (x => x ? nameIn(x, { id: s.unit_id, kind: s.kind }, biz.units) : h.unit)(biz?.units?.find(x => x.id === h.unit_id)); return <>
     {s.hours.filter(h => !s.lines.some(l => l.unit === h.unit_id && (h.whole ? l.whole : Math.round(l.n * 60) === h.duration_min))).map(h => <div class="r" key={h.unit_id + h.start}><Icon n="clock" style="color:var(--ink2);flex:none" /><span><span class="t2" style="display:block">{nameOf(h)}</span>{h.whole ? 'На всі дні проживання' : <>{at(h.local_start)}, {len(h.duration_min)}</>}{h.people > 0 && `, ${crowdText(h.people, h.beds)}`}</span></div>)}
     {[...new Set((s.meals || []).map(m => m.name))].map(x => { const l = s.meals.filter(m => m.name === x); return <div class="r" key={x}><Icon n={MEALS[l[0].meal][1]} style="color:var(--ink2);flex:none" /><span><span class="t2" style="display:block">{`${x}, о ${l[0].serve}`}</span>{l.map(m => `${dm(m.d)}: ${m.n}`).join(', ')}</span></div>; })}
-    {s.pack_left && s.state !== 'out' && v.status === 'confirmed' && <div class="r"><Icon n="gift" style="color:var(--ink2);flex:none" /><span class="grow"><span class="t2" style="display:block">{(s.pack_left.all || [s.pack_left]).map(x => `${x.unit}, ${nb(len(x.min))}${x.later ? '' : ' з пакета'}`).join('; ')}</span>Час ще не обрано. Оберіть, поки є вільний</span><Btn class="dark s" onClick={() => { const b = document.getElementById('qm-left'); b ? b.click() : toast('Щоб обрати час, зателефонуйте в заклад'); }}>Обрати</Btn></div>}
-    <div class="r ils"><Lines lines={s.lines} cur={v.currency} all={biz?.units} goods={biz?.addons} stay={{ id: s.unit_id, kind: s.kind }} hours={s.hours} /><Total sub={due ? due.rest > 0 ? `${money(due.sum, v.currency)} переказом зараз, решта на місці` : 'переказом на картку' : !(v.discount || v.covered || v.prepaid) && payLine(v)}>{money(all, v.currency)}</Total></div>
+    {s.pack_left && s.state !== 'out' && v.status === 'confirmed' && <div class="r"><Icon n="gift" style="color:var(--ink2);flex:none" /><span class="grow"><span class="t2" style="display:block">{(s.pack_left.all || [s.pack_left]).map(x => `${x.unit}, ${nb(len(x.min))}${x.later ? '' : ' з пакета'}`).join('; ')}</span>Час ще не обрано. Оберіть, поки є вільний</span>{open ? <a class="btn dark s" {...href(open)}>Обрати</a> : <Btn class="dark s" onClick={() => { const b = document.getElementById('qm-left'); b ? b.click() : toast('Щоб обрати час, зателефонуйте в заклад'); }}>Обрати</Btn>}</div>}</>; };
+const InOut = ({ s }) => <div class="r su-in"><div><span class="xs dim">Заїзд</span><span class="t2">{dm(s.from)}</span><span class="xs dim">{full(s.from).split(',')[0].toLowerCase()}, з {s.check_in}</span>{s.arrive && s.state === 'booked' && <span class="xs">чекаємо вас близько {s.arrive}</span>}</div><div><span class="xs dim">Виїзд</span><span class="t2">{dm(s.to)}</span><span class="xs dim">{full(s.to).split(',')[0].toLowerCase()}, до {s.late_out || s.check_out}</span></div></div>;
+/** Спільне для всієї компанії: сауна чи альтанка, що не належить жодному з будиночків */
+const isCom = (l, l0, units) => { const h = l.kind !== 'included' && l.unit && units?.find(u => u.id === l.unit); return !!h && h.by === 'hour' && !l0.some(v => isOwn(h, { id: v.stay.unit_id })); };
+
+/** Одне бронювання на кілька житл: рівні між собою рядки, спільне окремо, одна сума на всіх */
+function Together({ v, biz, token, p, due }) {
+  const l = p.l, cur = v.currency, m = x => money(x, cur), units = biz?.units, t = keyOf(v, token), [see, set] = useState(null);
+  const com = l.flatMap(x => x.stay.lines.filter(y => isCom(y, l, units))), comSum = sumOf(com, y => y.sum), own = x => before(x) - sumOf(x.stay.lines.filter(y => isCom(y, l, units)), y => y.sum), all = sumOf(l, before), ppl = sumOf(l, x => x.stay.guests), kids = sumOf(l, x => x.stay.kids);
+  const one = l.every(x => x.stay.from === l[0].stay.from && x.stay.to === l[0].stay.to), same = one && l.every(x => x.stay.check_in === l[0].stay.check_in && (x.stay.late_out || x.stay.check_out) === (l[0].stay.late_out || l[0].stay.check_out)), a = l.map(x => x.stay.from).sort()[0], b = l.map(x => x.stay.to).sort().pop();
+  const got = { ...v, total: sumOf(l, x => x.total), discount: sumOf(l, x => x.discount), covered: sumOf(l, x => x.covered), prepaid: sumOf(l, x => x.prepaid), taken: sumOf(l, x => x.settled ? x.total - (x.prepaid || 0) : x.taken), settled: l.every(x => x.settled) }, dep = sumOf(l, x => x.stay.deposit_state !== 'returned' && x.stay.deposit), nameOf = x => units?.find(u => u.id === x.stay.unit_id) || { kind: x.stay.kind }, url = x => t ? visitUrl(x.visit_id, t) : BASE + '#me/' + x.visit_id;
+  const text = splitText({ title: `${v.business}, ${span(a, b)}`, rows: [...l.map(x => [`${x.stay.unit}, ${people(x.stay.guests, x.stay.kids)}`, own(x)]), ...com.map(y => [`${units.find(u => u.id === y.unit).name}, для всіх`, y.sum])], all, got: got.total, ppl, cur });
+  return <section class="det pv" aria-label="Деталі бронювання"><p class="sm dim">{[one && nights(l[0].stay.nights), people(ppl, kids), l.some(x => x.stay.pets > 0) && 'з твариною'].filter(Boolean).join(', ')}</p><p class="hr">{span(a, b)}</p>
+    {same && <InOut s={(l.find(x => x.stay.arrive) || l[0]).stay} />}
+    <h2 class="t1 pv-h">Що заброньовано</h2>
+    {l.map(x => { const s = x.stay, on = see === x.visit_id, i = 'pv-' + x.visit_id; return <div class={cx('pv-u', on && 'on')} key={x.visit_id}><button type="button" aria-expanded={on} aria-controls={i} onClick={() => set(on ? null : x.visit_id)}><Pic u={nameOf(x)} s={52} /><span class="grow"><b>{s.unit}</b><small>{people(s.guests, s.kids)}</small>{!one && <small>{span(s.from, s.to)}</small>}{x.status === 'cancel_requested' && <small>Чекає на скасування</small>}</span><b class="pv-s">{m(own(x))}</b><Icon n="down" s={18} /></button>
+      {on && <div class="pv-in ils" id={i}>{!same && <InOut s={s} />}<Lines lines={s.lines.filter(y => !isCom(y, l, units))} cur={cur} all={units} goods={biz?.addons} stay={{ id: s.unit_id, kind: s.kind }} hours={s.hours} /><Bits v={x} biz={biz} open={x.visit_id === v.visit_id ? null : url(x)} />{x.visit_id !== v.visit_id && <a class="quiet" {...href(url(x))}>Змінити чи скасувати лише це<Icon n="next" s={18} /></a>}</div>}</div>; })}
+    {com.length > 0 && <><h2 class="t1 pv-h">Для всієї компанії</h2><div class="ils pv-c"><Lines lines={com} cur={cur} all={units} goods={biz?.addons} hours={l.flatMap(x => x.stay.hours)} /></div></>}
+    {p.off.map(x => <p class="sm dim pv-x" key={x.visit_id}>{`${x.unit}: скасовано`}</p>)}
+    <div class="ils"><Total sub={due ? due.rest > 0 ? `${m(due.sum)} переказом зараз, решта на місці` : 'переказом на картку' : !(got.discount || got.covered || got.prepaid || got.taken) && payLine(got)}>{m(all)}</Total></div>
+    <Pay v={got} token={token} />
+    <Split text={text} each={ppl > 1 ? m(Math.ceil(got.total / ppl)) : ''} />
+    {dep > 0 && <div class="r"><Icon n="lock" style="color:var(--ink2);flex:none" /><span>{`Застава ${m(dep)} окремо від суми. Повертають після виїзду, якщо все ціле`}</span></div>}
+    <Place v={v} biz={biz} />
+  </section>;
+}
+const Place = ({ v, biz }) => <>{v.address && <a class="r" href={route(v, biz)} {...outside}><Icon n="pin" style="color:var(--ink2);flex:none" /><span class="grow"><span class="t2" style="display:block">{v.business}</span><span class="dim">{v.address}</span></span><Icon n="arrow" s={18} /></a>}
+    {v.client_comment && <div class="r"><Icon n="chat" style="color:var(--ink2);flex:none" /><span style="overflow-wrap:anywhere">{v.client_comment}</span></div>}</>;
+function Details({ v, biz, token }) {
+  const due = useDue(v, token), p = useParty(v, token, biz), s = v.stay, pay = due && <CardDue c={due} cur={v.currency} v={v} token={keyOf(v, token)} tz={biz?.tz} />;
+  if (p.many && !p.bad && live(v)) return <>{p.l && biz ? <Together {...{ v, biz, token, p, due }} /> : <Skeleton h={360} n={1} />}{pay}</>;
+  return <><section class="det" aria-label="Деталі бронювання"><p class="sm dim">{nights(s.nights)}, {people(s.guests, s.kids)}{s.pets > 0 && ', з твариною'}</p><p class="hr">{span(s.from, s.to)}</p>
+    <div class="r"><Icon n={kindIcon(s.kind)} style="color:var(--ink2);flex:none" /><span class="t2">{s.unit}</span></div>
+    <InOut s={s} /><Bits v={v} biz={biz} />
+    <div class="r ils"><Lines lines={s.lines} cur={v.currency} all={biz?.units} goods={biz?.addons} stay={{ id: s.unit_id, kind: s.kind }} hours={s.hours} /><Total sub={due ? due.rest > 0 ? `${money(due.sum, v.currency)} переказом зараз, решта на місці` : 'переказом на картку' : !(v.discount || v.covered || v.prepaid) && payLine(v)}>{money(before(v), v.currency)}</Total></div>
     <Pay v={v} token={token} />
     {s.deposit > 0 && s.deposit_state !== 'returned' && <div class="r"><Icon n="lock" style="color:var(--ink2);flex:none" /><span>Застава {money(s.deposit, v.currency)} окремо від суми. {s.deposit_state === 'held' ? 'Заклад її отримав і поверне після виїзду' : 'Повертають після виїзду, якщо все ціле'}</span></div>}
-    {v.address && <a class="r" href={go} {...outside}><Icon n="pin" style="color:var(--ink2);flex:none" /><span class="grow"><span class="t2" style="display:block">{v.business}</span><span class="dim">{v.address}</span></span><Icon n="arrow" s={18} /></a>}
-    {v.client_comment && <div class="r"><Icon n="chat" style="color:var(--ink2);flex:none" /><span style="overflow-wrap:anywhere">{v.client_comment}</span></div>}
-  </section>{due && <CardDue c={due} cur={v.currency} v={v} token={token || v.manage_token} tz={biz?.tz} />}<Party v={v} token={token || v.manage_token} /></>;
+    <Place v={v} biz={biz} />
+  </section>{pay}{p.bad && <div class="pt">{s.party.map(x => <a key={x.visit_id} {...href(keyOf(v, token) ? visitUrl(x.visit_id, keyOf(v, token)) : BASE + '#me/' + x.visit_id)}><Icon n={kindIcon(x.kind)} s={24} /><span class="grow"><span class="t2" style="display:block">{x.unit}</span><span class="sm dim">{live(x) ? `${span(x.from, x.to)}, ${people(x.guests, x.kids)}, ${money(x.total, v.currency)}` : 'Скасовано'}</span></span><Icon n="next" s={20} /></a>)}</div>}</>;
 }
 
 /** Карта: де саме ваше місце. Також для окремого запису в сауну чи басейн */
-const Spot = ({ v, biz }) => { const us = biz?.units || [], ids = v.stay ? [v.stay.unit_id, ...v.stay.hours.map(h => h.unit_id)] : us.filter(u => v.items?.some(i => i.service_id === u.service_id)).map(u => u.id); return biz && <Here biz={biz} ids={ids} title={v.stay ? 'Ваше місце тут' : 'Вам сюди'} />; };
+const Spot = ({ v, biz }) => { const us = biz?.units || [], ids = v.stay ? [v.stay.unit_id, ...(v.stay.party || []).filter(live).map(x => x.unit_id), ...v.stay.hours.map(h => h.unit_id)] : us.filter(u => v.items?.some(i => i.service_id === u.service_id)).map(u => u.id); return biz && <Here biz={biz} ids={ids} title={v.stay ? v.stay.party?.some(live) ? 'Ваші місця тут' : 'Ваше місце тут' : 'Вам сюди'} />; };
 /** Памʼятка про заїзд. Також для окремого запису в сауну чи чан. Зберігається на пристрої: біля дверей інтернету може не бути */
 function Arrival({ v, biz, token, over }) {
-  const key = 'info.' + v.visit_id, { d, reload } = useData(over ? null : key, () => call('stay_info', { p_visit_id: v.visit_id, ...(token ? { p_token: token } : {}) })), go = route(v, biz), was = useRef(v.version);
+  const key = 'info.' + v.visit_id, { d, reload } = useData(over ? null : key, () => Promise.all([v.visit_id, ...(v.stay?.party || []).filter(live).map(x => x.visit_id)].map(id => call('stay_info', { p_visit_id: id, ...(token ? { p_token: token } : {}) }))).then(l => ({ ...l[0], places: l.flatMap(d => d?.places || []).filter((x, i, a) => a.findIndex(y => y.unit_id === x.unit_id) === i) }))), go = route(v, biz), was = useRef(v.version);
   useEffect(() => { if (over) store.set('hdk.c.' + key, null); }, [over]);
   useEffect(() => { if (was.current !== v.version) { was.current = v.version; reload(); } const f = () => { if (document.visibilityState === 'visible') reload(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); });
   if (over || !d?.valid) return null; const ps = d.places.filter(p => p.arrival || p.codes); if (!ps.length && !go) return null;

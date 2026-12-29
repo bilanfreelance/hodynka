@@ -1,0 +1,6 @@
+// «Хто скільки платить»: бронює і платить одна людина, а друзям іде готовий текст із сумами
+import { Btn, Icon, toast } from '../../shared/ui.jsx'; import { money } from '../../shared/dates.js'; import { copy, nb } from '../lib.js';
+
+export const splitText = ({ title, rows, all, got, ppl, cur }) => [title, '', ...rows.map(([t, s]) => `${t}: ${money(s, cur)}`), '', got < all ? `Знижка й сертифікат: ${money(all - got, cur)}` : null, `Разом: ${money(got, cur)}`, ppl > 1 ? `Порівну на ${ppl}: по ${money(Math.ceil(got / ppl), cur)}` : null].filter(x => x != null).join('\n');
+export const Split = ({ text, each }) => { const send = async () => { if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { return await navigator.share({ text }); } catch (e) { if (e?.name === 'AbortError') return; } } toast(await copy(text) ? 'Скопійовано. Вставте в чат із друзями' : 'Не вдалося скопіювати'); };
+  return <div class="r sp-l"><span class="grow">{each ? <><span class="t2" style="display:block">{`По ${nb(each)} з людини`}</span><span class="dim sm">якщо порівну</span></> : <span class="t2">Хто скільки платить</span>}</span><Btn kind="sec" class="s" aria-label="Надіслати друзям, хто скільки платить" onClick={send}><Icon n="send" s={18} />Друзям</Btn></div>; };
