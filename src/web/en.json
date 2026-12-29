@@ -2168,5 +2168,18 @@
 "2-га людина":"Person 2",
 "3-тя людина":"Person 3",
 "Оберіть послугу ще для 1 людини":"Choose a service for one more person",
-"Оберіть послугу ще для 1 людини":"Choose a service for one more person"
+"Оберіть послугу ще для 1 людини":"Choose a service for one more person",
+"Одним записом можна обрати до 10 послуг":"One booking can have up to 10 services",
+"Оберіть послуги для {}-ї людини":"Choose services for person {}",
+"Оберіть послуги для себе":"Choose services for yourself",
+"Можна додати ще послугу або перейти до наступної людини":"You can add another service or go on to the next person",
+"Обрано для {} з {}":"Chosen for {} of {}",
+"Кожному можна кілька послуг":"Several services per person are fine",
+"Далі: 2-га людина":"Next: person 2",
+"Далі: 3-тя людина":"Next: person 3",
+"Далі: ви":"Next: you",
+"Готово, решта запису лишилася":"Done, the rest of the booking stays",
+"Не прийде 2-га людина":"Person 2 is not coming",
+"Не прийде 3-тя людина":"Person 3 is not coming",
+"Не прийду я, решта прийде":"I am not coming, the others are"
 }

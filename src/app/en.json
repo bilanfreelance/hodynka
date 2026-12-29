@@ -4254,5 +4254,8 @@
 "Записати все одно":"Book anyway",
 "Гості не можуть записатися на цей день. Змінити години роботи можна в «Графіку».":"Guests cannot book this day. You can change the opening hours in Schedule.",
 "Закрити без збереження?":"Close without saving?",
-"Зміни в бронюванні ще не збережено.":"The changes to the booking are not saved yet."
+"Зміни в бронюванні ще не збережено.":"The changes to the booking are not saved yet.",
+"1-ша людина: {}":"Person 1: {}",
+"2-га людина: {}":"Person 2: {}",
+"3-тя людина: {}":"Person 3: {}"
 }

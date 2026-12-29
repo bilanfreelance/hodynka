@@ -10,3 +10,6 @@
 /* графік роботи: звичайний текст, не кнопки */
 .wh{flex-basis:100%;min-height:0!important;gap:12px!important}.wh h3{display:flex;align-items:center;gap:10px;font-size:15px;line-height:20px;font-weight:600}.wh dl{margin:0;display:grid;grid-template-columns:max-content auto;column-gap:20px;row-gap:6px;font-size:15px;line-height:22px;color:var(--ink2)}.wh dd{margin:0}.wh .now{color:var(--ink);font-weight:600}.wh dd small{display:block;font-size:13px;line-height:18px;font-weight:500;color:var(--ink2)}
 .cl-q .rb{width:44px;height:44px;background:var(--mut)}.cl-q .rb:disabled{opacity:.4}
+
+.pp-m{display:block;margin-top:2px;color:var(--ink2)}
+.ils li:has(small.b){align-items:start}.ils small.b{margin-top:6px;color:inherit}.ils small.b b{font-weight:600}
