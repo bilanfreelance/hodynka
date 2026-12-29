@@ -102,16 +102,22 @@ async function slots(args, from, to) {
 }
 const monthOf = d => d.slice(0, 8) + '01';
 /** Місяці вільного часу. Відповідь лягає під ключ своїх параметрів, тож застаріла ніколи не потрапляє на екран. */
-export function useSlots(args, today, last) {
-  const [, tick] = useState(0), live = useRef(true), base = args && JSON.stringify(args) + last;      // last у ключі: січень, завантажений лише до 7-го, не годиться для проживання до 31-го
- 
+const useLive = () => {
+  const [, tick] = useState(0), live = useRef(true);
   useEffect(() => { live.current = true; const f = e => { if (e?.type === 'online') cache.forEach(c => { if (c.e) { c.e = null; c.t = 0; } }); if (document.visibilityState === 'visible') tick(n => n + 1); }; document.addEventListener('visibilitychange', f); window.addEventListener('online', f); return () => { live.current = false; document.removeEventListener('visibilitychange', f); window.removeEventListener('online', f); }; }, []);
+  return () => live.current && tick(n => n + 1);
+};
+export function useSlots(args, today, last) { return slotsOf(args, today, last, useLive()); }
+/** Вільний час кількох обʼєктів одразу: map = {ключ: args}. of(ключ) → те саме, що useSlots */
+export function useManySlots(map, today, last) { const draw = useLive(), all = Object.fromEntries(Object.entries(map).map(([k, a]) => [k, slotsOf(a, today, last, draw)])); return { of: k => all[k], retry: () => Object.values(all).forEach(x => x.retry()), dropAll: () => { cache.clear(); draw(); } }; }
+function slotsOf(args, today, last, draw) {
+  const base = args && JSON.stringify(args) + last;      // last у ключі: січень, завантажений лише до 7-го, не годиться для проживання до 31-го
   const load = (m, force) => {
     const k = base + m, c = cache.get(k);
     if (c && (c.busy || (!force && (c.e || Date.now() - c.t < FRESH)))) return c;
-    const row = { ...c, busy: true, e: null }; if (cache.size > 60) cache.clear(); cache.set(k, row);
+    const row = { ...c, busy: true, e: null }; if (cache.size > 240) cache.clear(); cache.set(k, row);
     const from = m < today ? today : m, end = addDays(m, daysInMonth(m) - 1), to = end > last ? last : end;
-    slots(args, from, to).then(list => { const by = {}; list.forEach(s => (by[s.local.slice(0, 10)] ||= []).push(s)); cache.set(k, { by, t: Date.now() }); }, e => cache.set(k, { ...row, busy: false, e, t: Date.now() })).then(() => live.current && tick(n => n + 1));
+    slots(args, from, to).then(list => { const by = {}; list.forEach(s => (by[s.local.slice(0, 10)] ||= []).push(s)); cache.set(k, { by, t: Date.now() }); }, e => cache.set(k, { ...row, busy: false, e, t: Date.now() })).then(() => draw());
     return row;
   };
   const want = new Set();
@@ -125,7 +131,7 @@ export function useSlots(args, today, last) {
   const day = d => { const c = month(d); return { list: c.by?.[d] || [], busy: !c.by && !c.e, e: c.by ? null : c.e }; };
   /** Найближчий вільний день від from: рядок, null (немає) або undefined (ще шукаємо) */
   const nearest = from => { for (let m = monthOf(from); m <= last; m = addDays(m, daysInMonth(m))) { const c = month(m); if (!c.by) return c.e ? null : undefined; const d = Object.keys(c.by).sort().find(x => x >= from); if (d) return d; } return null; };
-  return { day, nearest, month, retry: () => want.forEach(m => load(m, true)), drop: () => { [...cache.keys()].filter(k => k.startsWith(base)).forEach(k => cache.delete(k)); tick(n => n + 1); }, dropAll: () => { cache.clear(); tick(n => n + 1); } };
+  return { day, nearest, month, retry: () => want.forEach(m => load(m, true)), drop: () => { [...cache.keys()].filter(k => k.startsWith(base)).forEach(k => cache.delete(k)); draw(); }, dropAll: () => { cache.clear(); draw(); } };
 }
 
 // ---------- послуги, ціни, майстри ----------
