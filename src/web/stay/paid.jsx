@@ -1,7 +1,7 @@
 // Картка житла відповідає на два запитання: що вже входить у ціну (зелене) і що можна додати за доплату. Усе платне одним списком з однакових плиток
 import { useEffect, useState } from 'preact/hooks';
 import { Icon, Round, cx } from '../../shared/ui.jsx'; import { dur as len, money } from '../../shared/dates.js'; import { FREE_QTY, pieces } from '../../shared/piece.js'; import { mealDays, mealOpen, portions } from '../../shared/meals.jsx'; import { fromPrice, nb, varies } from '../lib.js'; import { isOwn } from '../../shared/territory-groups.js';
-import { AddSheet, goodIcon, goodPrice, mealBy, mealShort } from './add.jsx'; import { Chosen as Times, onlyDay, svcKey, weekText, whyOf } from './extras.jsx'; import { Amens, Pic, Thumb, amenIn, freeFor, inPrice, isDay, kindIcon, nameIn, rateIn, room } from './kit.jsx'; import { packs } from './place.jsx'; import { Btn } from '../../shared/ui.jsx';
+import { AddSheet, goodIcon, goodPrice, mealBy, mealShort } from './add.jsx'; import { Chosen as Times, onlyDay, svcKey, weekText, whyOf } from './extras.jsx'; import { Amens, Pic, Thumb, amenIn, freeFor, inPrice, isDay, kindIcon, nameIn, rateIn, room } from './kit.jsx'; import { Btn } from '../../shared/ui.jsx';
 
 /** Плитка: біла = можна додати, зелена = вже ваше. Дотик по всій плитці додає (act: що саме станеться); хрестик прибирає; qty: [скільки, встановити, найбільше] */
 export function Pay({ u, icon, tone, name, price, unit, old, em, note, says, on, wait, lit, wide, off, act = 'Додати', tap, drop, qty, id, children }) {
@@ -13,23 +13,22 @@ export function Pay({ u, icon, tone, name, price, unit, old, em, note, says, on,
     {says && <p class="sm pt-s">{says}</p>}{children}</div>;
 }
 /** Погодинне з його часом. it: { h, times, sum, t, bad, b: [слово, дія], off, tied } */
-const Hour = ({ it, u, biz, near, lit, no, lines, dropAt }) => {
-  const { h, times: l, sum } = it, cur = biz.currency, name = nameIn(h, u, biz.units), own = isOwn(h, u) || h.for_units?.includes(u.id), on = l.length > 0, wait = !on && !!it.off, odd = l.some(x => no?.(x)), y0 = l.length === 1 && whyOf(l[0], lines, cur), y = !/^[\d,]+\s(год|хв)\s×\s[\d\s]+₴$/.test(y0 || '') && y0, many = l.length > 1 || odd, r = rateIn(h, u, cur), k = r.indexOf('₴') + 1, cut = k > 0;
+const Hour = ({ it, u, biz, near, lit, no, lines, dropAt, packH }) => {
+  const { h, times: l, sum } = it, cur = biz.currency, name = nameIn(h, u, biz.units), own = isOwn(h, u) || h.for_units?.includes(u.id), on = l.length > 0, wait = !on && !!it.off, inc = !on && packH?.[it.h.id], odd = l.some(x => no?.(x)), y0 = l.length === 1 && whyOf(l[0], lines, cur), y = !/^[\d,]+\s(год|хв)\s×\s[\d\s]+₴$/.test(y0 || '') && y0, many = l.length > 1 || odd, r = rateIn(h, u, cur), k = r.indexOf('₴') + 1, cut = k > 0;
   return <Pay {...{ u: h, name, wait, on }} id={near === h.id ? undefined : h.id} icon={kindIcon(h)} wide={own || many || wait && !!it.bad} lit={lit === h.id || near === h.id} off={!it.b && !on && !wait} act={it.b?.[0]} tap={it.b?.[1]} drop={it.off}
-    price={on ? sum > 0 ? money(sum, cur) : 'Додано' : cut ? r.slice(0, k) : r} unit={!on && cut && r.slice(k)} note={on ? many ? null : it.t : [wait ? it.t : `${onlyDay(h) ? 'Оренда на всі дні' : isDay(h) ? 'Вхід на весь день' : h.shared ? 'Вхід на години' : 'Оренда на години'}, ${room(h).toLowerCase()}`]} says={!on && own && h.note}>
+    price={on ? sum > 0 ? money(sum, cur) : 'Додано' : inc ? 'У пакеті' : cut ? r.slice(0, k) : r} unit={!on && !inc && cut && r.slice(k)} note={inc ? `${nb(len(inc))} уже входить, оберіть час` : on ? many ? null : it.t : [wait ? it.t : `${onlyDay(h) ? 'Оренда на всі дні' : isDay(h) ? 'Вхід на весь день' : h.shared ? 'Вхід на години' : 'Оренда на години'}, ${room(h).toLowerCase()}`]} says={!on && own && h.note}>
     {y && <p class="sm pt-s">{y}</p>}{it.bad && <p class="su-y" role="alert"><Icon n="clock" s={18} /><span>{it.bad}</span></p>}
     {many && <Times list={l} name={name} drop={dropAt(h)} bad={no} lines={lines} cur={cur} />}{(on || wait) && it.b && <button type="button" class="chip pt-m" aria-label={`${name}: ${it.b[0]}`} onClick={it.b[1]}><Icon n={wait ? 'clock' : 'plus'} s={18} />{it.b[0]}</button>}{on && it.tied}</Pay>;
 };
 const PER = (a, w, g) => a.times ?? ({ night: w.nights, guest: g, guest_night: g * w.nights }[a.per] || 1);
 /** Усе, що можна додати за доплату: свій чан, сауна, пакети, дрова, їжа, масаж, тварина. hours: рядки погодинного; goods, svcs, pet приходять, щойно є дати */
-export function Paid({ biz, u, w, title, sub, hours, near, lit, no, lines, dropAt, pk, goods = [], adds, set, svcs = [], time, pet, guests, from, to, inPack = [], who, busy, foot, pick }) {
-  const [open, setOpen] = useState(null), cur = biz.currency, M = x => nb(money(x, cur)), put = (a, v) => set({ ...adds, [a.id]: v || 0 }), own = x => isOwn(x.h, u) || x.h.for_units?.includes(u.id), P = { biz, u, near, lit, no, lines, dropAt };
+export function Paid({ biz, u, w, title, sub, hours, near, lit, no, lines, dropAt, pk, goods = [], adds, set, svcs = [], time, pet, guests, from, to, inPack = [], who, busy, foot, pick, packH }) {
+  const [open, setOpen] = useState(null), cur = biz.currency, M = x => nb(money(x, cur)), put = (a, v) => set({ ...adds, [a.id]: v || 0 }), own = x => isOwn(x.h, u) || x.h.for_units?.includes(u.id), P = { biz, u, near, lit, no, lines, dropAt, packH };
   useEffect(() => { if (lit) document.querySelector(`.pt[data-look="${lit}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [lit]);
-  const ks = pk ? packs(biz, u) : [], lowOf = a => !inPack.includes(a.id) && mealShort(a, adds[a.id], guests), some = hours.length + ks.length + goods.length + svcs.length > 0 || pet;
-  if (!some && !who && !foot) return null;
-  return <section class="card pd" aria-label={title} aria-busy={busy}>{who}{some && <><h2 class="t1">{title}</h2>{sub && <p class="sm dim">{sub}</p>}<div class="pt-g">
+  const deals = pk && <pk.Deals {...pk} />, lowOf = a => !inPack.includes(a.id) && mealShort(a, adds[a.id], guests), some = hours.length + goods.length + svcs.length > 0 || pet;
+  if (!some && !who && !foot) return deals || null;
+  return <>{deals}<section class="card pd" aria-label={title} aria-busy={busy}>{who}{some && <><h2 class="t1">{title}</h2>{sub && <p class="sm dim">{sub}</p>}<div class="pt-g">
     {[...hours.filter(own), ...hours.filter(x => !own(x))].map(it => <Hour key={it.h.id} it={it} {...P} />)}
-    {ks.map(k => <pk.Pack key={k.id} {...pk} k={k} on={pk.pick === k.id} />)}
     {goods.map(a => { const v = adds[a.id], x = lowOf(a), max = Math.min(a.max_qty || 1, FREE_QTY), n = a.meal ? v ? mealBy(mealDays(a, from, to, w).filter(y => mealOpen(a, y.d, w.now)), v, guests).reduce((s, y) => s + y.n, 0) : 0 : v || 0, p = goodPrice(a, cur), one = nb(money(a.price, cur));
       if (inPack.includes(a.id)) return <Pay key={a.id} icon={goodIcon(a)} name={a.name} note="Уже входить у пакет" off />;
       return <Pay key={a.id} icon={goodIcon(a)} name={a.name} on={!!v} price={v ? n ? money(a.price * n * (a.meal ? 1 : PER(a, w, guests)), cur) : 'Додано' : one} unit={!v && p.slice(one.length)} note={v ? a.meal ? n ? portions(n) : 'на всі дні' : `${a.piece ? pieces(n, a.piece) : `${n} шт.`} по ${one}` : a.note} act={a.meal && !v && !pick ? 'Обрати дні' : v ? 'Змінити' : 'Додати'}
@@ -40,7 +39,7 @@ export function Paid({ biz, u, w, title, sub, hours, near, lit, no, lines, dropA
         {(t.length > 0 || odd) && <Times list={t} name={s.name} drop={drop} bad={no} lines={lines} cur={cur} />}</Pay>; })}
     {pet && <Pay icon="paw" name="Тварина з вами" on={pet.v > 0} price={pet.v ? money(pet.v * pet.sum, cur) : M(pet.sum)} unit={!pet.v && ' за тварину'} note={pet.v ? `${pet.v} × ${M(pet.sum)}` : pet.night ? 'За все проживання' : null} tap={pick ? () => pick('p') : pet.v ? null : () => pet.set(1)} qty={[pet.v, pet.set, 5]} />}
   </div></>}{foot}
-    {open && <AddSheet key={open.id} a={open} v={adds[open.id]} ask={v => put(open, v && { ...v, g: guests })} close={() => setOpen(null)} {...{ cur, guests, from, to, w }} />}</section>;
+    {open && <AddSheet key={open.id} a={open} v={adds[open.id]} ask={v => put(open, v && { ...v, g: guests })} close={() => setOpen(null)} {...{ cur, guests, from, to, w }} />}</section></>;
 }
 
 /** Зелене: усе, за що вже не треба платити. Свій чан стоїть першим, з фото; те, що безкоштовно, але на час, має кнопку */

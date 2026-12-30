@@ -1,7 +1,7 @@
 // Крок «Ваше проживання»: про місце, пакети, додаткові послуги, сауна чи чан на годину. Ціну щоразу рахує база
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Btn, Icon, Round, Segmented, Sheet, Skeleton, cx } from '../../shared/ui.jsx'; import { addDays, cnt, diffDays, dm, dayNum, dur as len, full, money, wd, WD } from '../../shared/dates.js';
-import { call, errVy, nb, range, showPhone, useSlots } from '../lib.js'; import { Count, Amens, Crowd, Thumb, dayRate, freeFor, hourAt, inPrice, rentText, isDay, nameIn, rateIn, room, Fields, Near, Photos, Pic, arriveText, cancelText, kindIcon, fits, plus, rulesOf, why } from './kit.jsx'; import { HourRows, Services, Tied, asWord, goodsOf, split, tiedTo } from './extras.jsx';
+import { call, errVy, nb, range, showPhone, span, useSlots } from '../lib.js'; import { Count, Amens, Crowd, Thumb, dayRate, freeFor, hourAt, inPrice, rentText, isDay, nameBy, nameIn, rateIn, room, Fields, Near, Photos, Pic, arriveText, cancelText, kindIcon, fits, plus, rulesOf, why } from './kit.jsx'; import { HourRows, Services, Tied, asWord, goodsOf, split, tiedTo } from './extras.jsx';
 
 import { Pay } from './paid.jsx'; import { HowLong } from '../parts.jsx'; import { daily, dayPrice, hourly } from '../../shared/territory-groups.js'; import { Extras, goodIcon } from './add.jsx'; import { mealDays } from '../../shared/meals.jsx'; import { packIn, packMin, packPrice, packWorth } from '../../shared/pack.js';
 export const packFits = (k, u, n) => (!k.unit_ids.length || k.unit_ids.includes(u.id)) && k.kind !== 'hour' && n >= k.min_nights;
@@ -18,19 +18,36 @@ export const RulesSheet = ({ all, now, cur, biz, onClose }) => <Sheet title="П�
 
 /** Чи є на ці дати вільний час для всього погодинного з пакета: без нього пакет не пропонуємо */
 function useRoom(biz, k, w, mins) {
-  const [no, set] = useState(null), key = JSON.stringify([k.id, w.from, w.to, mins]);
-  useEffect(() => { let on = true; set(null); Promise.all(Object.keys(mins).map(id => { const h = biz.units.find(u => u.id === id); return !h || h.shared ? null : call('get_free_slots', { p_business_id: biz.id, p_items: [{ service_id: h.service_id, in_stay: true, duration_min: Math.min(mins[id], h.min_hours * 60) }], p_from: w.from < w.today ? w.today : w.from, p_to: w.to }).then(l => l.some(t => t.local_start.slice(0, 16) >= `${w.from}T${w.ci}` && t.local_start.slice(0, 16) < `${w.to}T${w.co}`) ? null : h); })).then(l => on && set(l.find(Boolean) || null), () => {}); return () => { on = false; }; }, [key]);
+  const [no, set] = useState(null), key = w.from && JSON.stringify([k.id, w.from, w.to, mins]);
+  useEffect(() => { let on = true; set(null); if (!key) return; Promise.all(Object.keys(mins).map(id => { const h = biz.units.find(u => u.id === id); return !h || h.shared ? null : call('get_free_slots', { p_business_id: biz.id, p_items: [{ service_id: h.service_id, in_stay: true, duration_min: Math.min(mins[id], h.min_hours * 60) }], p_from: w.from < w.today ? w.today : w.from, p_to: w.to }).then(l => l.some(t => t.local_start.slice(0, 16) >= `${w.from}T${w.ci}` && t.local_start.slice(0, 16) < `${w.to}T${w.co}`) ? null : h); })).then(l => on && set(l.find(Boolean) || null), () => {}); return () => { on = false; }; }, [key]);
   return no;
 }
-export function Pack({ k, biz, u, n, cur, on, set, left, hoursOf, guests, w, line }) {
-  const ok = n >= k.min_nights, l = packIn(k, { units: biz.units, addons: biz.addons || [], n, g: guests, rate: h => freeFor(h, u) ? 0 : hourAt(h, true).lo, meals: a => mealDays(a, w.from, w.to, w).length }), no = useRoom(biz, k, w, packMin(k)), off = !ok || !on && !!no, real = on && line?.worth != null, worth = real ? line.worth : packWorth(l), price = real ? line.sum : packPrice(k, worth), save = worth - price, about = !real && k.percent != null && l.some(x => x.h && hourAt(x.h, true).lo < hourAt(x.h, true).hi);
-  const what = l.map(x => [x.name, x.note].filter(Boolean).join(', ')).join('; ');
-  return <Pay icon="gift" tone="lem" wide name={k.name} on={on} off={off && !on} price={(about ? 'від ' : '') + money(price, cur)} old={save > 0 && money(worth, cur)} em={save > 0 && `Економія ${nb(money(save, cur))}`} note={[k.text, what, !ok ? `Для проживання від ${k.min_nights} ночей` : !on && no ? `${no.name}: на ваші дати вільного часу немає` : '']} tap={on ? null : () => set(k.id)} drop={() => set(null)}>
+const ofN = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'ночі' : 'ночей'}`;
+/** Бракує ночі чи двох: чи вільна сусідня ніч для всього обраного й скільки вона додасть до суми. ask(a, b): що питати в бази на ці дати */
+function useNights(biz, k, w, n, last, ask) {
+  const [r, set] = useState(null), m = n > 0 && ask ? k.min_nights - n : 0, l = m > 0 && m < 3 ? [[w.from, addDays(w.to, m)], [addDays(w.from, -m), w.to]].filter(([a, b]) => a >= w.today && b <= addDays(last, 1)) : [], base = l.length ? ask(w.from, w.to) : null, key = base && JSON.stringify([l, base]);
+  useEffect(() => { let on = true; set(null); if (!key) return; const q = p => call('stay_quotes', { p_business_id: biz.id, p_list: p }), sum = x => x.reduce((s, y) => s + (y.total || 0), 0);
+    (async () => { const b0 = await q(base); if (!b0.every(x => x.ok)) return; for (const [a, b] of l) { const x = await q(ask(a, b)); if (!on) return; if (x.every(y => y.ok)) return set({ from: a, to: b, m, plus: sum(x) - sum(b0) }); } })().catch(() => {}); return () => { on = false; }; }, [key]);
+  return r;
+}
+const saves = (k, l) => { const w = packWorth(l); return w - packPrice(k, w); };
+/** «Вигідно разом»: пакети окремо від усього, що додають поштучно. Перший той, що підходить найкраще, решта за кнопкою */
+export function Deals({ biz, u, n, pick, w, guests, ...p }) {
+  const [all, more] = useState(false), worth = k => saves(k, packIn(k, { units: biz.units, addons: biz.addons || [], n: Math.max(n, k.min_nights), g: guests, rate: h => freeFor(h, u) ? 0 : hourAt(h, true).lo })), far = k => Math.max(0, k.min_nights - n);
+  const l = [...packs(biz, u)].sort((a, b) => (b.id === pick) - (a.id === pick) || far(a) - far(b) || worth(b) - worth(a)); if (!l.length) return null;
+  return <section class="card pd dl" aria-label="Вигідно разом"><h2 class="t1">Вигідно разом</h2><div class="col g8">{(all ? l : l.slice(0, 1)).map(k => <Pack key={k.id} {...{ k, biz, u, n, w, guests, on: pick === k.id, ...p }} />)}</div>{!all && l.length > 1 && <button type="button" class="quiet su-more" onClick={() => more(true)}>{`Ще пропозиції: ${l.length - 1}`}<Icon n="down" s={18} /></button>}</section>;
+}
+function Pack({ k, biz, u, n, cur, on, set, left, hoursOf, guests, w, line, last, ask, grow, dates }) {
+  const fit = n >= k.min_nights, add = useNights(biz, k, w, n, last, ask), w1 = add ? { ...w, from: add.from, to: add.to, nights: n + add.m } : w, n1 = add ? n + add.m : Math.max(n, k.min_nights), known = fit || !!add;
+  const l = packIn(k, { units: biz.units, addons: biz.addons || [], n: n1, g: guests, rate: h => freeFor(h, u) ? 0 : hourAt(h, true).lo, ...(known && { meals: a => mealDays(a, w1.from, w1.to, w1).length }) }), no = useRoom(biz, k, known ? w1 : {}, packMin(k)), real = on && line?.worth != null, worth = real ? line.worth : packWorth(l), price = real ? line.sum : packPrice(k, worth), save = worth - price, about = !real && k.percent != null && (!known || l.some(x => x.h && hourAt(x.h, true).lo < hourAt(x.h, true).hi));
+  const what = l.map(x => [x.name, x.note].filter(Boolean).join(', ')).join('; '), offer = add && !no, tap = on ? null : fit ? !no && (() => set(k.id)) : !n && dates ? () => dates(k.id) : null, night = add && span(...(add.to > w.to ? [w.to, add.to] : [add.from, w.from]));
+  return <Pay icon="gift" tone="lem" wide name={k.name} on={on} off={!on && !tap} act={fit ? 'Додати' : 'Обрати дати'} price={(about ? 'від ' : '') + money(price, cur)} old={save > 0 && money(worth, cur)} em={save > 0 && `Економія ${nb(money(save, cur))}`} note={[what, k.text, !fit && !offer ? `Діє від ${ofN(k.min_nights)}` : fit && !on && no ? `${no.name}: на ваші дати вільного часу немає` : '']} tap={tap} drop={() => set(null)}>
+    {offer && <div class="dl-n"><p class="sm grow"><b>{add.m === 1 ? 'Додайте ще одну ніч' : 'Додайте ще 2 ночі'}</b><span>{`Діє від ${ofN(k.min_nights)}. ${night}: вільно`}</span></p><Btn class="m" onClick={() => grow(k, add.from, add.to)}>{`${add.m === 1 ? 'Додати ніч' : 'Додати 2 ночі'}${add.plus > 0 ? `, + ${nb(money(add.plus, cur))}` : ''}`}</Btn></div>}
     {on && Object.entries(left).filter(([id, m]) => m > 0 && packMin(k)[id]).map(([id, m]) => (h => h && <div class="pt-w" key={id}><p class="sm grow">{`${nameIn(h, u, biz.units)}, ${nb(len(m))} з пакета: оберіть час.`}</p><Btn class="dark s" onClick={() => hoursOf(h)}>Обрати час</Btn></div>)(biz.units.find(x => x.id === id)))}</Pay>;
 }
 /** Час сауни, чана чи послуги в межах проживання. svc: послуга замість обʼєкта. Живуть довше: той самий час можна одразу взяти й в інші дні */
 export function HourSheet({ biz, h: unit, svc, w, picks, taken = [], left = 0, add, onClose, guests = 1, stay, adds, flip, busy, word = 'Додати', since, pre, soon }) {
-  const h = svc ? { id: svc.id, service_id: svc.id, gap_min: 0, cleaning: 0 } : unit, both = !svc && hourly(h) && daily(h), [way, setWay] = useState('hour'), cur = biz.currency, today = w.today, nightsN = diffDays(w.from, w.to), name = svc ? svc.name : nameIn(h, stay, biz.units);
+  const h = svc ? { id: svc.id, service_id: svc.id, gap_min: 0, cleaning: 0 } : unit, both = !svc && hourly(h) && daily(h), [way, setWay] = useState('hour'), cur = biz.currency, today = w.today, nightsN = diffDays(w.from, w.to), name = svc ? svc.name : nameBy(h, biz.units);
   const whole = !svc && isDay(h), free = svc ? svc.stay_free : stay && freeFor(h, stay), [mob, setMob] = useState({ p: Math.min(guests, h.crowd || guests), b: free && h.loungers > 0 && h.lounger_price > 0 ? 1 : 0 }), crowd = h.shared ? { people: mob.p, beds: mob.b } : {};
   const s = !svc && biz.services.find(x => x.id === h.service_id), r = svc ? { min: svc.duration_min, max: svc.duration_min, step: 60 } : s && range(s) || { min: h.min_hours * 60, max: h.max_hours * 60, step: 60 };
   const [m, setM] = useState(Math.min(r.max, Math.max(r.min, left || r.min))), ds = useMemo(() => Array.from({ length: Math.min(60, nightsN + 1) }, (_, i) => addDays(w.from, i)).filter(d => d >= today), [w.from, w.to, today]);
