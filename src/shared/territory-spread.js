@@ -19,15 +19,21 @@ export function arrange(nodes, { k, w, h, D = 44, group = true, far = 26, top = 
   const push = () => { for (let r = 0; r < 40; r++) { let moved = false; for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const a = P[i], b = P[j], need = R(a) + R(b) + 4; let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d >= need) continue; if (d < .5) { dx = i % 2 ? 1 : -1; dy = .6; d = 1.2; } const s = (need - d) / 2 / d; a.x -= dx * s; a.y -= dy * s; b.x += dx * s; b.y += dy * s; moved = true; } for (const p of P) { const dx = p.x - p.ox, dy = p.y - p.oy, l = Math.hypot(dx, dy); if (l > far) { p.x = p.ox + dx * far / l; p.y = p.oy + dy * far / l; } } if (!moved) break; } clampAll(); };
   // Розсунули, а два значки все одно налазять: вони теж стають одним кружечком
   P.forEach(home); if (group) merge(D * .72); if (!exact) for (let t = 0; t < 60; t++) { push(); if (!group || !merge(D * .9)) break; P.forEach(home); }
-  // Підписи: обраний завжди цілий, далі житло, далі решта згори вниз. Кожному найповніше з того, що не зачепить сусідів: під значком, трохи збоку або над ним
-  const icons = P.map(p => [p.x - R(p), p.y - hd(p), p.x + R(p), p.y + hd(p) + (p.n?.sats ? 14 : 0)]), put = ui ? [{ i: -1, b: ui }] : [], order = P.map((p, i) => i).sort((a, b) => (P[b].one ? 1 : 0) - (P[a].one ? 1 : 0) || (P[a].n?.rank || 0) - (P[b].n?.rank || 0) || P[a].y - P[b].y), tags = {};
+  // Підписи: порядок не залежить від вибору, тож нічого не стрибає; спершу житло, далі решта згори вниз. Кожному найповніше з того, що не зачепить сусідів: під значком, трохи збоку або над ним
+  const icons = P.map(p => [p.x - R(p), p.y - hd(p), p.x + R(p), p.y + hd(p) + (p.n?.sats ? 14 : 0)]), put = ui ? [{ i: -1, b: ui }] : [], order = P.map((p, i) => i).sort((a, b) => (P[a].n?.rank || 0) - (P[b].n?.rank || 0) || P[a].y - P[b].y), tags = {};
   for (const pass of ['name', 'full']) for (const i of order) {
-    const p = P[i], how = p.one ? 'full' : pass; if (!p.n?.label || p.one && pass === 'full') continue; const [tw, th] = area(p.n, how), was = put.find(q => q.i === i), below = p.y + hd(p) + (p.n.sats ? 16 : 4);
+    const p = P[i], how = pass; if (!p.n?.label || pass === 'full' && !put.some(q => q.i === i)) continue; const [tw, th] = area(p.n, how), was = put.find(q => q.i === i), below = p.y + hd(p) + (p.n.sats ? 16 : 4);
     for (const [dx, up] of was ? [[was.dx, was.up]] : [[0], [-14], [14], [-28], [28], [0, 1]]) {
-      if (up && p.n.sats) continue; const y = up ? p.y - hd(p) - 5 - th : below; let x = p.x - tw / 2 + dx; const lim = Math.max(4 - x, 0) || Math.min(w * k - 4 - tw - x, 0); x += lim; const b = [x, y, x + tw, y + th], force = p.one && !up && !dx;
-      if (!force && (y + th > h * k + 1 || y < 2)) continue; if (!force && !(icons.every((q, j) => j === i || !hit(b, q, 1)) && put.every(q => q.i === i || !hit(b, q.b, 3)))) continue;
+      if (up && p.n.sats) continue; const y = up ? p.y - hd(p) - 5 - th : below; let x = p.x - tw / 2 + dx; const lim = Math.max(4 - x, 0) || Math.min(w * k - 4 - tw - x, 0); x += lim; const b = [x, y, x + tw, y + th];
+      if ((y + th > h * k + 1 || y < 2)) continue; if (!(icons.every((q, j) => j === i || !hit(b, q, 1)) && put.every(q => q.i === i || !hit(b, q.b, 3)))) continue;
       if (was) was.b = b; else put.push({ i, b, dx, up }); tags[i] = { tag: how, lx: dx + lim, up }; break;
     }
   }
+  // Обране без підпису не лишаємо: йому дістається назва, а підписи сусідів, на які вона лягла б, на цей час ховаємо
+  P.forEach((p, i) => {
+    if (!p.one || !p.n?.label || tags[i]) return; const [tw, th] = area(p.n, 'name'), base = p.y + hd(p) + (p.n.sats ? 16 : 4); let best = null;
+    for (const [dx, up] of [[0], [-20], [20], [-40], [40], [0, 1], [-20, 1], [20, 1], [-40, 1], [40, 1]]) { if (up && p.n.sats) continue; const y = up ? p.y - hd(p) - 5 - th : base; if (y < 2 || y + th > h * k + 1) continue; let x = p.x - tw / 2 + dx; const lim = Math.max(4 - x, 0) || Math.min(w * k - 4 - tw - x, 0); x += lim; const b = [x, y, x + tw, y + th], bad = icons.filter((q, j) => j !== i && hit(b, q)).length * 3 + put.filter(q => hit(b, q.b, 3)).length * 2 + (ui && hit(b, ui) ? 9 : 0); if (!best || bad < best.bad) best = { bad, b, lx: dx + lim, up }; }
+    if (!best) return; put.filter(q => q.i >= 0 && hit(best.b, q.b, 3)).forEach(q => { delete tags[q.i]; }); tags[i] = { tag: 'name', lx: best.lx, up: best.up };
+  });
   return P.map((p, i) => ({ ...(p.ids.length > 1 ? { ids: p.ids } : { id: p.n.id }), x: p.bx, y: p.by, dx: Math.round((p.x - p.ox) * 10) / 10, dy: Math.round((p.y - p.oy) * 10) / 10, tag: tags[i]?.tag || null, up: !!tags[i]?.up, lx: Math.round(tags[i]?.lx || 0) }));
 }
