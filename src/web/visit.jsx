@@ -61,7 +61,7 @@ function Queue({ v, token, set }) {
 }
 /** Свої контакти закладу лише для тих, хто забронював: охорона вночі, адміністратор */
 const Own = ({ v }) => v.contacts?.length > 0 && <div class="r own" style="display:block"><p class="sm dim">Контакти для вас</p><OwnContacts list={v.contacts} /></div>;
-/** Передоплата на картку для послуг: в оренді її показує памʼятка про заїзд */
+/** Передоплата на картку для послуг: в оренді її показує памʼятка про заселення */
 function useCard(v, token, biz) {
   const [c, set] = useState(null), on = !!v && !!biz?.more?.card && !v.stay && v.status === 'confirmed' && !v.pay_until && Date.parse(v.ends_at) > Date.now() && !biz.units?.some(u => v.items.some(i => i.service_id === u.service_id));
   useEffect(() => { if (!on) return set(null); let live = true; call('stay_info', { p_visit_id: v.visit_id, ...(token ? { p_token: token } : {}) }).then(d => live && set(d.card), () => {}); return () => { live = false; }; }, [on, v?.visit_id, v?.version]);

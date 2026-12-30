@@ -1,6 +1,6 @@
 // Каркас екрана: шапка, прокрутка, нижня панель або меню.
 import { Icon, Round, cx } from '../shared/ui.jsx'; import { usePull } from '../shared/gesture.jsx'; import { SUB, useApp } from './store.jsx'; import { onlyRent } from './stay/tidy.js';
-export const NAV = [['today', 'home', 'Сьогодні'], ['calendar', 'calendar', 'Календар'], ['clients', 'users', 'Клієнти'], ['biz', 'store', 'Бізнес']];
+export const NAV = [['today', 'home', 'Головна'], ['calendar', 'calendar', 'Календар'], ['clients', 'users', 'Клієнти'], ['biz', 'store', 'Бізнес']];
 export function Nav() {
   const { cur, go, wide } = useApp(), on = SUB.includes(cur.name) ? 'biz' : cur.name;
   if (wide) return null; // на компʼютері меню постійне, див. desk.jsx

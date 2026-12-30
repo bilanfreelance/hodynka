@@ -7,7 +7,7 @@ import { addDays, diffDays } from '../../shared/dates.js'; import { toast } from
 export function useStretch(o) {
   const L = useRef(); L.current = o; const g = useRef(null), hot = useRef(null);
   const row = (ev, r = ev.target.closest?.('.sy-t[data-u]')) => r, day = (el, x) => addDays(L.current.from, Math.floor((x - el.getBoundingClientRect().left) / L.current.cw));
-  /** Перша ніч, яку можна взяти з цієї клітинки: у день заїзду інших гостей вільна ще попередня */
+  /** Перша ніч, яку можна взяти з цієї клітинки: у день заселення інших гостей вільна ще попередня */
   const night = (id, d) => { const { busy, today } = L.current, y = busy(id, d) && !busy(id, addDays(d, -1)) ? addDays(d, -1) : d; return y < addDays(today, -1) ? 'past' : busy(id, y) ? null : y; };
   const right = (id, a) => { let d = a, i = 0; while (i++ < 200 && !L.current.busy(id, d)) d = addDays(d, 1); return d; }, left = (id, b) => { const low = addDays(L.current.today, -1); let d = b, i = 0; while (i++ < 200 && d > low && !L.current.busy(id, addDays(d, -1))) d = addDays(d, -1); return d; };
   const min = (a, b) => a < b ? a : b, max = (a, b) => a > b ? a : b;

@@ -31,5 +31,5 @@ export function Reply() {
     {f.from && free.length > 0 && <Btn kind="card" size="s" style="width:100%;margin-top:12px" icon="plus" onClick={() => go('new', { kind: 'stay', date: f.from, to: f.to, guests: f.guests, ...(list.length === 1 && { unit_id: list[0].unit_id }) })}>Одразу забронювати</Btn>}
   </Screen>;
 }
-/** Вхід на «Сьогодні» */
+/** Вхід на «Головній» */
 export const ReplyBtn = () => { const { go, isDesk, cfg } = useApp(); return isDesk && nights(cfg).length > 0 ? <Btn kind="card" size="s" icon="chat" onClick={() => go('reply')}>Відповісти гостю</Btn> : null; };

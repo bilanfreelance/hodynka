@@ -6,13 +6,13 @@ import { Ava, MonthSheet, act, Retry, dayTitle, openAt, tel } from '../day/util.
 import { Count, DatesField, ICON, guestsOn, UnitDot, WARN, nightsText, range, upTo, useStays, whoText } from './dates.jsx'; import { BlockUnit } from './grid.jsx'; import { useMoves } from './go.jsx'; import { cleanDone } from './clean.jsx'; import { objectsOf } from './tidy.js'; import { KINDS, MANY } from './kit.jsx';
 import './live.css';
 
-/** Частка часу, що лишилася: погодинному від усього запису, житлу лише в день виїзду (від півночі до години виїзду) */
+/** Частка часу, що лишилася: погодинному від усього запису, житлу лише в день виселення (від півночі до години виселення) */
 const left = (now, a, b) => { const M = x => diffDays('2024-01-01', x.slice(0, 10)) * 1440 + mins(x.slice(11, 16)); return Math.min(1, Math.max(0, (M(b) - M(now)) / Math.max(1, M(b) - M(a)))); };
 const cap = t => t[0].toUpperCase() + t.slice(1), short = d => `${dayNum(d)}.${d.slice(5, 7)}`, alive = v => v.stay && !['cancelled', 'no_show', 'waitlisted'].includes(v.status);
 /** Що стоїть на карті: житло з чаном поруч, будівля з номерами, окремі обʼєкти */
 export const mapped = cfg => layout(objectsOf(cfg), cfg.business.houses || []).filter(n => n.map);
 /**
- * Стан обʼєкта на день: {st: ключ STATES, t: підпис на карті, say: повним реченням, v: чиє проживання показуємо, hours: записи цього дня, next: найближче бронювання, after: хто заїде після виїзду чи прибирання}.
+ * Стан обʼєкта на день: {st: ключ STATES, t: підпис на карті, say: повним реченням, v: чиє проживання показуємо, hours: записи цього дня, next: найближче бронювання, after: хто заїде після виселення чи прибирання}.
  * Сьогодні рахуємо від цієї хвилини, інші дні цілком.
  */
 export function stateOf(u, d, day, cfg, now) {
@@ -23,16 +23,16 @@ export function stateOf(u, d, day, cfg, now) {
   if (u.access === 'free') return out({ st: undefined, t: u.kind === 'spot' ? '' : 'Для всіх', say: 'Безкоштовно для всіх, без запису' });
   if (isSole(u)) { const h = objectsOf(cfg).find(x => x.id === u.for_units[0]), s = h && stateOf(h, d, day, cfg, now); if (s) return out({ st: s.st === 'clean' ? 'free' : s.st, t: s.t, say: `Входить у ціну: ${h.name}. ${s.say}`, host: h }); }
   if (u.by === 'night') {
-    // Хто тут цього дня: попередні гості, що виїхали раніше, не рахуються. День виїзду: лише якщо ніхто інший уже не живе
+    // Хто тут цього дня: попередні гості, що виїхали раніше, не рахуються. День виселення: лише якщо ніхто інший уже не живе
     const was = v => v.stay.from < day || v.stay.from === day && (v.stay.state === 'in' || day < today), inn = stays.find(v => was(v) && v.stay.to > day) || stays.find(v => was(v) && v.stay.to === day) || live && stays.find(was), arr = stays.find(v => v.stay.from === day && v !== inn), s = inn?.stay, hrs = !live && hours.length > 0 && hours.map(h => `${time(h.local_start)}–${time(h.local_end)}`).join(', ');
-    if (live && s && s.state === 'booked' && s.to > day) return out({ st: 'today', v: inn, t: 'Ще не приїхали', say: `Мали заїхати ${dm(s.from)}` });
+    if (live && s && s.state === 'booked' && s.to > day) return out({ st: 'today', v: inn, t: 'Ще не приїхали', say: `Мали заселитися ${dm(s.from)}` });
     if (s && s.to > day) return out(live ? { st: 'in', v: inn, t: `Живуть до ${short(s.to)}`, say: `Живуть до ${dm(s.to)}` } : day < today ? { st: 'booked', v: inn, t: `Жили до ${short(s.to)}`, say: `Жили до ${dm(s.to)}` } : { st: 'booked', v: inn, t: `Зайнято до ${short(s.to)}`, say: `Заброньовано до ${dm(s.to)}` });
-    if (live && s && s.to === day && s.state === 'in') { const h = s.late_out || s.check_out; return out({ st: 'out', ring: left(now, `${day}T00:00`, `${day}T${h}`), v: inn, after: arr, t: `Виїзд до ${h}`, say: `Виїзд сьогодні до ${h}` }); }
+    if (live && s && s.to === day && s.state === 'in') { const h = s.late_out || s.check_out; return out({ st: 'out', ring: left(now, `${day}T00:00`, `${day}T${h}`), v: inn, after: arr, t: `Виселення до ${h}`, say: `Виселення сьогодні до ${h}` }); }
     if (off) return out({ st: 'closed', off, t: 'Закрито', say: off.reason ? `Закрито: ${off.reason}` : 'Закрито' });
-    if (dirty) return out({ st: 'clean', after: arr, t: arr ? `Прибрати до ${arr.stay.check_in}` : 'Треба прибрати', say: arr ? `Прибрати до ${arr.stay.check_in}, сьогодні заїзд` : 'Треба прибрати' });
-    if (arr) return out({ st: live ? 'today' : 'booked', v: arr, t: `Заїзд о ${arr.stay.check_in}`, say: `${live ? 'Заїзд сьогодні' : 'Заїзд'} від ${arr.stay.check_in}` });
+    if (dirty) return out({ st: 'clean', after: arr, t: arr ? `Прибрати до ${arr.stay.check_in}` : 'Треба прибрати', say: arr ? `Прибрати до ${arr.stay.check_in}, сьогодні заселення` : 'Треба прибрати' });
+    if (arr) return out({ st: live ? 'today' : 'booked', v: arr, t: `Заселення о ${arr.stay.check_in}`, say: `${live ? 'Заселення сьогодні' : 'Заселення'} від ${arr.stay.check_in}` });
     if (hrs) return out({ st: 'booked', t: hours.length > 1 ? `На години: ${hours.length}` : hrs, say: `Заброньовано на години: ${hrs}` });
-    if (!live && s && s.to === day) { const h = s.late_out || s.check_out; return out({ st: 'free', v: inn, t: `Вільно з ${h}`, say: `Виїзд до ${h}, потім вільно` }); }
+    if (!live && s && s.to === day) { const h = s.late_out || s.check_out; return out({ st: 'free', v: inn, t: `Вільно з ${h}`, say: `Виселення до ${h}, потім вільно` }); }
   } else if (off) return out({ st: 'closed', off, t: 'Закрито', say: off.reason ? `Закрито: ${off.reason}` : 'Закрито' });
   if (u.shared) { const on = live ? hours.filter(h => h.local_start <= now && h.local_end > now) : hours, n = on.reduce((s, h) => s + (h.people || 1), 0), all = u.crowd && n >= u.crowd; return out({ st: all && live ? 'busy' : 'free', people: n, t: live ? n ? u.crowd ? `Зараз ${n} з ${u.crowd}` : `Зараз ${n}` : 'Вільно' : n ? `Записано ${n}` : 'Вільно', say: n ? `${live ? 'Зараз тут' : 'Записано'} ${cnt(n, 'людина', 'людини', 'людей')}${u.crowd ? ` з ${u.crowd}` : ''}` : live ? 'Зараз нікого' : 'Записів немає' }); }
   if (live && cur) return out({ st: 'busy', cur, ring: left(now, cur.local_start, cur.local_end), ...(x => ({ t: x, say: x }))(cur.local_end > eve ? `Зайнято до ${short(cur.local_end.slice(0, 10))}` : `Зайнято до ${time(cur.local_end)}`) });
@@ -46,7 +46,7 @@ export function stateOf(u, d, day, cfg, now) {
   return out({ st: 'free', t: 'Вільно', say: next ? `Вільно до ${dm(next.stay.from)}` : 'Вільно' });
 }
 
-/** Дні з заїздами чи записами на години: для крапок у вікні «Обери день» */
+/** Дні з заселеннями чи записами на години: для крапок у вікні «Обери день» */
 export const busyDays = biz => (from, to) => rpc('app_stays', { p_business_id: biz.id, p_from: from, p_to: to }).then(d => new Set([...d.stays.filter(alive).map(v => v.stay.from), ...(d.hours || []).filter(h => !h.stay).map(h => h.local_start.slice(0, 10))]));
 const MORE = 45, FAR = 1100;
 /** Дні вздовж карти: торкнись, і карта покаже той день. Гортається в обидва боки, нові дні дописуються самі; «Сьогодні» не зникає за край, а стає біля нього */
@@ -66,7 +66,7 @@ export function DayStrip({ day, set }) {
   return <div class="lv-dw"><button type="button" class="lv-c" aria-label={`${monthTitle(mon + '-01')} ${mon.slice(0, 4)}. Обрати іншу дату`} onClick={() => open(true)}><Icon n="calendar" s={18} /><small key={mon}>{monthTitle(mon + '-01')}{mon.slice(0, 4) !== today.slice(0, 4) && ` ${mon.slice(0, 4)}`}</small></button>
     <div class="lv-d" role="group" aria-label="День на карті" ref={el} onScroll={look}>{days.map(x => <button type="button" key={x} data-d={x} aria-pressed={x === day} aria-label={full(x)} class={cx(wd(x) > 5 && 'we', x === today && 'td', x.endsWith('-01') && 'm1')} onClick={() => { set(x); if (x === today) show(x, true); }}><small>{x === today ? 'Сьогодні' : WD[wd(x) - 1]}</small><b>{dayNum(x)}</b></button>)}</div>
     <span class="lv-ar"><button type="button" aria-label="Попередні дні" onClick={() => page(-1)}><Icon n="back" s={18} /></button><button type="button" aria-label="Наступні дні" onClick={() => page(1)}><Icon n="next" s={18} /></button></span>
-    {cal && <MonthSheet value={day} marks={busyDays(biz)} note="заїзд або запис" onPick={x => { set(x); open(false); }} onClose={() => open(false)} />}</div>;
+    {cal && <MonthSheet value={day} marks={busyDays(biz)} note="заселення або запис" onPick={x => { set(x); open(false); }} onClose={() => open(false)} />}</div>;
 }
 /** Стан будівлі одним рядком: «Живуть 1 з 3». Колір бере від того, що потребує уваги */
 const houseState = (rooms, S) => { const l = rooms.map(u => S[u.id]), n = k => l.filter(s => k.includes(s.st)).length, need = l.find(s => ['clean', 'today', 'out'].includes(s.st)), inn = n(['in', 'out']), booked = n(['booked']); return { st: need ? need.st : inn === l.length ? 'in' : booked === l.length ? 'booked' : n(['closed']) === l.length ? 'closed' : 'free', t: inn ? `Живуть ${inn} з ${l.length}` : booked ? `Зайнято ${booked} з ${l.length}` : `Вільно ${n(['free'])} з ${l.length}` }; };
@@ -84,7 +84,7 @@ const useDay = day => { const { today } = useApp(), from = day < today || day > 
  * Підсумок під картою з усіх карт одразу. Житло окремо від того, що беруть на години: «Будиночки зараз: 2 вільно…» і «Сауна, альтанка: 1 вільно…».
  * Безкоштовне для всіх і чани, які беруть лише з будиночком, не рахуємо. Число натискається: які саме й на якій карті
  */
-const SAY = { free: 'вільно', in: 'живуть', busy: 'зайнято', today: 'заїзд', out: 'виїзд', booked: 'заброньовано', clean: 'прибрати', closed: 'закрито' };
+const SAY = { free: 'вільно', in: 'з гостями', busy: 'зайнято', today: 'заселення', out: 'виселення', booked: 'заброньовано', clean: 'прибрати', closed: 'закрито' };
 function Key({ S, live, pick }) {
   const { cfg } = useApp(), [see, show] = useState(null), all = objectsOf(cfg).filter(u => S[u.id]?.st && u.access !== 'free' && !isSole(u) && !stayOnly(u, objectsOf(cfg))), night = all.filter(u => u.by === 'night'), hour = all.filter(u => u.by !== 'night'), B = cfg.business, H = u => (B.houses || []).find(h => h.id === u.house_id)?.map || u.map;
   const T = B.territory, where = u => { const m = H(u); return !T?.more?.length ? null : !m ? 'не на карті' : m.m ? T.more.find(x => x.id === m.m)?.name : T.name || 'Головна'; };
@@ -93,7 +93,7 @@ function Key({ S, live, pick }) {
   return <div class="lv-ks">{G(night)}{G(hour)}{see && <Sheet title={see.t} onClose={() => show(null)}><div class="col g8">{see.x.map(u => <button type="button" class="sy-u" key={u.id} onClick={() => { show(null); pick(u.id); }}><UnitDot u={u} /><span class="grow"><span class="t2 cut">{u.name}</span><span class="sm dim">{[S[u.id].say, where(u)].filter(Boolean).join(', ')}</span></span><Icon n="next" s={16} /></button>)}</div></Sheet>}</div>;
 }
 
-/** Карта з днями й карткою обʼєкта: на «Сьогодні» і в календарі. slot: куди винести підсумки й кнопки, щоб карті лишилася вся висота; null: не показувати */
+/** Карта з днями й карткою обʼєкта: на «Головній» і в календарі. slot: куди винести підсумки й кнопки, щоб карті лишилася вся висота; null: не показувати */
 export function LiveMap({ day, set, fill, strip = true, slot }) {
   const { cfg, now, today, isDesk, isAdmin, go } = useApp(), [d, e, reload] = useDay(day), [open, setOpen] = useState(null), us = objectsOf(cfg), S = useMemo(() => d && Object.fromEntries(us.map(u => [u.id, stateOf(u, d, day, cfg, now)])), [d, day, cfg, now]), u = us.find(x => x.id === open), off = layout(us, cfg.business.houses || []).filter(n => !n.map && !(n.u && hostOf(n.u, us, cfg.business.houses || []))).length;
   if (!d) return e ? <Retry e={e} onClick={reload} /> : <div class={cx('lv', fill && 'fill')}>{strip && <DayStrip day={day} set={set} />}<div class="sk lv-sk" /></div>;
@@ -118,7 +118,7 @@ export function UnitCard({ u, s, day, onClose }) {
   const book = () => by ? away('new', { kind: 'stay', unit_id: u.id, date: day >= today ? day : today }) : away('new', { kind: 'hour', roomId: u.resource_id, date: day }), can = isDesk && day >= today && u.access !== 'free' && !isSole(u) && !dayOnlyStay(u) && !only, free = s.st === 'free' || s.st === 'booked' && !v, cur = cfg.business.currency;
   const owe = x => seesAll && x.total > 0 && x.status !== 'waitlisted' && <span class="lv-owe"><MoneyChip v={x} now={app.now} full /></span>;
   const clean = isDesk && live && s.st === 'clean' && !s.gap, person = (x, t, move) => <div class="lv-pc"><div class="lv-p"><button type="button" disabled={!x.client_name} aria-label={x.client_name && `Відкрити бронювання: ${x.client_name}`} onClick={() => away('visit', { id: x.visit_id, visit: x })}><Ava name={x.client_name || 'Г'} t={tint(0)} /><span class="grow"><b class="t2 cut">{x.client_name || 'Гості'}</b><span class="sm dim cl2">{t}</span>{owe(x)}</span></button>{x.client_phone && <Round icon="phone" label={`Подзвонити: ${x.client_name}, ${phoneFmt(x.client_phone)}`} href={tel(x.client_phone)} />}</div>{move}</div>;
-  // Приїхали: гості на сьогодні ще не заїхали. Виїхали: лише в день виїзду, раніше це роблять у самому бронюванні
+  // Приїхали: гості на сьогодні ще не заселилися. Виїхали: лише в день виселення, раніше це роблять у самому бронюванні
   const move = x => { const y = x.stay, k = did?.id === x.visit_id ? did.kind : !live || !isDesk || x.pay_until || x.status !== 'confirmed' ? null : y.state === 'booked' && y.from <= today ? 'in' : y.state === 'in' && y.to <= today ? 'out' : null; return k && <GuestMove v={x} kind={k} did={did} set={setDid} dirty={s.st === 'clean'} onClean={() => act(() => rpc('unit_clean', { p_unit_id: u.id, p_clean: false }))} />; }, host = isDesk && only && !dayOnlyStay(u) && day >= today && here.length === 1, pic = u.photos?.[0];
   const more = [s.st !== 'closed' && u.access !== 'free' && !isSole(u) && isDesk && ['lock', 'Закрити дати', () => setBlock(true)], isDesk && by && live && s.st !== 'clean' && s.st !== 'in' && ['broom', 'Треба прибрати', async () => { onClose(); await cleanDone(app, u.id, u.name, false); }], isDesk && u.kind !== 'spot' && ['bell', 'Щось зламано', () => setSnag(true)], isAdmin && ['edit', 'Змінити обʼєкт', () => away('place', { id: u.id })]].filter(Boolean);
   if (big) return <Sheet title={u.name} onClose={() => setBig(false)}><img class="wbig" src={photoUrl(pic)} alt="" /></Sheet>;
@@ -146,7 +146,7 @@ export function MapInvite() {
 export const WAYS = [['draw', 'edit', 'Скласти самому', 'Простими частинами, як конструктор'], ['photo', 'image', 'Своє зображення', 'Скріншот карти, фото згори або план. На ньому розставиш обʼєкти']];
 const SAMPLE = { live: true, items: [{ k: 'water', pts: [[58, 30], [78, 24], [96, 34], [92, 52], [72, 56], [58, 46]] }, { k: 'path', pts: [[0, 82], [22, 70], [44, 68], [60, 78], [100, 74]] }, { k: 'trees', x: 18, y: 36, s: 1.2, r: 0 }, { k: 'trees', x: 40, y: 28, s: 1, r: 0 }, { k: 'fire', x: 38, y: 54, s: 1.2, r: 0 }, { k: 'bush', x: 12, y: 60, s: 1.2, r: 0 }] };
 
-/** Карта на «Сьогодні»: є карта, показуємо її; немає, пропонуємо зробити */
+/** Карта на «Головній»: є карта, показуємо її; немає, пропонуємо зробити */
 export const TodayMap = ({ day, set, slot }) => { const { cfg, wide, isAdmin, reload } = useApp(), here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []); useEffect(() => { if (!isAdmin) return; const i = setTimeout(() => bakeQuiet(cfg, () => here.current).then(x => x && reload()), 2500); return () => clearTimeout(i); }, [cfg.business.id, cfg.business.territory]); return !mapped(cfg).length ? <MapInvite /> : <section class="lv-t" aria-label="Карта території"><LiveMap day={day} set={set} fill={wide} slot={slot} /></section>; };
 
 /** Вид календаря «Карта» */

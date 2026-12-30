@@ -6,7 +6,7 @@ const UK = /[а-яіїєґ]/i, W = "[а-яіїєґʼ']", esc = s => s.replace(/[
 const NAME = { Будиночок: 'Cabin', Квартира: 'Apartment', Номер: 'Room', Ліжко: 'Bed', Купол: 'Dome', Намет: 'Tent', Сауна: 'Sauna', Чан: 'Hot tub', Альтанка: 'Gazebo', Басейн: 'Pool', Озеро: 'Lake', Зал: 'Hall', Студія: 'Studio', Кабінет: 'Room', Корт: 'Court', Мангал: 'Grill', Дрова: 'Firewood' }, own = s => { const m = s.match(/^([А-ЯІЇЄҐ][а-яіїєґʼ]+)( \d{1,3})?$/); return m && NAME[m[1]] ? NAME[m[1]] + (m[2] || '') : null; };
 const KEEP = new Set(); export const keep = l => { let n = KEEP.size; for (const x of l) if (UK.test(x)) KEEP.add(x); if (KEEP.size > n) done.clear(); };
 let D = null, P = [], G = [], TAIL = null;
-const many = (n, w) => /^[A-Z]/.test(w) ? w : n % 10 === 1 && n !== 1 && w && !/s$/.test(w) ? (w === 'child' ? 'children' : w === 'person' ? 'people' : w + 's') : n % 10 === 1 && n !== 1 && w === 'class' ? 'classes' : w;
+const many = (n, w) => /^[A-Z]/.test(w) ? w : n % 10 === 1 && n !== 1 && w && !/s$/.test(w) ? (w === 'child' ? 'children' : w === 'person' ? 'people' : w + 's') : n % 10 === 1 && n !== 1 && w === 'class' ? 'classes' : n !== 1 && /^(booking|cleaning|arrival|departure)$/.test(w) ? w + 's' : w;
 export function setup(dict) {
   // «Відчинено до » у коді склеюють із годиною: краї з пробілом чи розділовим знаком теж шаблони, але слабші за справжні
   // «{}{}» поспіль ловимо одним шматком: де саме межа, з рядка не видно
@@ -40,3 +40,5 @@ export function hook(f = tr) {
 }
 /** Те саме для інших слів тією ж мовою: вписане людьми лишається як є */
 export const hookText = f => hook(s => !UK.test(s) || KEEP.has(s) ? s : f(s));
+/** Назва, яку беремо в лапки: якщо людина вже вписала її в лапках, другі не потрібні */
+export const unq = s => String(s ?? '').trim().replace(/^[«"“](.*)[»"”]$/, '$1');

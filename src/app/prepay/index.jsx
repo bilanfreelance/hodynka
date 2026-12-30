@@ -60,7 +60,7 @@ const Prepay = ({ a }) => {
     {ask && <Confirm red={false} title="Вимкнути передоплату?" text={act === 'online' ? 'Нові клієнти записуватимуться без оплати. Хто саме зараз платить, той уже буде записаний.' : 'Нові клієнти не бачитимуть номера картки. Уже отримані гроші лишаться в бронюваннях, а картку збережемо, щоб не вписувати знову.'} no="Лишити" yes="Вимкнути" onClose={() => setAsk(false)} onYes={stop} />}</>;
   if (view === 'card') return <CardPay a={a} head={head} online={act === 'online'} percent={b.prepay_percent} />;
   if (view === 'online') return <Online a={a} head={head} card={act === 'card'} />;
-  return <Screen back class="ln" title="Передоплата">{head}<p class="b-note" style="margin-top:12px">Зараз клієнти нічого не платять наперед. Передоплата зменшує кількість тих, хто забронював і не приїхав.</p>{unitsOf(a.cfg).some(u => u.deposit > 0) && <p class="sm dim" style="margin:12px 4px 0;line-height:20px">Застава за майно це окремо: її повертають після виїзду, а налаштовують в обʼєкті.</p>}</Screen>;
+  return <Screen back class="ln" title="Передоплата">{head}<p class="b-note" style="margin-top:12px">Зараз клієнти нічого не платять наперед. Передоплата зменшує кількість тих, хто забронював і не приїхав.</p>{unitsOf(a.cfg).some(u => u.deposit > 0) && <p class="sm dim" style="margin:12px 4px 0;line-height:20px">Застава за майно це окремо: її повертають після виселення, а налаштовують в обʼєкті.</p>}</Screen>;
 };
 const Online = ({ a, head, card }) => {
   const b = a.cfg.business, [s, e, reload, set] = useLoad(() => rpc('prepay_settings', { p_business_id: a.biz.id }), [a.biz.id, a.rev]), [ask, setAsk] = useState(null), [way, setWay] = useState(null);

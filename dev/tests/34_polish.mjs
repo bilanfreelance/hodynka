@@ -1,4 +1,4 @@
-// 2.6 (031): платежі списком, повернення й доплата, ранній виїзд, поломки, догляд, копії, стилі карти, відкриті сезони.
+// 2.6 (031): платежі списком, повернення й доплата, ранній виселення, поломки, догляд, копії, стилі карти, відкриті сезони.
 export default async t => {
   const { section, ok, eq, err, rpc, q, one, newUser, uuid, today, add } = t;
   const D = n => add(today, n); let ph = 0; const who = n => ({ name: n, phone: '+38067' + String(5880000 + ++ph) });
@@ -20,15 +20,15 @@ export default async t => {
     v = await pay(v, -500, 'card'); eq([v.paid, v.taken, sums(v).reduce((a, b) => a + b, 0)], [false, 1500, 1500], 'повернули частину грошей'); await err(rpc(G, 'add_payment', { p_visit_id: v.visit_id, p_amount: 1, p_till: 'cash' }), 'NOT_FOUND', 'чужому не можна');
     const w = await stay('Олег', C2, 10, 11); await rpc(U, 'set_visit_paid', { p_visit_id: w.visit_id, p_paid: true, p_till: 'card' }); eq((await rpc(U, 'app_visit', { p_visit_id: w.visit_id })).pays.map(x => [x.sum, x.till]), [[1000, 'card']], 'звичайна оплата теж у списку'); await rpc(U, 'cancel_booking', { p_visit_id: w.visit_id, p_reason: null });
   });
-  await section('2.6 ранній виїзд і виручка', async () => {
+  await section('2.6 ранній виселення і виручка', async () => {
     const v = await stay('Рано', C2, -2, 3); await rpc(U, 'set_visit_paid', { p_visit_id: v.visit_id, p_paid: true, p_till: 'cash' }); await rpc(U, 'stay_state', { p_visit_id: v.visit_id, p: { state: 'in' } });
     const x = await change(v, { to: D(0) }); eq([x.total, x.paid, sums(x)], [2000, true, [5000, -3000]], 'дві ночі замість пʼяти'); await rpc(U, 'stay_state', { p_visit_id: v.visit_id, p: { state: 'out' } });
     ok((await rpc(null, 'stay_search', { p_business_id: B, p_from: D(1), p_to: D(3), p_guests: 2 })).units.find(u => u.unit_id === C2.id).free, 'ночі знову вільні');
     const full = await stay('Довго', C1, -1, 4); await rpc(U, 'stay_state', { p_visit_id: full.visit_id, p: { state: 'in' } }); const was = await one(`select coalesce(sum(sum),0) from internal.income($1, now() - interval '9 days', now())`, [B]); await rpc(U, 'stay_state', { p_visit_id: full.visit_id, p: { state: 'out' } });
     eq(await one(`select coalesce(sum(sum),0) from internal.income($1, now() - interval '9 days', now())`, [B]) - was, 5000, 'виїхали: сума одразу у виручці');
   });
-  await section('2.6 заїзд сьогодні, сезони, дні в рядках', async () => {
-    await save({ id: C1.id, check_in: '23:59' }); const v = await stay('Сьогодні', C1, 0, 2); const n = await rpc(null, 'stay_now', { p_business_id: B }); ok(n.free[C1.id]?.startsWith(D(2)), 'заїзд сьогодні: вільно аж після виїзду', JSON.stringify(n)); await rpc(U, 'cancel_booking', { p_visit_id: v.visit_id, p_reason: null }); await save({ id: C1.id, check_in: '14:00' });
+  await section('2.6 заселення сьогодні, сезони, дні в рядках', async () => {
+    await save({ id: C1.id, check_in: '23:59' }); const v = await stay('Сьогодні', C1, 0, 2); const n = await rpc(null, 'stay_now', { p_business_id: B }); ok(n.free[C1.id]?.startsWith(D(2)), 'заселення сьогодні: вільно аж після виселення', JSON.stringify(n)); await rpc(U, 'cancel_booking', { p_visit_id: v.visit_id, p_reason: null }); await save({ id: C1.id, check_in: '14:00' });
     await rpc(U, 'save_season', { p_business_id: B, p: { name: 'Свята', from: D(20), to: D(21), unit_ids: [], percent: 40 } }); const pub = await rpc(null, 'get_public_business', { p_slug: 'pole26' }); eq(pub.seasons.map(s => [s.name, s.percent, s.from]), [['Свята', 40, D(20)]], 'гість бачить сезон'); ok(!('checklist' in pub.more), 'список прибирання гість не бачить');
     const c = await rpc(null, 'stay_quote', { p_business_id: B, p: { unit_id: C1.id, from: D(18), to: D(22), guests: 2 } }), s = c.lines.find(l => l.kind === 'season'); eq([s.sum, s.d0, s.d1], [2800, D(20), D(21)], 'дні сезону в рядку');
   });

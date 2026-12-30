@@ -10,10 +10,10 @@ const HEAD = {
   moved: ['Запис перенесено', 'Ось новий час вашого візиту.', 'Запис перенесено'],
   cancelled: ['Запис скасовано', 'У цей час ми вас уже не чекаємо.', 'Запис скасовано'],
 };
-// Проживання (018): дати, а не години. Код дверей і Wi-Fi у лист не кладемо: їх видно на сторінці бронювання за добу до заїзду
+// Проживання (018): дати, а не години. Код дверей і Wi-Fi у лист не кладемо: їх видно на сторінці бронювання за добу до заселення
 const STAY = {
-  confirm: ['Проживання заброньовано', 'Чекаємо на вас. За добу до заїзду надішлемо нагадування.', 'Проживання заброньовано'],
-  reminder: ['Нагадуємо про заїзд', 'Уже скоро побачимося. Як доїхати й зайти, дивіться на сторінці бронювання.', 'Нагадування про заїзд'],
+  confirm: ['Проживання заброньовано', 'Чекаємо на вас. За добу до заселення надішлемо нагадування.', 'Проживання заброньовано'],
+  reminder: ['Нагадуємо про заселення', 'Уже скоро побачимося. Як доїхати й зайти, дивіться на сторінці бронювання.', 'Нагадування про заселення'],
   moved: ['Бронювання змінено', 'Ось нові дати вашого проживання.', 'Бронювання змінено'],
   cancelled: ['Бронювання скасовано', 'У ці дні ми вас уже не чекаємо.', 'Бронювання скасовано'],
 };
@@ -27,7 +27,7 @@ const EN = {
   CLASS: { confirm: ['You are booked', 'See you soon. We will send a reminder a day before the class.', 'You are booked'], reminder: ['A reminder about your class', 'See you soon.', 'Reminder'], moved: ['Your class has moved', 'Here is the new time.', 'Class moved'], cancelled: ['Your class is cancelled', 'It will not take place this time.', 'Class cancelled'] },
   COURSE: { confirm: ['You are booked for the course', 'See you soon. We will send a reminder a day before each class.', 'You are booked for the course'] },
 };
-const UK_T = { again: 'Записатися знову', change: 'Перенести чи скасувати', cancel: 'Подивитися чи скасувати', yes: 'Так, буду', at: 'о', in: (a, b) => `Заїзд з ${a}, виїзд до ${b}`, soon: 'Чекаємо на вас.', foot: 'Лист надіслано, бо цю адресу вказали під час запису. Якщо це були не ви, просто не зважайте на нього.', place: 'Місце', service: 'Послуга', cls: 'Заняття', course: 'Курс', dates: 'Дати', seats: 'Місць', who: 'Майстер', teacher: 'Веде', paid: 'Сплачено онлайн', due: 'До сплати', pay: 'Оплата', free: 'Уже оплачено, доплачувати не потрібно', all: 'Разом', addr: 'Адреса', route: 'Прокласти маршрут', tel: 'Телефон', way: 'Маршрут' };
+const UK_T = { again: 'Записатися знову', change: 'Перенести чи скасувати', cancel: 'Подивитися чи скасувати', yes: 'Так, буду', at: 'о', in: (a, b) => `Заселення з ${a}, виселення до ${b}`, soon: 'Чекаємо на вас.', foot: 'Лист надіслано, бо цю адресу вказали під час запису. Якщо це були не ви, просто не зважайте на нього.', place: 'Місце', service: 'Послуга', cls: 'Заняття', course: 'Курс', dates: 'Дати', seats: 'Місць', who: 'Майстер', teacher: 'Веде', paid: 'Сплачено онлайн', due: 'До сплати', pay: 'Оплата', free: 'Уже оплачено, доплачувати не потрібно', all: 'Разом', addr: 'Адреса', route: 'Прокласти маршрут', tel: 'Телефон', way: 'Маршрут' };
 const EN_T = { again: 'Book again', change: 'Move or cancel', cancel: 'View or cancel', yes: 'Yes, I will be there', at: 'at', in: (a, b) => `Check-in from ${a}, check-out by ${b}`, soon: 'See you soon.', foot: 'You received this email because this address was given with the booking. If it was not you, just ignore it.', place: 'Place', service: 'Service', cls: 'Class', course: 'Course', dates: 'Dates', seats: 'Places', who: 'Specialist', teacher: 'Teacher', paid: 'Paid online', due: 'To pay', pay: 'Payment', free: 'Already paid, nothing more to pay', all: 'Total', addr: 'Address', route: 'Get directions', tel: 'Phone', way: 'Directions' };
 /** base: адреса сторінки запису. Повертає { from, subject, html, text } */
 export function letter(job, base) {

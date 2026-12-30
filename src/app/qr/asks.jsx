@@ -1,8 +1,8 @@
-// Запити гостей, які зараз живуть: послуги, сауна, продовження, пізній виїзд. Дати й гроші перевіряє база в мить відповіді (ask_answer).
+// Запити гостей, які зараз живуть: послуги, сауна, продовження, пізнє виселення. Дати й гроші перевіряє база в мить відповіді (ask_answer).
 import './qr.css'; import { useState } from 'preact/hooks';
 import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx'; import { Btn, Empty, Field, Icon, Round, Sheet, Skeleton, cx, toast, useLoad } from '../../shared/ui.jsx';
 import { cnt, dm, money, relDay, time } from '../../shared/dates.js'; import { Fail, rpc, say, withCfg } from '../biz/lib.jsx';
-const LOOK = { extend: ['calendar', 'var(--lil)', 'Продовжити проживання'], late: ['clock', 'var(--blu)', 'Пізній виїзд'], addon: ['plus', 'var(--lem)', 'Послуга'], hour: ['hourglass', 'var(--lem)', 'Додаткові години'] };
+const LOOK = { extend: ['calendar', 'var(--lil)', 'Продовжити проживання'], late: ['clock', 'var(--blu)', 'Пізнє виселення'], addon: ['plus', 'var(--lem)', 'Послуга'], hour: ['hourglass', 'var(--lem)', 'Додаткові години'] };
 const big = k => k === 'extend' || k === 'late', WHY = { DATES_TAKEN: 'Дати вже зайняв інший гість', SLOT_TAKEN: 'Час уже зайнято', OVER: 'Проживання завершилося', CHANGED: 'Бронювання або ціна змінилися' };
 const word = a => a.state === 'new' ? null : a.state === 'gone' ? WHY[a.why] || 'Цей час уже недоступний' : a.state === 'yes' ? big(a.kind) ? 'Підтверджено' : 'Виконано' : big(a.kind) ? 'Відмовлено' : 'Скасовано';
 const told = a => ({ mail: 'Гість отримає лист.', telegram: 'Гість отримає відповідь у Telegram.' })[a.reach] || 'Гість побачить відповідь на своїй сторінці. Листа не буде, бо пошти немає, тож краще ще й подзвони.';

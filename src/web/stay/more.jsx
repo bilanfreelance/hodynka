@@ -1,4 +1,4 @@
-// «Додайте до бронювання»: ті самі плитки й віконця, що й під час бронювання, але лише на дні цього проживання (від зараз до виїзду)
+// «Додайте до бронювання»: ті самі плитки й віконця, що й під час бронювання, але лише на дні цього проживання (від зараз до виселення)
 import { useRef, useState } from 'preact/hooks';
 import { uid } from '../../shared/api.js'; import { toast } from '../../shared/ui.jsx'; import { dur as len, diffDays, money, nowIn } from '../../shared/dates.js'; import { errVy, call, nb } from '../lib.js';
 import { portions } from '../../shared/meals.jsx'; import { pieces } from '../../shared/piece.js';

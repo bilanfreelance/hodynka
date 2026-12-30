@@ -54,7 +54,7 @@ export function WebNews({ Switch }) {
     : <><Switch label={isIos ? 'Сповіщення на iPhone' : 'Сповіщення на цьому пристрої'} sub={busy ? 'Хвилинку…' : s === 'on' ? 'Приходять, навіть коли Hodynka закрита' : 'Зараз вимкнено'} checked={s === 'on'} disabled={busy || s === 'denied'} onChange={flip} />{s === 'denied' && <p class="sm dim" style="padding:0 0 14px;line-height:20px">{isIos ? 'Сповіщення вимкнено. Увімкни: Параметри, Сповіщення, Hodynka.' : 'Сповіщення заборонено в браузері. Дозволь їх у налаштуваннях сайту, біля адреси.'}</p>}</>}
     {how && <AddIcon onClose={() => setHow(false)} />}</div>;
 }
-/** Підказка на «Сьогодні» лише для iPhone: зникає назавжди, щойно закрили або ввімкнули */
+/** Підказка на «Головній» лише для iPhone: зникає назавжди, щойно закрили або ввімкнули */
 export function IphoneHint() {
   const [s, set] = useState(pushState), [hid, hide] = useState(store.get(HID)), [how, setHow] = useState(false);
   if (!isIos || !['add', 'ask'].includes(s) || hid === s) return null;

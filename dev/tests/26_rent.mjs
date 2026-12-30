@@ -26,7 +26,7 @@ export default async t => {
 
   await section('2.1 оренда: ночі й години не перетинаються', async () => {
     await save({ id: N, gap_min: 0, pair: { gap_min: 0 } }); const [h] = (await units()).filter(u => u.id === H.id);                    // без перерви на прибирання: вона перевіряється в 30_map
-    const s = await night(0, 2); await err(hour(h, 1, '12:00', 180), ['SLOT_TAKEN', 'OUTSIDE_HOURS'], 'посеред проживання години немає'); await err(hour(h, 0, '13:00', 180), 'SLOT_TAKEN', 'налазить на заїзд');
+    const s = await night(0, 2); await err(hour(h, 1, '12:00', 180), ['SLOT_TAKEN', 'OUTSIDE_HOURS'], 'посеред проживання години немає'); await err(hour(h, 0, '13:00', 180), 'SLOT_TAKEN', 'налазить на заселення');
     const v = await hour(h, 0, '10:00', 240); await err(hour(h, 0, '12:00', 180), 'SLOT_TAKEN', 'година на годину'); ok(!(await slots(h, 1, 180)).length, 'вільних годин під час проживання немає');
     const late = await hour(h, 4, '18:00', 180); await err(night(4, 5), 'DATES_TAKEN', 'увечері зайнято: ночі немає'); eq((await rpc(null, 'stay_search', { p_business_id: B, p_from: D(4), p_to: D(5), p_guests: 2 })).units.map(u => [(u.unit_id || u.unit?.id || u.id) === N, u.free]).sort(), [[false, true], [true, false]], 'пошук це бачить'); await rpc(null, 'cancel_booking', { p_visit_id: late.visit_id, p_token: late.manage_token }); await night(4, 5);
     // одночасні спроби ночі й години на той самий час: виграє одна

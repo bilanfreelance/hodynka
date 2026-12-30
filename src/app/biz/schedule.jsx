@@ -67,15 +67,15 @@ export function Cycle({ c, week, today, can, onSave }) {
 
 // ---------- правила запису ----------
 const T = m => m >= 1440 && m % 1440 === 0 ? cnt(m / 1440, 'день', 'дні', 'днів') : dur(m);
-const CONTACT = { phone: 'Телефон', email: 'Пошту', any: 'Одне з двох' };
+const CONTACT = { phone: 'Телефон', email: 'Пошту', any: 'Щось одне' };
 const RULES = [
   ['min_notice_min', 'Записатися\nне пізніше ніж за', [0, 30, 60, 120, 180, 360, 720, 1440, 2880], v => v ? T(v) : 'Одразу', 'Щоб ніхто не зʼявився зненацька'],
   ['cancel_deadline_min', 'Скасувати\nне пізніше ніж за', [0, 60, 120, 360, 720, 1440, 2880], v => v ? T(v) : 'Будь-коли', 'Пізніше клієнт лише попросить, а вирішиш ти'],
   ['max_advance_days', 'Запис відкрито\nна найближчі', [7, 14, 30, 60, 90, 180, 365], v => cnt(v, 'день', 'дні', 'днів'), 'На скільки днів уперед видно вільний час'],
-  ['contact_required', 'Клієнт має\nлишити', ['phone', 'email', 'any'], v => CONTACT[v] || v, 'Щоб ти міг звʼязатися. «Одне з двох»: телефон або пошту, на вибір клієнта'],
+  ['contact_required', 'Клієнт має\nлишити', ['phone', 'email', 'any'], v => CONTACT[v] || v, 'Щоб ти міг звʼязатися. «Щось одне»: телефон або пошта, на вибір клієнта'],
 ];
 /** Лише для закладів із житлом: до котрої години приймаємо бронювання на сьогоднішню ніч */
-const TODAY = ['today_until', 'Заселитися сьогодні\nможна забронювати до', [null, '16:00', '18:00', '20:00', '21:00', '22:00', '23:00'], v => v || 'Закриття', '«Закриття»: поки заклад відчинено за графіком. Після цієї години сьогоднішня дата на сторінці стає недоступною. Ти в застосунку можеш заселити будь-коли'];
+const TODAY = ['today_until', 'Бронювання на сьогодні\nприймаємо до', [null, '16:00', '18:00', '20:00', '21:00', '22:00', '23:00'], v => v || 'Закриття', '«Закриття»: поки заклад відчинено за графіком. Після цієї години сьогоднішня дата на сторінці стає недоступною. Ти в застосунку можеш заселити будь-коли'];
 function Rules({ a }) {
   const [k, set] = useState(null), b = a.cfg.business, rules = (a.cfg.business.units || []).some(u => u.by === 'night') ? [...RULES, TODAY] : RULES, r = rules.find(x => x[0] === k), El = a.isAdmin ? 'button' : 'div';
   const pick = async v => { if (v === b[k] || await attempt(async () => { await (k === 'today_until' ? rpc('save_today_until', { p_business_id: a.biz.id, p_time: v }) : rpc('save_business', { p_business_id: a.biz.id, p: { [k]: v } })); await a.reload(); }, 'Збережено')) set(null); };
@@ -84,15 +84,15 @@ function Rules({ a }) {
 }
 export function Pick({ opts, value, f, onPick }) { const [w, set] = useState(null); return <div class="b-chips">{opts.map(v => <button type="button" class="chip" key={String(v)} disabled={w !== null} aria-pressed={(w !== null ? w[0] : value) === v} onClick={async () => { set([v]); try { await onPick(v); } finally { set(null); } }}>{f(v)}</button>)}</div>; }
 
-/** Заїзд і виїзд, які ніхто не позначив, застосунок позначає сам. Власник може вимкнути */
+/** Заселення і виселення, які ніхто не позначив, застосунок позначає сам. Власник може вимкнути */
 /** Чи може гість узяти години чана чи альтанки зараз, а день і час обрати пізніше */
 function Later({ a }) {
   const [flip, set] = useState(null), m = a.cfg.business.more || {}, on = flip ?? m.later !== false, put = (p, t = 'Збережено') => attempt(async () => { await rpc('save_more', { p_business_id: a.biz.id, p }); await a.reload(); }, t);
-  return <><Sec>Погодинне до проживання</Sec><div class="card" style="padding:4px 16px"><Switch label="Гість може обрати час пізніше" sub={on ? 'Години чана, сауни чи альтанки одразу входять у суму й передоплату, а день і час гість обирає сам на своїй сторінці' : 'День і час гість обирає одразу, під час бронювання'} checked={on} disabled={flip !== null} onChange={async v => { set(v); await attempt(async () => { await rpc('save_more', { p_business_id: a.biz.id, p: { later: v } }); await a.reload(); }, v ? 'Увімкнено' : 'Вимкнено'); set(null); }} />{on && <><div style="padding:12px 0;border-top:1px solid var(--line)"><p class="t2">За скільки годин обирати час</p><p class="sm dim" style="margin:2px 0 10px">Щоб ти встиг нагріти чан чи сауну</p><Pick opts={[...new Set([0, 1, 2, 3, 6, 12, 24, m.later_ahead || 0])].sort((x, y) => x - y)} value={m.later_ahead || 0} f={x => x ? `${x} год` : 'Будь-коли'} onPick={x => put({ later_ahead: x })} /></div><div style="border-top:1px solid var(--line)"><Switch label="Повертати гроші за невикористане" sub={m.later_back ? 'Гість не обрав час: перед виїздом нагадаємо тобі зняти ці години з рахунку' : 'Гість не обрав час: години лишаються оплаченими. Гість бачить це до бронювання'} checked={!!m.later_back} onChange={v => put({ later_back: v })} /></div></>}</div></>;
+  return <><Sec>Чан, сауна й інше на години</Sec><div class="card" style="padding:4px 16px"><Switch label="Гість може обрати час пізніше" sub={on ? 'Години чана, сауни чи альтанки одразу входять у суму й передоплату, а день і час гість обирає сам на своїй сторінці' : 'День і час гість обирає одразу, під час бронювання'} checked={on} disabled={flip !== null} onChange={async v => { set(v); await attempt(async () => { await rpc('save_more', { p_business_id: a.biz.id, p: { later: v } }); await a.reload(); }, v ? 'Увімкнено' : 'Вимкнено'); set(null); }} />{on && <><div style="padding:12px 0;border-top:1px solid var(--line)"><p class="t2">За скільки годин обирати час</p><p class="sm dim" style="margin:2px 0 10px">Щоб ти встиг нагріти чан чи сауну</p><Pick opts={[...new Set([0, 1, 2, 3, 6, 12, 24, m.later_ahead || 0])].sort((x, y) => x - y)} value={m.later_ahead || 0} f={x => x ? `${x} год` : 'Будь-коли'} onPick={x => put({ later_ahead: x })} /></div><div style="border-top:1px solid var(--line)"><Switch label="Повертати гроші за невикористане" sub={m.later_back ? 'Гість не обрав час: перед виселенням нагадаємо тобі зняти ці години з рахунку' : 'Гість не обрав час: години лишаються оплаченими. Гість бачить це до бронювання'} checked={!!m.later_back} onChange={v => put({ later_back: v })} /></div></>}</div></>;
 }
 function Auto({ a }) {
   const [flip, set] = useState(null), on = flip ?? a.cfg.business.more?.auto !== false;
-  return <><Sec>Заїзд і виїзд</Sec><div class="card" style="padding:4px 16px"><Switch label="Позначати самому застосунку" sub={on ? 'Якщо ніхто не натиснув «Заїхали», позначимо ввечері того дня, а виїзд через годину після часу виїзду. Завжди можна скасувати' : 'Заїзд і виїзд позначаєш лише ти або гість зі своєї сторінки'} checked={on} disabled={flip !== null} onChange={async v => { set(v); await attempt(async () => { await rpc('save_more', { p_business_id: a.biz.id, p: { auto: v } }); await a.reload(); }, v ? 'Увімкнено' : 'Вимкнено'); set(null); }} /></div></>;
+  return <><Sec>Заселення і виселення</Sec><div class="card" style="padding:4px 16px"><Switch label="Позначати автоматично" sub={on ? 'Якщо ніхто не натиснув «Приїхали», позначимо ввечері того дня, а виселення через годину після крайнього часу. Завжди можна скасувати' : 'Заселення і виселення позначаєш лише ти або гість зі своєї сторінки'} checked={on} disabled={flip !== null} onChange={async v => { set(v); await attempt(async () => { await rpc('save_more', { p_business_id: a.biz.id, p: { auto: v } }); await a.reload(); }, v ? 'Увімкнено' : 'Вимкнено'); set(null); }} /></div></>;
 }
 
 // ---------- екран ----------

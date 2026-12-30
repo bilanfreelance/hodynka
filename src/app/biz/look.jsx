@@ -48,7 +48,7 @@ const MAX = 20;
 export const Works = withCfg('Фото робіт', ({ a }) => {
   const b = a.cfg.business, live = useLive(), save = saver(a), works = b.works || [], [step, setStep] = useState(null), [big, setBig] = useState(null), left = MAX - works.length;
   const add = async all => {
-    if (step) return; const list = all.slice(0, left); if (all.length > left) toast(`Влізе ще ${left}, решту фото пропустимо`);
+    if (step) return; const list = all.slice(0, left); if (all.length > left) toast(`Можна додати ще ${left}. Решту фото пропущено`);
     let now = works, bad = 0, stop = null; setStep([1, list.length]);
     try {
       const lost = (await files.list(b.id, 'work')).filter(x => !works.includes(x)); if (lost.length) await files.drop(lost);     // сліди обірваних завантажень не займають місце

@@ -132,7 +132,7 @@ const spread = (R, [W, h], pins) => { const w = Math.max(W, h * .8), q = pins.ma
 function Real({ src, onBad }) { const [on, set] = useState(false); return <img src={src} alt="" class={'tr-bg tr-real' + (on ? ' on' : '')} draggable={false} decoding="async" onLoad={() => set(true)} onError={onBad} />; }
 
 /** Що зараз з обʼєктом: слово, іконка й колір разом (колір ніколи не сам) */
-export const STATES = { free: ['Вільно', 'check'], in: ['Живуть', 'user'], busy: ['Зайнято', 'clock'], today: ['Заїзд сьогодні', 'key'], out: ['Виїзд сьогодні', 'door'], booked: ['Заброньовано', 'calendar'], clean: ['Прибрати', 'broom'], closed: ['Закрито', 'lock'] };
+export const STATES = { free: ['Вільно', 'check'], in: ['Живуть', 'user'], busy: ['Зайнято', 'clock'], today: ['Заселення сьогодні', 'key'], out: ['Виселення сьогодні', 'door'], booked: ['Заброньовано', 'calendar'], clean: ['Прибрати', 'broom'], closed: ['Закрито', 'lock'] };
 /**
  * Обʼєкт на карті: біле коло з іконкою, під ним назва й ціна. at = unit.map {x,y}; busy сіре; sel обране; hot підсвічене з картки; label назва, rows рядки під нею, tag: що вміщується ('full' | 'name' | null).
  * Лише для власника: st (ключ STATES), lit (хтось живе: мʼяке світло довкола), puff (steam | smoke), broom, gift.

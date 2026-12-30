@@ -25,7 +25,7 @@ export const people = (g, k) => [cnt(g - k, 'дорослий', 'дорослі'
 /** Скільки вміщує: «До 4 гостей» */
 export const fits = n => n === 1 ? 'Для 1 людини' : `До ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'людини' : 'людей'}`;
 /** Скільки вміщує обʼєкт; у спільному (басейн, пляж) кілька компаній водночас */
-export const room = u => u.shared ? u.crowd ? `Спільний, до ${cnt(u.crowd, 'людини', 'людей', 'людей')} водночас` : 'Спільний, місця вистачить усім' : fits(u.guests);
+export const room = u => u.shared ? u.crowd ? `Для всіх гостей, до ${cnt(u.crowd, 'людини', 'людей', 'людей')} водночас` : 'Для всіх гостей, місця вистачить' : fits(u.guests);
 export const isDay = u => !!u.shared && u.ticket === 'day';
 /** Дати, на які зараз показуємо ціни: година у свята чи вихідні коштує інакше, і гість бачить це одразу, а не в кінці */
 let when = { biz: null, from: null, to: null }; export const pricesFor = (biz, from, to) => { when = { biz, from, to }; };
@@ -84,15 +84,15 @@ export const rulesOf = u => { const r = u.rules || {}; return [['paw', r.pets ? 
 export const wdShort = d => WDF[wd(d) - 1].toLowerCase();
 /** «9 січня о 14:00» із місцевого часу */
 export const at = l => `${dm(l)} о\u00a0${l.slice(11, 16)}`;
-/** Заїзд словами. Сьогодні ввечері «з 14:00» збиває з пантелику, тому кажемо, що можна будь-коли, а «вже зараз» лише коли житло прибране */
-export const arriveText = (from, ci, now, ready) => from !== now.slice(0, 10) ? `Заїзд з ${ci}` : now.slice(11, 16) < ci ? `Заїзд сьогодні, будь-коли після ${ci}` : ready === false ? 'Заїзд сьогодні. Зараз тут ще прибирають, точний час підкаже заклад' : 'Заїзд сьогодні, можна вже зараз';
-/** О котрій приблизно приїдуть: лише для заїзду сьогодні. Години від найближчої й до півночі */
+/** Заселення словами. Сьогодні ввечері «з 14:00» збиває з пантелику, тому кажемо, що можна будь-коли, а «вже зараз» лише коли житло прибране */
+export const arriveText = (from, ci, now, ready) => from !== now.slice(0, 10) ? `Заселення з ${ci}` : now.slice(11, 16) < ci ? `Заселення сьогодні, будь-коли після ${ci}` : ready === false ? 'Заселення сьогодні. Зараз тут ще прибирають, точний час підкаже заклад' : 'Заселення сьогодні, можна вже зараз';
+/** О котрій приблизно приїдуть: лише для заселення сьогодні. Години від найближчої й до півночі */
 export function ArriveAt({ now, ci, value, set, hours }) {
   // Пізніше, ніж заклад працює, зустріти вже нікому
   const day = (hours?.[wd(now)] || []), end = day.length ? mins(day[day.length - 1][1]) || 1440 : 1440, shut = end > mins(ci) ? end : 1440;
   const from = Math.max(mins(ci), Math.ceil((mins(now.slice(11, 16)) + 15) / 30) * 30), l = [from, ...Array.from({ length: 24 }, (_, i) => i * 60).filter(m => m > from)].filter(m => m < 1440 && m <= shut).map(m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
   if (!l.length) return null;
-  return <section class="su-arv" aria-label="Коли вас чекати"><h2 class="t1">О котрій вас чекати?</h2><p class="sm dim">Приблизно, щоб вас зустріли. Можна пропустити.</p><div class="su-arc" role="group" aria-label="Година приїзду">{l.map(t => <button type="button" class="chip" key={t} aria-pressed={value === t} onClick={() => set(value === t ? null : t)}>{t}</button>)}</div></section>;
+  return <section class="su-arv" aria-label="Коли вас чекати"><h2 class="t1">О котрій вас чекати?</h2><p class="sm dim">Приблизно, щоб вас зустріли. Можна пропустити.</p><div class="su-arc" role="group" aria-label="Година заселення">{l.map(t => <button type="button" class="chip" key={t} aria-pressed={value === t} onClick={() => set(value === t ? null : t)}>{t}</button>)}</div></section>;
 }
 export const cancelText = (until, now) => !until || until.slice(0, 16) <= now ? 'лише через заклад' : 'онлайн до ' + at(until);
 export const plus = (local, min) => { const m = mins(local) + min; return addDays(local.slice(0, 10), Math.floor(m / 1440)) + `T${String(Math.floor(m % 1440 / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -163,7 +163,7 @@ export const Lines = ({ lines, cur, all, goods, stay, hours = [], pack0 = lines.
 /** Коротко під сумою: «2 ночі, з додатковими гостями» */
 export const brief = (r, n, cur) => { const g = r.lines?.find(l => l.kind === 'guest'); return [nights(n), g && 'з додатковими людьми'].filter(Boolean).join(', '); };
 
-const WHY = { LATER_KEPT: 'Останній вільний час тримаємо для тих, хто живе тут. Спробуйте інший час або день', LATER_SOON: 'До цього часу лишилося замало годин. Оберіть пізніший', DATES_TAKEN: 'На ці дати вже зайнято', TOO_SOON: 'До заїзду лишилося замало часу', TOO_FAR: 'Так далеко бронювання ще не відкрито', KIDS_NOT_ALLOWED: 'Тут приймають лише дорослих', PETS_NOT_ALLOWED: 'З тваринами тут не приймають', SLOT_TAKEN: 'Обраний час уже зайняли', OUTSIDE_HOURS: 'У цей час тут не приймають', OUTSIDE_STAY: 'Обраний час не потрапляє в дати проживання', BEDS_TAKEN: 'Стільки вільних лежаків на цей час немає', UNIT_UNFIT: 'Це місце лише для тих, хто живе в іншому будиночку' };
+const WHY = { LATER_KEPT: 'Останній вільний час тримаємо для тих, хто живе тут. Спробуйте інший час або день', LATER_SOON: 'До цього часу лишилося замало годин. Оберіть пізніший', DATES_TAKEN: 'На ці дати вже зайнято', TOO_SOON: 'До заселення лишилося замало часу', TOO_FAR: 'Так далеко бронювання ще не відкрито', KIDS_NOT_ALLOWED: 'Тут приймають лише дорослих', PETS_NOT_ALLOWED: 'З тваринами тут не приймають', SLOT_TAKEN: 'Обраний час уже зайняли', OUTSIDE_HOURS: 'У цей час тут не приймають', OUTSIDE_STAY: 'Обраний час не потрапляє в дати проживання', BEDS_TAKEN: 'Стільки вільних лежаків на цей час немає', UNIT_UNFIT: 'Це місце лише для тих, хто живе в іншому будиночку' };
 export const why = (r, u) => r.why === 'LATER_FULL' ? `${r.hint}: вільного часу на ваші дати майже немає. Приберіть ці години або оберіть час одразу` : r.why === 'MIN_NIGHTS' ? `На ці дати потрібно щонайменше ${nights(+(r.hint || r.min_nights))}` : r.why === 'TOO_MANY_GUESTS' ? `Тут поміщається не більше ніж ${r.hint || u?.guests}` : r.why === 'PACKAGE_NIGHTS' ? `Цей пакет діє від ${r.hint} ${+r.hint === 1 ? 'ночі' : 'ночей'}` : WHY[r.why] || 'Ці дати недоступні';
 const ERR = { ...WHY, LATER_FULL: 'На ці години вільного часу вже немає. Приберіть їх або оберіть час одразу', UNKNOWN_UNIT: 'Цього обʼєкта вже немає', ADDON_UNFIT: 'Перелік додаткових послуг щойно змінився', PACKAGE_UNFIT: 'Цей пакет більше не діє', AGREE_REQUIRED: 'Потрібна ваша згода з правилами', VISIT_PAID: 'Бронювання вже оплачено, тому змінити його може лише заклад', WAITS_PREPAY: 'Спершу завершіть оплату', PREPAID_MORE: 'Ви вже сплатили більше за нову суму. Зменшити бронювання може лише заклад', TOO_LATE: 'Онлайн змінити бронювання вже не можна', WRONG_STATUS: 'Це бронювання вже змінено', VERSION_CONFLICT: 'Бронювання щойно змінили. Показуємо свіжі дані' };
 export const errStay = e => ERR[e?.code] || errVy(e);

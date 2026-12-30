@@ -1,4 +1,5 @@
 // Список очікування: «Повідомити, коли звільниться». Показується на кроці 2, якщо заклад увімкнув (biz.waitlist)
+import { unq } from '../../shared/tr.js';
 import './wait.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { rpc, store } from '../../shared/api.js';
@@ -94,5 +95,5 @@ export function LeaveWait({ token }) {
   if (!d) return <LetterBusy e={e} retry={reload} />;
   const back = <a class="btn sec" {...href(bookUrl(d.slug))}>{d.stay ? 'Забронювати' : 'Записатися'}</a>;
   return d.active ? <Letter key="ask" icon="hourglass" title="Більше не чекати?"><p class="p dim"><b class="wt-b">{d.business}</b><br />{d.services || 'Будь-яке житло'}, {span(d.from, d.to)}{!d.stay && `, ${PART[d.part]}`}</p><Btn disabled={busy} onClick={run}>{busy ? 'Хвилинку' : 'Так, більше не чекаю'}</Btn>{back}</Letter>
-    : <Letter key="done" icon="check" title={done ? 'Готово, ви більше не чекаєте' : 'Очікування вже завершено'}><p class="p dim">Листів про вільний час від «{d.business}» більше не буде. {d.stay ? 'Забронювати' : 'Записатися'} можна будь-коли.</p>{back}</Letter>;
+    : <Letter key="done" icon="check" title={done ? 'Готово, ви більше не чекаєте' : 'Очікування вже завершено'}><p class="p dim">Листів про вільний час від «{unq(d.business)}» більше не буде. {d.stay ? 'Забронювати' : 'Записатися'} можна будь-коли.</p>{back}</Letter>;
 }
