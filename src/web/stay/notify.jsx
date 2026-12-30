@@ -1,4 +1,4 @@
-// «Сповістити, коли звільниться»: гість лишає пошту, лист прийде сам. Дати ні за ким не тримаємо: хто перший забронює, того й вони
+// «Повідомити, коли звільниться»: гість лишає пошту, лист прийде сам. Дати ні за ким не тримаємо: хто перший забронює, того й вони
 import { useRef, useState } from 'preact/hooks';
 import { Btn, Icon, Sheet, cx } from '../../shared/ui.jsx';
 import { EN } from '../lang.js'; import { BASE, EMBED, call, mailErr, outside, span } from '../lib.js'; import { Field2, Mark } from '../parts.jsx';
@@ -8,7 +8,7 @@ const FREE = { day: () => ({ free: true, min: 1 }), month: () => ({ by: {} }), r
 /** u = null: підійде будь-яке житло. from, to: уже обрані дати або порожньо, тоді спитаємо тут */
 export function TellMe({ biz, u, from, to, guests, today, last, f, setF, pick, soft }) {
   const [open, set] = useState(false);
-  return <>{soft ? <button type="button" class="quiet tme-s" aria-haspopup="dialog" onClick={() => set(true)}><Icon n="bell" s={18} />Потрібні зайняті дати? Повідомимо</button> : <Btn kind="sec" class="m full tme-b" aria-haspopup="dialog" onClick={() => set(true)}><Icon n="bell" s={20} />Сповістити, коли звільниться</Btn>}
+  return <>{soft ? <button type="button" class="quiet tme-s" aria-haspopup="dialog" onClick={() => set(true)}><Icon n="bell" s={18} />Повідомити, коли дати звільняться</button> : <Btn kind="sec" class="m full tme-b" aria-haspopup="dialog" onClick={() => set(true)}><Icon n="bell" s={20} />Повідомити, коли звільниться</Btn>}
     {open && <TellSheet {...{ biz, u, from, to, guests, today, last, f, setF, pick }} onClose={() => set(false)} />}</>;
 }
 function TellSheet({ biz, u, from, to, guests, today, last, f, setF, pick, onClose }) {
@@ -21,7 +21,7 @@ function TellSheet({ biz, u, from, to, guests, today, last, f, setF, pick, onClo
   };
   if (done) return <Sheet title={done.free ? 'Уже вільно' : 'Готово, ми вам напишемо'} onClose={onClose} footer={<Btn class="full" onClick={() => { onClose(); done.free && pick?.(d.from, d.to); }}>{done.free && pick ? 'Обрати ці дати' : 'Зрозуміло'}</Btn>}>
     <p class="p">{done.free ? `${what}, ${span(d.from, d.to)}: ці дати вільні, чекати не треба. Можна бронювати просто зараз.` : <>Щойно звільниться, надішлемо лист на <b style="overflow-wrap:anywhere">{f.email.trim().toLowerCase()}</b>. {what}, {span(d.from, d.to)}. Дати не притримуємо: дістануться тому, хто забронює першим.</>}</p></Sheet>;
-  return <Sheet title="Сповістити, коли звільниться" sub={ask ? what : `${what}, ${span(from, to)}`} onClose={onClose} footer={<div style="flex:1">{err && <p class="err" role="alert" style="padding:0 4px 10px;text-align:center">{err}</p>}<Btn class="full" style="width:100%" disabled={busy} onClick={send}>{busy ? 'Зберігаємо' : 'Сповістити мене'}</Btn></div>}>
+  return <Sheet title="Повідомити, коли звільниться" sub={ask ? what : `${what}, ${span(from, to)}`} onClose={onClose} footer={<div style="flex:1">{err && <p class="err" role="alert" style="padding:0 4px 10px;text-align:center">{err}</p>}<Btn class="full" style="width:100%" disabled={busy} onClick={send}>{busy ? 'Зберігаємо' : 'Повідомити мене'}</Btn></div>}>
     <div class="tme">{ask && <RangeCal one days={FREE} from={d.from} to={d.to} set={(a, b) => { setErr(''); setD({ from: a, to: b }); }} today={today} last={last} cur={biz.currency} />}
       {ask && d.from && <p class="t2" style="margin:4px 4px 12px">{d.to ? span(d.from, d.to) : 'Тепер день виїзду'}</p>}
       {!u && <Count icon="users" label="Скільки вас" value={n} min={1} max={50} set={setN} />}

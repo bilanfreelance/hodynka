@@ -1,4 +1,4 @@
-// Список очікування: «Сповістити, коли звільниться». Показується на кроці 2, якщо заклад увімкнув (biz.waitlist)
+// Список очікування: «Повідомити, коли звільниться». Показується на кроці 2, якщо заклад увімкнув (biz.waitlist)
 import './wait.css';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { rpc, store } from '../../shared/api.js';

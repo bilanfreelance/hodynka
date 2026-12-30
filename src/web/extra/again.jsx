@@ -2,7 +2,7 @@
 import { addDays, dayNum, MONS, nowIn, wd, WD, dm } from '../../shared/dates.js'; import { nextDate, weeksText } from '../../shared/again.js'; import { Icon } from '../../shared/ui.jsx';
 import { bookUrl, href } from '../lib.js'; import { againUrl } from '../visit.jsx';
 export function Again({ v, biz }) {
-  if (biz && !biz.missing && !biz.accepts_online) return biz.phone ? <section class="ag" aria-label="Записатися знову"><h2 class="h2">Записатися знову</h2><p class="sm dim" style="margin:4px 0 14px">Онлайн-запис зараз вимкнено. Зателефонуйте, і вас запишуть.</p><a class="btn sec full" href={'tel:' + biz.phone}><Icon n="phone" s={20} />Подзвонити</a></section> : null;
+  if (biz && !biz.missing && !biz.accepts_online) return biz.phone ? <section class="ag" aria-label="Записатися знову"><h2 class="h2">Записатися знову</h2><p class="sm dim" style="margin:4px 0 14px">Онлайн-запис зараз вимкнено. Зателефонуйте, і вас запишуть.</p><a class="btn sec full" href={'tel:' + biz.phone}><Icon n="phone" s={20} />Зателефонувати</a></section> : null;
   if (biz?.missing) return null;
   // Послуги могли прибрати: тоді ведемо до переліку, а не на порожній крок
   const same = !biz || v.items.some(i => biz.services.some(s => s.id === i.service_id)), url = same ? againUrl(v, biz) : bookUrl(v.slug), today = biz && nowIn(biz.tz).slice(0, 10), last = biz && addDays(today, biz.max_advance_days || 90);

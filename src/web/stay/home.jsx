@@ -4,12 +4,12 @@ import { Btn, Icon, cx } from '../../shared/ui.jsx'; import { BizLogo } from '..
 import { EN, setLang } from '../lang.js'; import { nb, openNow, place } from '../lib.js'; import { WORD } from '../../shared/territory-groups.js'; import { useWide } from '../parts.jsx'; import { AboutBar, MineBtn } from '../book.jsx'; import { Packs } from './place.jsx';
 import { HourInfo, amenIn, freeFor, AMEN, Amens, KINDS, Photos, Thumb, fits, inPrice, kindIcon, nameIn, Near, nights, rateIn, room, stayCost, why, whose } from './kit.jsx'; import { Chosen as Picks, HourRows, asWord, bound, goodsOf, onlyDay, split, weekText } from './extras.jsx'; import { notNow } from './places.jsx'; import { Included } from './paid.jsx';
 
-/** Тонкий рядок над бронюванням: логотип, назва, місто й чи відчинено, дзвінок, «Мої записи», мова */
+/** Тонкий рядок над бронюванням: логотип, назва, місто й чи відчинено, дзвінок, «Мої бронювання», мова */
 export const Band = ({ biz, off }) => { const o = off ? 'Немає інтернету, показуємо збережене' : openNow(biz.hours, biz.tz, biz.more?.shut), p = place(biz); return <header class="bd-h">{biz.logo && <BizLogo biz={biz} s={44} />}<div class="grow"><h1 class="t1 cut" translate="no">{biz.name}</h1>{(p || o) && <p class="sm dim cut">{o}{p && <span class="bd-p">{o ? ' · ' : ''}{p}</span>}</p>}</div>
   <Call /><MineBtn slug={biz.slug} /><button type="button" class="callb bd-l" lang={EN ? 'uk' : 'en'} aria-label={EN ? 'Українською' : 'In English'} onClick={() => setLang(EN ? 'uk' : 'en')}>{EN ? 'УКР' : 'EN'}</button><AboutBar biz={biz} /></header>; };
 
 /** «сауна, альтанка»: що саме беруть у цій вкладці, зі справжнього переліку власника */
-const kindsLine = l => { const k = [...new Set(l.map(u => u.kind))]; return k.map(x => l.filter(u => u.kind === x).length > 1 || !WORD[x] ? (KINDS[x] || 'інше').toLowerCase() : WORD[x]).slice(0, 3).join(', '); };
+const kindsLine = l => { const k = [...new Set(l.map(u => u.kind))]; const w = k.map(x => l.filter(u => u.kind === x).length > 1 || !WORD[x] ? (KINDS[x] || 'інше').toLowerCase() : WORD[x]), a = w.slice(0, 3).join(', '); return a.length > 22 ? `${w[0]} та інше` : a; };
 let was = null;                                      // де стояла підсвітка: після переходу вона доїжджає, а не стрибає
 export function Ways({ value, pick, night, hour }) {
   const [v, set] = useState(was || value), l = [['stay', 'Подобово', kindsLine(night)], ['hour', 'Погодинно', kindsLine(hour)]]; useEffect(() => { const t = requestAnimationFrame(() => { set(value); was = value; }); return () => cancelAnimationFrame(t); }, [value]);

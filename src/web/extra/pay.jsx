@@ -68,7 +68,7 @@ export const payLine = v => { const p = Math.min(v.prepaid || 0, v.total); retur
 /** Скасований запис: час на оплату минув або гроші треба повернути */
 export const PayGone = ({ s, phone }) => {
   const [t, x] = { expired: ['Оплата не надійшла вчасно', 'Ми тримали цей час, поки чекали на оплату, а тепер звільнили його. Нічого страшного: оберіть зручний час ще раз. Якщо гроші вже списано, запис повернеться сам, коли оплата дійде, а як час уже зайнято, гроші поверне заклад.'], gone_paid: [`Ви сплатили онлайн ${s && money(s.prepaid || s.amount)}`, 'Гроші отримав заклад, тож про повернення домовтеся з ним.'], returned: ['Передоплату повернуто', 'Заклад позначив, що повернув вам гроші.'] }[s?.state] || [];
-  return t ? <section class="pay in" role="status"><h2 class="t1">{t}</h2><p class="p pay-d" style="margin-bottom:0">{x}</p>{s.state === 'gone_paid' && phone && <a class="btn sec m full" style="margin-top:14px" href={'tel:' + phone}><Icon n="phone" s={20} />Подзвонити в заклад</a>}</section> : null;
+  return t ? <section class="pay in" role="status"><h2 class="t1">{t}</h2><p class="p pay-d" style="margin-bottom:0">{x}</p>{s.state === 'gone_paid' && phone && <a class="btn sec m full" style="margin-top:14px" href={'tel:' + phone}><Icon n="phone" s={20} />Зателефонувати в заклад</a>}</section> : null;
 };
 /** WayForPay повернув клієнта в браузер, де посилання на запис немає */
 export const PayBack = () => <div class="lay" style="justify-content:center"><Empty icon="card" title="Дякуємо!" text="Якщо оплата пройшла, запис уже підтверджено. Щоб побачити його, відкрийте сторінку там, де записувалися, або посилання з листа."><a class="btn sec" href={BASE + '#me'}>Мої записи</a></Empty></div>;

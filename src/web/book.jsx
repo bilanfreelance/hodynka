@@ -33,19 +33,19 @@ export function Book({ slug }) {
 /** Записи з цього браузера, що ще попереду */
 const MineRow = ({ b }) => <a class="row-b" {...(EMBED ? { href: visitUrl(b.v, b.t), ...outside } : href(visitUrl(b.v, b.t)))}><Icon n="calendar" /><span class="grow"><span class="xs" style="display:block;color:var(--ti2)">{b.stay || b.rent ? 'Ваше бронювання' : 'Ваш запис'}</span><span class="t2" style="display:block;overflow-wrap:anywhere">{b.stay ? `${span(b.stay.from, b.stay.to)}, ${b.stay.units.join(', ')}` : `${full(b.local)}, ${b.local.slice(11)}`}</span>{!b.stay && b.what && <span class="sm cut" style="display:block;color:var(--ti2)">{b.what}</span>}</span><Icon n="next" s={20} /></a>;
 export const Mine = ({ slug }) => (l => l.length > 0 && <div class="col g8" style="margin-bottom:12px">{l.map(b => <MineRow b={b} key={b.v} />)}</div>)(savedAll(slug).slice(0, 3));
-/** «Мої записи» в шапці: скільки попереду, а в вікні самі бронювання. Нічого немає: одразу кабінет */
+/** «Мої бронювання» в шапці: скільки попереду, а в вікні самі бронювання. Нічого немає: одразу кабінет */
 export function MineBtn({ slug }) {
-  const [open, set] = useState(false), l = savedAll(slug), me = EMBED ? { href: BASE + '#me', ...outside } : href(BASE + '#me'), t = 'Мої записи';
+  const [open, set] = useState(false), l = savedAll(slug), me = EMBED ? { href: BASE + '#me', ...outside } : href(BASE + '#me'), t = 'Мої бронювання';
   if (!l.length) return <a class="callb bd-m" aria-label={t} title={t} {...me}><Icon n="user" s={20} /><span>{t}</span></a>;
   return <><button type="button" class="callb bd-m" aria-haspopup="dialog" aria-label={`${t}: ${l.length}`} title={t} onClick={() => set(true)}><Icon n="user" s={20} /><span>{t}</span><b class="bd-n">{l.length}</b></button>
-    {open && <Sheet title={t} onClose={() => set(false)} footer={<a class="btn sec full" {...me}>Усі записи в кабінеті</a>}><div class="col g8">{l.map(b => <MineRow b={b} key={b.v} />)}</div></Sheet>}</>;
+    {open && <Sheet title={t} onClose={() => set(false)} footer={<a class="btn sec full" {...me}>Усі бронювання в кабінеті</a>}><div class="col g8">{l.map(b => <MineRow b={b} key={b.v} />)}</div></Sheet>}</>;
 }
 /** Низ першого кроку: роботи, відгуки, адреса, кабінет */
 /** Те саме, але за кнопками: на першому кроці оренди лише бронювання */
 export function AboutBar({ biz }) {
   const [open, set] = useState(null), r = biz.reviews, rev = r && (r.avg != null || r.items.length > 0) || biz.extra?.google, x = biz.extra || {}, info = place(biz) || biz.phone || x.tg || x.viber || x.insta || x.mail || x.point || x.contacts?.length || biz.hours;
   const l = [rev && ['rev', 'star', r?.avg != null ? `Відгуки ${avgText(r.avg)}` : 'Відгуки'], info && ['info', 'clock', 'Контакти'], biz.works?.length > 0 && ['works', 'image', 'Фото']].filter(Boolean); if (!l.length) return null;
-  return <><div class="ab-r">{l.map(([k, i, t]) => <button type="button" class="chip" key={k} aria-haspopup="dialog" onClick={() => set(k)}><Icon n={i} s={18} /><span>{t}</span></button>)}</div>
+  return <><div class={cx('ab-r', l.length === 1 && info && biz.phone && 'one')}>{l.map(([k, i, t]) => <button type="button" class="chip" key={k} aria-label={t} aria-haspopup="dialog" onClick={() => set(k)}>{k === 'info' && <i><Icon n="phone" s={20} /></i>}<Icon n={i} s={18} /><span>{t}</span></button>)}</div>
     {open && <Sheet title={open === 'rev' ? 'Відгуки' : open === 'info' ? 'Контакти й графік' : 'Фото'} sub={biz.name} onClose={() => set(null)}><div class="ab-s">{open === 'rev' ? <><ReviewsShow biz={biz} /><ReviewLinks biz={biz} /></> : open === 'info' ? <BizInfo biz={biz} /> : <Works biz={biz} />}</div></Sheet>}</>;
 }
 export const MyLink = () => <div style="display:flex;justify-content:center;margin-top:8px"><a class="quiet" {...(EMBED ? { href: BASE + '#me', ...outside } : href(BASE + '#me'))}><Icon n="user" s={18} />Мої записи</a></div>;
@@ -123,7 +123,7 @@ export function Flow({ biz, slug, off, reload, kit }) {
   const closed = !biz.accepts_online, own = !kit || kit.plain, reset = own && <Reset chosen={list.length > 0 || ppl > 1} fresh={fresh} />, cur0 = day || sl.nearest(today);
   // Рядок під заголовком: що зробити далі
   const tip1 = !own ? null : tab === 'group' ? 'Торкніться заняття, на яке хочете піти' : !all.length ? null : ready ? 'Тепер натисніть «Далі», щоб обрати час' : crew ? !own1(turn).length ? turn ? `Оберіть послуги для ${turn + 1}-ї людини` : 'Оберіть послуги для себе' : 'Можна додати ще послугу або перейти до наступної людини' : 'Торкніться послуги, яка вам потрібна';
-  const tip2 = !own ? null : slot ? 'Час обрано. Тепер натисніть «Далі»' : cur0 && !sl.day(cur0).busy && !sl.day(cur0).list.length ? 'Цього дня вільного часу немає. Оберіть інший день' : 'Оберіть день і торкніться зручної години';
+  const tip2 = !own ? null : slot ? 'Час обрано. Тепер натисніть «Далі»' : cur0 && !sl.day(cur0).busy && !sl.day(cur0).list.length ? 'Цього дня вільного часу немає. Оберіть інший день' : 'Оберіть день і натисніть зручну годину';
   const map = real === 1 && !closed && kit?.panel;
   const band = real === 1 && !closed && kit?.band, big = !hourly && !isPhoto(biz.cover);      // велика квітка вже є ліворуч, тож малої в блоці кроку не показуємо
   return <div class={cx('lay', hourly && 'stay', map ? 'tm' : 's' + real, real === 1 && (kit || !isPhoto(biz.cover)) && 'st1', coverClass(biz.cover))} key={real}>
@@ -131,7 +131,7 @@ export function Flow({ biz, slug, off, reload, kit }) {
     <div class="main">
       {real === 1 && <><div class={cx('body', dir)}>
         {map || band ? kit.band : <Mine slug={slug} />}{!closed && !(kit && (map || band)) && <AboutBar biz={biz} />}
-        {closed ? <div class="none" style="margin-top:16px"><Icon n="phone" s={28} /><h2 class="t1" style="margin-top:14px">Онлайн-запис зараз вимкнено</h2><p class="p dim" style="margin:6px 0 20px">{biz.phone ? 'Зателефонуйте, і вас запишуть.' : 'Звʼяжіться із закладом напряму.'}</p>{biz.phone && <a class="btn dark m" href={'tel:' + biz.phone}>Подзвонити</a>}</div> : <>
+        {closed ? <div class="none" style="margin-top:16px"><Icon n="phone" s={28} /><h2 class="t1" style="margin-top:14px">Онлайн-запис зараз вимкнено</h2><p class="p dim" style="margin:6px 0 20px">{biz.phone ? 'Зателефонуйте, і вас запишуть.' : 'Звʼяжіться із закладом напряму.'}</p>{biz.phone && <a class="btn dark m" href={'tel:' + biz.phone}>Зателефонувати</a>}</div> : <>
           <Steps n={1} of={hourly || tab === 'group' ? 2 : 3} big={big} back={kit?.back} title={kit?.title || (tab === 'group' ? 'Оберіть заняття' : group && !crew ? 'Оберіть послугу' : 'Оберіть послуги')} sub={tip1} />{kit?.sw}{tab === 'one' && reset}
           {group && all.length > 0 && <div style="margin-bottom:12px"><Segmented label="Що обираємо" value={tab} options={[['one', 'Особисто'], ['group', 'Групові заняття']]} onChange={setTab} /></div>}
           <FriendNote biz={biz} friend={friend} hints={hints} />

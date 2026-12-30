@@ -162,3 +162,6 @@
 .su-gl{display:block;white-space:nowrap}.su-gm{margin-top:1px}.su-gs2{align-items:start}.su-got>.t2{margin-bottom:-4px}
 .bd-h .callb.bd-m{position:relative}.bd-n{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--vio);color:var(--viot);font-size:12px;line-height:20px;font-weight:700;text-align:center;box-shadow:0 0 0 2px var(--bg)}@media(min-width:1120px){.bd-n{position:static;box-shadow:none}}
 .su-gs2.few{grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}.su-gs2:empty{display:none}.su-gs2.few .su-ga{min-height:52px;padding:6px 10px 6px 12px}
+
+.su-q i{font-style:normal}.ab-r i{display:none}.wy small{display:-webkit-box}
+@media(max-width:419px){.su-q .t2 i{display:none}.su-q .t2{letter-spacing:-.03em}.su-hf .su-fd{height:30px;overflow:hidden;flex-wrap:wrap}.su-fd button{min-height:30px}.bd-h:has(.ab-r.one)>a.callb[href^="tel"]{display:none}.bd-h>.ab-r.one{order:2;width:auto;flex:none;margin:0}.ab-r.one .chip{width:44px;height:44px;padding:0;justify-content:center}.ab-r.one .chip>svg,.ab-r.one .chip>span{display:none!important}.ab-r.one i{display:flex}}
