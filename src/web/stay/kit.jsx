@@ -20,7 +20,7 @@ export const stayCost = q => (q?.lines || []).filter(l => !l.unit && ['night', '
 export const NIGHTS = ['ніч', 'ночі', 'ночей'], GUESTS = ['людина', 'людини', 'людей'];
 export const nights = n => cnt(n, ...NIGHTS);
 /** «3 будиночки», а де житло різне, «3 обʼєкти» */
-export const homesOf = (night, n) => cnt(n, ...(night.every(u => u.kind === 'cabin') ? ['будиночок', 'будиночки', 'будиночків'] : ['обʼєкт', 'обʼєкти', 'обʼєктів']));
+export const homesOf = (night, n) => cnt(n, ...(night.length && night.every(u => u.kind === 'cabin') ? ['будиночок', 'будиночки', 'будиночків'] : night.length && night.every(u => u.kind === 'flat') ? ['квартира', 'квартири', 'квартир'] : ['обʼєкт', 'обʼєкти', 'обʼєктів']));
 export const people = (g, k) => [cnt(g - k, 'дорослий', 'дорослі', 'дорослих'), k > 0 && cnt(k, 'дитина', 'дитини', 'дітей')].filter(Boolean).join(', ');
 /** Скільки вміщує: «До 4 гостей» */
 export const fits = n => n === 1 ? 'Для 1 людини' : `До ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'людини' : 'людей'}`;
