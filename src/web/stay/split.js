@@ -19,3 +19,23 @@ export const setsOf = (list, team) => {
   if (!out.length) { const all = [...list].sort((x, y) => y.u.guests - x.u.guests); for (let n = 6; n <= Math.min(10, all.length) && !out.length; n++) put(all.slice(0, n)); }
   return out.sort((x, y) => sum(x) - sum(y)).slice(0, 3);
 };
+/** Люди по вже обраних житлах [{u, g}] так, щоб разом було стільки, скільки в team. Чинний поділ чіпаємо якнайменше: зайвих забираємо звідти, де людей більше, решту садимо, де є місце. Кому місця немає, той лишається поза поділом */
+export const spread = (homes, team) => {
+  const r = homes.map(h => ({ ...h.g })), room = i => homes[i].u.guests - size(r[i]), sum = k => r.reduce((s, g) => s + g[k], 0), best = (ok, f) => r.map((_, i) => i).filter(ok).sort((x, y) => f(y) - f(x))[0];
+  const step = (i, k, n) => { if (i == null) return false; r[i][k] += n; return true; }, kid = i => kidsOk(homes[i].u);
+  while (sum('k') > team.k && step(best(i => r[i].k > 0, i => r[i].k), 'k', -1));
+  while (sum('a') > team.a && step(best(i => r[i].a > 1, i => r[i].a), 'a', -1));
+  while (sum('k') < team.k) {
+    if (step(best(i => kid(i) && room(i) > 0, room), 'k', 1)) continue;
+    // де дітей приймають, уже повно: дорослого звідти переселяємо туди, де ще є місце
+    const from = best(i => kid(i) && r[i].a > 1, i => r[i].a), to = best(i => !kid(i) && room(i) > 0, room); if (from == null || to == null) break; r[from].a--; r[to].a++;
+  }
+  while (sum('a') < team.a && step(best(i => room(i) > 0, i => room(i) + (kid(i) ? 0 : 100)), 'a', 1));
+  return r;
+};
+/** Додаємо ще одне житло u. З одного на два ділимо порівну, далі новому дістається один із найповнішого або всі, хто без місця */
+export const join = (homes, u, team) => {
+  const l = [...homes, { u, g: { a: 1, k: 0 } }], r = spread(l, team), n = r.length - 1, left = size(team) > homes.reduce((s, h) => s + size(h.g), 0);
+  if (n === 1 && !left) while (size(r[0]) - size(r[1]) > 1 && r[0].a > 1 && size(r[1]) < u.guests) { r[0].a--; r[1].a++; }
+  return r;
+};

@@ -135,9 +135,9 @@ export const KINDS = { cabin: 'Будиночки', flat: 'Квартири', be
 
 export const Count = ({ label, sub, value, min = 0, max, set, icon }) => <div class="su-c">{icon && <span class="su-ci"><Icon n={icon} s={20} /></span>}<span class="grow"><span class="t2" style="display:block">{label}</span>{sub && <span class="sm dim">{sub}</span>}</span><Round icon="minus" label={label + ': менше'} disabled={value <= min} onClick={() => set(value - 1)} /><span class="t1" aria-live="polite">{value}</span><Round icon="plus" label={label + ': більше'} disabled={value >= max} onClick={() => set(value + 1)} /></div>;
 /** Дорослі й діти. max: скільки людей узагалі (lim: показуємо завжди, інакше коли вже повно); noKids: тут лише дорослі */
-export function Guests({ g, set, max, noKids, more, lim }) {
+export function Guests({ g, set, max, min = 1, noKids, more, lim }) {
   const full1 = g.a + g.k >= max;
-  return <div class="su-gs"><Count icon="user" label="Дорослі" sub={(noKids || !more && (lim || full1)) && <span class="gs-h">{!more && (lim || full1) && <span>{fits(max)}</span>}{noKids && <span class="gs-t"><Icon n="users" s={16} />Лише дорослі</span>}</span>} value={g.a} min={1} max={Math.max(1, max - g.k)} set={a => set({ ...g, a })} />
+  return <div class="su-gs"><Count icon="user" label="Дорослі" sub={(noKids || !more && (lim || full1)) && <span class="gs-h">{!more && (lim || full1) && <span>{fits(max)}</span>}{noKids && <span class="gs-t"><Icon n="users" s={16} />Лише дорослі</span>}</span>} value={g.a} min={min} max={Math.max(1, max - g.k)} set={a => set({ ...g, a })} />
     {!noKids && <Count icon="kid" label="Діти" value={g.k} max={Math.max(0, max - g.a)} set={k => set({ ...g, k })} />}
     {full1 && more && <p class="sm dim" style="padding:12px 0 4px">{more}</p>}</div>;
 }
