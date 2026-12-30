@@ -69,3 +69,4 @@
 
 /* жива карта: полотна на весь блок */
 .tr-lv,.tr-lv canvas{position:absolute;inset:0;width:100%;height:100%}.tr-lv{pointer-events:none}.tr-lv .old{opacity:0}.tr-lv canvas.wait{opacity:0}.tr-lv canvas{transition:opacity .3s}.tr-lv{overflow:hidden}.tr-lv>img{position:absolute;max-width:none;transition:opacity .35s}.tr-lv .tr-osm{color:#fff;opacity:.85;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.tr-pin.busy .tr-bd.done{background:var(--ink);color:var(--inv)}

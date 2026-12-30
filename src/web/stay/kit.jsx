@@ -93,7 +93,7 @@ export const plus = (local, min) => { const m = mins(local) + min; return addDay
 /** Картинка місця: перше фото, якщо воно є, інакше іконка виду. Решту фото просимо, лише коли їх відкрили */
 export function Pic({ u, s = 72, off }) {
   const [bad, set] = useState(false), p = u.photos?.[0];
-  return <span class={cx('su-p', off && 'off')} aria-hidden="true" style={{ width: s, height: s, '--a': `var(--${TONE[u.kind] || 'lil'})` }}><Icon n={kindIcon(u)} s={Math.round(s * .44)} />{p && !bad && <img src={thumbUrl(p)} alt="" loading="lazy" decoding="async" onError={e => bigIfNot(p)(e) || set(true)} />}</span>;
+  return <span class={cx('su-p', off && 'off')} aria-hidden="true" style={{ width: s, height: s, '--a': `var(--${TONE[u.kind] || 'lil'})` }}>{!(off && p && !bad) && <Icon n={kindIcon(u)} s={Math.round(s * .44)} />}{p && !bad && <img src={thumbUrl(p)} alt="" loading="lazy" decoding="async" onError={e => bigIfNot(p)(e) || set(true)} />}</span>;
 }
 export function Photos({ u }) {
   const n = u.photos?.length || 0, ig = /(^|\.)instagram\.com$/.test((() => { try { return new URL(u.link).hostname; } catch { return ''; } })());
