@@ -5,6 +5,8 @@ import { AddSheet, Tile } from './add.jsx'; import { ICONS } from '../../shared/
 
 /** Погодинне для цього житла: [своє поруч, спільне й безкоштовне, решта платного] */
 export const split = (biz, u) => { const l = biz.units.filter(x => x.by === 'hour' && forStay(x, u)), own = l.filter(x => isOwn(x, u)), rest = l.filter(x => !own.includes(x)); return [own, rest.filter(x => inPrice(x, u)), rest.filter(x => !inPrice(x, u))]; };
+/** Привʼязане до цього житла (чан, сауна, колись джакузі): видно в самій його картці, хоч би де воно стояло на карті */
+export const bound = (h, u) => h.by === 'hour' && h.kind !== 'spot' && forStay(h, u) && (isOwn(h, u) || !!h.for_units?.includes(u.id));
 /** Додаткове для цього житла: загальне, привʼязане до нього або до безкоштовного для нього (басейн). Привʼязане до платного чану стоїть у рядку чана */
 export const gives = (h, u) => h.by === 'hour' && (h.access === 'free' && h.kind !== 'spot' && (!h.for_units?.length || h.for_units.includes(u.id)) || h.shared && forStay(h, u) && inPrice(h, u));
 export const goodsOf = (biz, u) => (biz.addons || []).filter(a => (!a.unit_ids.length || a.unit_ids.includes(u.id) || biz.units.some(h => a.unit_ids.includes(h.id) && gives(h, u))) && !doubled(a, u));

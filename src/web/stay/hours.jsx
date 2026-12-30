@@ -67,7 +67,7 @@ export function HourFlow({ biz, slug, off, reload, kit }) {
           <Steps n={1} of={2} back={kit.back} title="Оберіть день і що взяти" sub={hint} />{kit.sw}<FriendNote biz={biz} friend={friend} hints={hints} />
           {note && <p class="note warn" role="alert" style="margin-bottom:12px"><Icon n="bell" s={20} /><span>{note}</span></p>}
           {!map && kit.top?.(mapArgs)}<div id="hr-top" />{kit.look}
-          {cala ? <>{list.length > 0 && <div class="svcs" style="margin-bottom:12px">{list.map(s => Head(s, kit.info?.(s, true)))}</div>}<div class="card su-box" style="margin-bottom:16px"><DayCal {...{ today, last, day, price, cur }} at={seen} set={pickDay} /></div></>
+          {cala ? <>{list.length > 0 && <div class="svcs" style="margin-bottom:12px">{list.map(s => Head(s, kit.info?.(s)))}</div>}<div class="card su-box" style="margin-bottom:16px"><DayCal {...{ today, last, day, price, cur }} at={seen} set={pickDay} /></div></>
             : <div class="su-q" style="grid-template-columns:1fr"><button type="button" onClick={() => setCal(true)}><span class="xs dim">День, натисніть, щоб змінити</span><span class="t2 cut">{full(day)}</span></button></div>}
           <Reset dates={!!day} label="Скинути день" chosen={list.length > 0} clear={() => { setDay(null); setAt({}); setCal(false); setNote(null); scroll('.main .scal', 'center'); }} fresh={kit.fresh} />
           {all.length ? !cala && list.length > 0 ? <div class="svcs">{list.map(s => Head(s, open === s.id && Body(s)))}</div> : <div class="svcs">{rest.map(s => Head(s))}</div> : <Empty title="Послуг для онлайн-запису ще немає" text="Зателефонуйте до закладу, щоб записатися." />}
