@@ -54,11 +54,13 @@ export function remember(visit, token, extra) {
 remember.mark = id => store.set(MINE, saved().map(x => x.v === id ? { ...x, claimed: true } : x));
 export const AFTER = 'hdk.after';
 export const forget = f => store.set(MINE, saved().filter(x => !f(x)));
+/** Кілька будиночків, узятих разом, це одне бронювання: [{ ...головне, stay: { from, to, units: [назви] } }] */
+export const savedAll = slug => { const out = []; for (const x of savedNext(slug)) { const o = x.stay && out.find(y => y.t === x.t && y.stay); if (!o) out.push({ ...x, ...(x.stay && { stay: { ...x.stay, units: [x.stay.unit] } }) }); else { const name = o.stay.units.includes(x.stay.unit) ? (x.what || '').split(', ')[0] : x.stay.unit; if (name && !o.stay.units.includes(name)) o.stay.units.push(name); } } return out; };
 export const savedNext = slug => saved().filter(x => Date.parse(x.end) > Date.now() && x.status !== 'cancelled' && (!slug || x.slug === slug)).sort((a, b) => a.at < b.at ? -1 : 1);
 
 // ---------- помилки, на «ви» ----------
 const TEXT = {
-  OFFLINE: 'Немає звʼязку. Перевірте інтернет і спробуйте ще раз', SLOT_TAKEN: 'Цей час щойно зайняли', LATER_KEPT: 'Останній вільний час тримаємо для гостей, які живуть тут. Спробуйте інший час або день', LATER_SOON: 'До цього часу лишилося замало годин. Оберіть пізніший', OUTSIDE_HOURS: 'У цей час заклад уже не приймає', BAD_START: 'Цей час більше недоступний',
+  OFFLINE: 'Немає звʼязку. Перевірте інтернет і спробуйте ще раз', SLOT_TAKEN: 'Цей час щойно зайняли', LATER_KEPT: 'Останній вільний час тримаємо для тих, хто живе тут. Спробуйте інший час або день', LATER_SOON: 'До цього часу лишилося замало годин. Оберіть пізніший', OUTSIDE_HOURS: 'У цей час заклад уже не приймає', BAD_START: 'Цей час більше недоступний',
   TOO_SOON: 'До цього часу лишилося замало', TOO_FAR: 'Так далеко запис ще не відкрито', TOO_MANY_BOOKINGS: 'На ці контакти вже забагато майбутніх записів. Зателефонуйте, будь ласка, у заклад',
   TOO_MANY_REQUESTS: 'Із вашої мережі щойно надійшло забагато записів. Спробуйте трохи згодом або зателефонуйте в заклад', VERIFY_REQUIRED: 'Заклад просить підтвердити пошту. Натисніть «Записатися» ще раз',
   CONTACT_REQUIRED: 'Залиште контакт, щоб заклад міг попередити вас про зміни', TOO_LATE: 'Змінити цей запис онлайн уже не можна. Зателефонуйте, будь ласка', VERSION_CONFLICT: 'Запис щойно змінили. Показуємо свіжі дані', WRONG_STATUS: 'Цей запис уже змінено',

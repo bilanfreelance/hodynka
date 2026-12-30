@@ -2,7 +2,7 @@ import { Fragment } from 'preact'; import { useEffect, useMemo, useRef, useState
 import { rpc, uid, getSession, sendCode, store, verifyCode } from '../shared/api.js';
 import { Btn, Face, Icon, Lily, Round, Segmented, Sheet, Skeleton, buzz, cx, Empty, toast } from '../shared/ui.jsx';
 import { addDays, cnt, dm, full, money, dur as len, nowIn, WDF, wd } from '../shared/dates.js';
-import { able, bookUrl, call, copy, doers, durOf, EMBED, errVy, fromPrice, gcal, go, href, levelName, mailErr, nb, outside, phoneErr, phoneFull, phoneParse, range, remember, route, saveIcs, savedNext, span, tell, useBiz, useSlots, varies, visitUrl, BASE } from './lib.js';
+import { able, bookUrl, call, copy, doers, durOf, EMBED, errVy, fromPrice, gcal, go, href, levelName, mailErr, nb, outside, phoneErr, phoneFull, phoneParse, range, remember, route, saveIcs, savedAll, span, tell, useBiz, useSlots, varies, visitUrl, BASE } from './lib.js';
 import { Flower, Photo, coverClass, isPhoto, photoUrl } from '../shared/photo.jsx';
 import { Tel } from './contacts.jsx'; import { BizHero, BizInfo, Clock, CodeBox, Fail, Field2, HowLong, Mark, Steps, Phone, StaffPick, TimePick, useNow, useWide, Who, Works } from './parts.jsx';
 import { thumbUrl } from '../shared/config.js'; import { Viewer } from './parts.jsx'; import { bizSeo, seo } from './seo.js';
@@ -31,7 +31,15 @@ export function Book({ slug }) {
 }
 
 /** Записи з цього браузера, що ще попереду */
-export const Mine = ({ slug }) => savedNext(slug).slice(0, 3).map(b => <a key={b.v} class="row-b" style="margin:0 0 12px" {...(EMBED ? { href: visitUrl(b.v, b.t), ...outside } : href(visitUrl(b.v, b.t)))}><Icon n="calendar" /><span class="grow"><span class="xs" style="display:block;color:var(--ti2)">{b.stay || b.rent ? 'Ваше бронювання' : 'Ваш запис'}</span><span class="t2 cut" style="display:block">{b.stay ? `${span(b.stay.from, b.stay.to)}, ${b.stay.unit}` : `${full(b.local)}, ${b.local.slice(11)}`}</span></span><Icon n="next" s={20} /></a>);
+const MineRow = ({ b }) => <a class="row-b" {...(EMBED ? { href: visitUrl(b.v, b.t), ...outside } : href(visitUrl(b.v, b.t)))}><Icon n="calendar" /><span class="grow"><span class="xs" style="display:block;color:var(--ti2)">{b.stay || b.rent ? 'Ваше бронювання' : 'Ваш запис'}</span><span class="t2" style="display:block;overflow-wrap:anywhere">{b.stay ? `${span(b.stay.from, b.stay.to)}, ${b.stay.units.join(', ')}` : `${full(b.local)}, ${b.local.slice(11)}`}</span>{!b.stay && b.what && <span class="sm cut" style="display:block;color:var(--ti2)">{b.what}</span>}</span><Icon n="next" s={20} /></a>;
+export const Mine = ({ slug }) => (l => l.length > 0 && <div class="col g8" style="margin-bottom:12px">{l.map(b => <MineRow b={b} key={b.v} />)}</div>)(savedAll(slug).slice(0, 3));
+/** «Мої записи» в шапці: скільки попереду, а в вікні самі бронювання. Нічого немає: одразу кабінет */
+export function MineBtn({ slug }) {
+  const [open, set] = useState(false), l = savedAll(slug), me = EMBED ? { href: BASE + '#me', ...outside } : href(BASE + '#me'), t = 'Мої записи';
+  if (!l.length) return <a class="callb bd-m" aria-label={t} title={t} {...me}><Icon n="user" s={20} /><span>{t}</span></a>;
+  return <><button type="button" class="callb bd-m" aria-haspopup="dialog" aria-label={`${t}: ${l.length}`} title={t} onClick={() => set(true)}><Icon n="user" s={20} /><span>{t}</span><b class="bd-n">{l.length}</b></button>
+    {open && <Sheet title={t} onClose={() => set(false)} footer={<a class="btn sec full" {...me}>Усі записи в кабінеті</a>}><div class="col g8">{l.map(b => <MineRow b={b} key={b.v} />)}</div></Sheet>}</>;
+}
 /** Низ першого кроку: роботи, відгуки, адреса, кабінет */
 /** Те саме, але за кнопками: на першому кроці оренди лише бронювання */
 export function AboutBar({ biz }) {
@@ -122,7 +130,7 @@ export function Flow({ biz, slug, off, reload, kit }) {
     {map ? map({ sel, toggle }) : band ? null : <div class="side">{hourly && real === 2 ? <SumBox biz={biz} dir={dir} head={<><p class="sm d2">{biz.name}</p><p class="su-dt">{slot ? `${full(slot.local)}, ${slot.local.slice(11)}` : 'Оберіть день і годину'}</p><p class="sm d2">{slot ? `до ${endOf(slot)}` : dur}</p></>} foot={<Sum$ v={slot ? slot.total : low} f={x => (slot || !approx ? '' : 'від ') + money(x, biz.currency)} />}><ul>{list.map((s, i) => <Row key={i} icon={kit.icon?.(s) || 'sparkle'} name={s.name} sub={[whole ? 'весь день' : len(durOf(s, sel[s.id])), kit.crowd?.(s) && kit.who(mobOf(s))].filter(Boolean).join(', ')} />)}{plus.map((x, i) => <Row key={'p' + i} icon={x.icon} name={x.name} sub={x.sub} soft={x.price == null} price={x.price == null ? 'у пакеті' : money(x.price, biz.currency)} />)}</ul></SumBox> : real === 3 ? <Summary biz={biz} slot={slot} pick={pick} list={list} same={same} mins={s => durOf(s, sel[s.id], chosen)} icon={kit?.icon} dir={dir} fee={kit?.fee} cost={cost} whole={whole} why={kit?.why} plus={plus} crew={crew && (row ? 'row' : 'same')} duo={duo} who={s => kit?.crowd?.(s) ? kit.who(mobOf(s)) : ''} /> : <BizHero biz={biz} off={off} foot={real === 2 && <Chosen biz={biz} duo={duo} list={list} cost={cost} dur={dur} fee={kit?.fee} />} />}</div>}
     <div class="main">
       {real === 1 && <><div class={cx('body', dir)}>
-        {(map || band) && kit.band}<Mine slug={slug} />{!closed && !(kit && (map || band)) && <AboutBar biz={biz} />}
+        {map || band ? kit.band : <Mine slug={slug} />}{!closed && !(kit && (map || band)) && <AboutBar biz={biz} />}
         {closed ? <div class="none" style="margin-top:16px"><Icon n="phone" s={28} /><h2 class="t1" style="margin-top:14px">Онлайн-запис зараз вимкнено</h2><p class="p dim" style="margin:6px 0 20px">{biz.phone ? 'Зателефонуйте, і вас запишуть.' : 'Звʼяжіться із закладом напряму.'}</p>{biz.phone && <a class="btn dark m" href={'tel:' + biz.phone}>Подзвонити</a>}</div> : <>
           <Steps n={1} of={hourly || tab === 'group' ? 2 : 3} big={big} back={kit?.back} title={kit?.title || (tab === 'group' ? 'Оберіть заняття' : group && !crew ? 'Оберіть послугу' : 'Оберіть послуги')} sub={tip1} />{kit?.sw}{tab === 'one' && reset}
           {group && all.length > 0 && <div style="margin-bottom:12px"><Segmented label="Що обираємо" value={tab} options={[['one', 'Особисто'], ['group', 'Групові заняття']]} onChange={setTab} /></div>}

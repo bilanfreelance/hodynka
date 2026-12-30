@@ -60,7 +60,7 @@
 @media(hover:hover) and (pointer:fine){.tr-pin.sat:hover{z-index:5}.tr-pin.sat:hover .tr-dot{transform:scale(1.22);box-shadow:0 0 0 3px var(--lem),0 4px 12px rgba(31,29,38,.2)}}
 /* одне кільце на обраному; галочка й значки чана чи сауни завжди над ним, наведення лише трохи збільшує все разом */
 .tr-bd{z-index:2}.tr-bd.done{box-shadow:0 0 0 2.5px #fff}.tr-pin.sat{z-index:4}.tr-pin.sat.on{z-index:5}.tr-b{transition:transform .25s var(--ez)}
-.tr-pin.pic.on .tr-dot{background:var(--card)}.tr-pin.hot.on .tr-dot,.tr-pin.pic.hot.on .tr-dot{box-shadow:0 4px 14px rgba(31,29,38,.16)}.tr-pin.pic.hot.done:not(.on) .tr-dot{box-shadow:0 6px 18px rgba(31,29,38,.24)}
+.tr-pin.pic.on .tr-dot{color:var(--ink);background:var(--card)}.tr-pin.hot.on .tr-dot,.tr-pin.pic.hot.on .tr-dot{box-shadow:0 4px 14px rgba(31,29,38,.16)}.tr-pin.pic.hot.done:not(.on) .tr-dot{box-shadow:0 6px 18px rgba(31,29,38,.24)}
 @media(hover:hover) and (pointer:fine){.tr-pin:is(.on,.done):hover .tr-dot,.tr-pin.pic:is(.on,.done):hover .tr-dot,.tr-pin.sat:is(.on,.done):hover .tr-dot{transform:none}.tr-pin.sat.on:hover .tr-dot{box-shadow:none}.tr-pin.sat.done:not(.on):hover .tr-dot{box-shadow:0 0 0 2.5px var(--vio)}.tr-pin:is(.on,.done):hover .tr-b{transform:scale(1.06)}}
 /* реалістична карта: готова картинка місцевості, під нею мала розмита, поки велика вантажиться. На широкому екрані краї мʼяко тануть у тлі */
 .tr.real{background:#6b7a4a}.tr.real.night{background:#15202e}.tr-real{opacity:0;transition:opacity .35s}.tr-real.on{opacity:1}

@@ -17,3 +17,5 @@ export function way(items, at) {
   if (!D.has(to)) return null; const r = [[at.x, at.y]]; for (let c = to; c; c = prev.get(c)) r.push(c); r.push([gate.x, gate.y]);
   return r.reverse().filter((p, i, l) => !i || dist(p, l[i - 1]) > 1.5);
 }
+/** Кілька шляхів від одного вʼїзду: спільний початок лишаємо в першому, решта починається там, де відгалузилася. Точки, що різняться на волосину, це одна точка */
+export const branches = l => { const out = []; for (const p of l) { let k = 0; for (const q of out) { let i = 0; while (i < p.length && i < q.full.length && dist(p[i], q.full[i]) < .2) i++; k = Math.max(k, i); } const own = p.slice(Math.max(0, k - 1)); if (own.length > 1) out.push({ full: p, own }); } return out.map(x => x.own); };
