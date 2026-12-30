@@ -2,7 +2,8 @@
 // Лише рахує й малює: ні позначок, ні кнопок тут немає. Поле 100 × 125, вісь y вниз. Те саме зерно випадковості, тож та сама карта завжди однакова.
 const H = 1.25, MS = 3.2; let MW = 320, MH = 400, V = { x: 0, y: 0, w: 100, h: 125 };
 /** Яку частину місцевості видно: поле 0…100 × 0…125 посередині, а блок ширший чи вищий, то земля йде далі */
-const view = ratio => { const w = Math.max(100, 125 * ratio), h = Math.max(125, 100 / ratio), a = w / h > ratio ? [w, w / ratio] : [h * ratio, h]; V = { x: 50 - a[0] / 2, y: 62.5 - a[1] / 2, w: a[0], h: a[1] }; MW = Math.round(V.w * MS); MH = Math.round(V.h * MS); mask.c = null; return V; };
+export const windowOf = ratio => { const w = Math.max(100, 125 * ratio), h = Math.max(125, 100 / ratio), a = w / h > ratio ? [w, w / ratio] : [h * ratio, h]; return { x: 50 - a[0] / 2, y: 62.5 - a[1] / 2, w: a[0], h: a[1] }; };
+const view = ratio => { V = windowOf(ratio); MW = Math.round(V.w * MS); MH = Math.round(V.h * MS); mask.c = null; return V; };
 const seeded = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const edge = v => v <= 2 ? -1 : v >= 98 ? 1 : 0, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 function bez(p, closed, n = 10) { const r = [], m = p.length; for (let i = closed ? 0 : 1; i < m; i++) { const b = p[i], a = p[(i - 1 + m) % m], z = closed || i > 1 ? p[(i - 2 + m) % m] : a, c = closed || i + 1 < m ? p[(i + 1) % m] : b, c1 = [0, 1].map(k => a[k] + (b[k] - z[k]) / 6), c2 = [0, 1].map(k => b[k] - (c[k] - a[k]) / 6); for (let j = 0; j < n; j++) { const t = j / n, u = 1 - t; r.push([0, 1].map(k => u ** 3 * a[k] + 3 * u * u * t * c1[k] + 3 * u * t * t * c2[k] + t ** 3 * b[k])); } } if (!closed) r.push(p[m - 1]); return r; }
@@ -79,6 +80,12 @@ export function plan({ items, objs = [], pins = [] }, K) {
   const [sx, sy] = K.sun, low = n => /tuft|flowers|pier|stone/.test(n) ? 1 : 0; L.sort((a, b) => low(b[0]) - low(a[0]) || (a[1] * sx - a[2] * sy) - (b[1] * sx - b[2] * sy));
   return { masks: { path, road, sand, wood, slab, water, pool, mount: has('mount', 'peak') ? mount : null, hill: has('hill') ? hill : null }, L, wet: (x, y) => at(water, x, y) > .8, items, objs };
 }
+/** Чи вода в цій точці, за самими обрисами: для відблисків на готовій картинці, де місцевості вже не рахуємо */
+export function wetOf(items) {
+  const inside = (l, x, y) => { let r = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < (l[j][0] - l[i][0]) * (y - l[i][1]) / (l[j][1] - l[i][1]) + l[i][0]) r = !r; return r; };
+  const A = items.filter(i => i.k === 'water').map(area), R = items.filter(i => i.k === 'river').map(line), O = items.filter(i => i.k === 'lake').map(i => [i.x, i.y * H, 13 * i.s, 7.6 * i.s, -(i.r || 0) * Math.PI / 180]), one = (x, y) => A.some(l => inside(l, x, y)) || R.some(l => l.some(q => Math.hypot(q[0] - x, q[1] - y) < 2)) || O.some(([a, b, w, h, t]) => { const u = x - a, v = y - b; return ((u * Math.cos(t) - v * Math.sin(t)) / w) ** 2 + ((u * Math.sin(t) + v * Math.cos(t)) / h) ** 2 < 1; });
+  return (x, y) => one(x, y) && (R.length || one(x + 1, y) && one(x - 1, y) && one(x, y + 1) && one(x, y - 1));
+}
 /** Ґрунт рахує відеочип, повертає своє полотно */
 function ground(P, K, W) {
   const m = P.masks, HH = Math.round(W * V.h / V.w), enc = f => f.map(v => Math.max(0, Math.min(1, .5 + v / 32))), X = gl(); X.c.width = W; X.c.height = HH; X.g.viewport(0, 0, W, HH); X.put('A', 0, pack4([m.path, m.road, m.sand, m.wood]), MW, MH); X.put('B', 1, pack4([enc(m.water), enc(m.pool), m.slab, null]), MW, MH); if (X.kit !== K) { ['G', 'F', 'P', 'R', 'D'].forEach((n, i) => X.put(n, 3 + i, K.gr[i])); X.kit = K; }
@@ -132,8 +139,6 @@ export function shine(c, L, K, on) {
   L.forEach(([x, y, r, a, col], i) => { const q = on ? on(i) : 1; if (q > 0) halo(g, (x - V.x) * z, (y - V.y) * z, r * z, white ? col.replace(/,\d+$/, ',52') : col, a * q * (white ? .62 : 1), [[0, 1], [.12, .82], [.3, .45], [.55, .16], [1, 0]]); });
   c.globalCompositeOperation = 'multiply'; c.imageSmoothingQuality = 'high'; c.drawImage(n, 0, 0, W, h); c.globalCompositeOperation = 'lighter'; L.forEach(([x, y, r, , col, q], i) => { const v = on ? on(i) : 1; if (q && v > 0) halo(c, (x - V.x) * sc, (y - V.y) * sc, r * .8 * sc, q > 3 ? '255,96,40' : '255,150,80', v * (white ? .05 : .2), [[0, 1], [.35, .5], [1, 0]]); if (q && v > 0) halo(c, (x - V.x) * sc, (y - V.y) * sc, q * sc, col, v * (white ? .75 : 1), [[0, .95], [.14, .5], [.4, .14], [1, 0]]); }); c.globalCompositeOperation = 'source-over';
 }
-/** Лампи запалюються по черзі: [on(номер) для миті e, скільки триває] */
-export const dusk = n => { const gap = Math.min(150, 2400 / Math.max(1, n)), all = 450 + gap * n + 700; return [e => i => { const p = (e - 450 - i * gap) / 700; return p <= 0 ? 0 : p >= 1 ? 1 : p < .16 ? p * 3.4 : p < .28 ? .22 : .22 + .78 * ((p - .28) / .72) ** .7; }, all]; };
 /** Ґрунт із пагорбами в полотно c */
 export const floor = (c, P, K, W) => { c.drawImage(ground(P, K, W), 0, 0); if (P.masks.hill) relief(c, P.masks.hill, K); if (P.masks.mount) peaks(c, P.masks.mount, K); };
 /** Готуємо місцевість під блок такої форми. Далі plan, floor і things рахують саме її, тож усе до кінця робимо одним махом */
