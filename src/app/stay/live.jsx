@@ -1,5 +1,5 @@
 // Жива карта власника: де вільно, де живуть, де прибрати. Стан кожного обʼєкта рахує stateOf, картка обʼєкта одна на всю програму.
-import { ReplyBtn } from './reply.jsx'; import { useEffect, useMemo, useState } from 'preact/hooks';
+import { ReplyBtn } from './reply.jsx'; import { useEffect, useMemo, useRef, useState } from 'preact/hooks'; import { bakeQuiet } from './bake.js';
 import { store, rpc } from '../../shared/api.js'; import { bigIfNot, photoUrl, thumbUrl } from '../../shared/config.js'; import { SnagSheet } from './care.jsx'; import { WD, addDays, cnt, dayNum, diffDays, dm, full, hm, mins, money, phoneFmt, relDay, time, wd } from '../../shared/dates.js';
 import { Btn, Icon, Round, Sheet, Skeleton, cx, tint } from '../../shared/ui.jsx'; import { useApp } from '../store.jsx'; import { Nav, Screen } from '../frame.jsx'; import { Head } from '../day/calendar.jsx';
 import { Ava, MonthSheet, Retry, dayTitle, openAt, tel } from '../day/util.jsx'; import { MoneyChip } from '../day/marks.jsx'; import { STATES, Territory, useSheets } from '../../shared/territory.jsx'; import { dayOnlyStay, homeOf, hostOf, isSole, layout, stayOnly, plusText, rankOf } from '../../shared/territory-groups.js';
@@ -119,7 +119,7 @@ export const WAYS = [['draw', 'edit', 'Скласти самому', 'Прост
 const SAMPLE = { live: true, items: [{ k: 'water', pts: [[58, 30], [78, 24], [96, 34], [92, 52], [72, 56], [58, 46]] }, { k: 'path', pts: [[0, 82], [22, 70], [44, 68], [60, 78], [100, 74]] }, { k: 'trees', x: 18, y: 36, s: 1.2, r: 0 }, { k: 'trees', x: 40, y: 28, s: 1, r: 0 }, { k: 'fire', x: 38, y: 54, s: 1.2, r: 0 }, { k: 'bush', x: 12, y: 60, s: 1.2, r: 0 }] };
 
 /** Карта на «Сьогодні»: є карта, показуємо її; немає, пропонуємо зробити */
-export const TodayMap = ({ day, set }) => { const { cfg, wide } = useApp(); return !mapped(cfg).length ? <MapInvite /> : <section class="lv-t" aria-label="Карта території"><LiveMap day={day} set={set} fill={wide} /></section>; };
+export const TodayMap = ({ day, set }) => { const { cfg, wide, isAdmin, reload } = useApp(), here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []); useEffect(() => { if (!isAdmin) return; const i = setTimeout(() => bakeQuiet(cfg, () => here.current).then(x => x && reload()), 2500); return () => clearTimeout(i); }, [cfg.business.id, cfg.business.territory]); return !mapped(cfg).length ? <MapInvite /> : <section class="lv-t" aria-label="Карта території"><LiveMap day={day} set={set} fill={wide} /></section>; };
 
 /** Вид календаря «Карта» */
 export function MapView({ s, set }) {
