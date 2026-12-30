@@ -6,8 +6,11 @@ import { call, errVy, nb, outside, span, weekRows } from '../lib.js'; import { V
 const TONE = { cabin: 'lil', flat: 'blu', bed: 'lem', bunk: 'lil', dome: 'blu', tent: 'lem', sauna: 'lil', tub: 'blu', gazebo: 'lem', pool: 'lil', lake: 'blu', hall: 'blu', studio: 'lem', office: 'lil', court: 'blu', other: 'lil', spot: 'lem' };
 export { kindIcon };
 /** Як звати житло в проханнях: «Оберіть дати й будиночок». Різне житло разом: просто «житло» */
-const HOME = { cabin: ['Оберіть дати й будиночок', 'Оберіть будиночок', 'Додати ще будиночок', 'Спершу оберіть будиночок', 'Вільних будиночків більше немає'], flat: ['Оберіть дати й квартиру', 'Оберіть квартиру', 'Додати ще квартиру', 'Спершу оберіть квартиру', 'Вільних квартир більше немає'], bed: ['Оберіть дати й номер', 'Оберіть номер', 'Додати ще номер', 'Спершу оберіть номер', 'Вільних номерів більше немає'], dome: ['Оберіть дати й купол', 'Оберіть купол', 'Додати ще купол', 'Спершу оберіть купол', 'Вільних куполів більше немає'], tent: ['Оберіть дати й намет', 'Оберіть намет', 'Додати ще намет', 'Спершу оберіть намет', 'Вільних наметів більше немає'] }, ANY = ['Оберіть дати й житло', 'Оберіть житло', 'Додати ще житло', 'Спершу оберіть житло', 'Вільного житла більше немає'];
-export const homeWords = night => { const k = night[0]?.kind, [start, pick, more, first, none] = night.every(u => u.kind === k) && HOME[k] || ANY; return { start, pick, more, first, none }; };
+const HOME = { cabin: ['Оберіть дати й будиночок', 'Оберіть будиночок', 'Додати ще будиночок', 'Спершу оберіть будиночок', 'Вільних будиночків більше немає', 'Усі будиночки'], flat: ['Оберіть дати й квартиру', 'Оберіть квартиру', 'Додати ще квартиру', 'Спершу оберіть квартиру', 'Вільних квартир більше немає', 'Усі квартири'], bed: ['Оберіть дати й номер', 'Оберіть номер', 'Додати ще номер', 'Спершу оберіть номер', 'Вільних номерів більше немає', 'Усі номери'], dome: ['Оберіть дати й купол', 'Оберіть купол', 'Додати ще купол', 'Спершу оберіть купол', 'Вільних куполів більше немає', 'Усі куполи'], tent: ['Оберіть дати й намет', 'Оберіть намет', 'Додати ще намет', 'Спершу оберіть намет', 'Вільних наметів більше немає', 'Усі намети'] }, ANY = ['Оберіть дати й житло', 'Оберіть житло', 'Додати ще житло', 'Спершу оберіть житло', 'Вільного житла більше немає', 'Усе житло'];
+const THIS = { cabin: 'цей будиночок', flat: 'цю квартиру', bed: 'цей номер', bunk: 'це ліжко', dome: 'цей купол', tent: 'цей намет' };
+/** «Обрати цей будиночок», а коли щось уже обрано, «Додати цей будиночок» */
+export const takeWord = (u, more) => `${more ? 'Додати' : 'Обрати'} ${THIS[u.kind] || 'це житло'}`;
+export const homeWords = night => { const k = night[0]?.kind, [start, pick, more, first, none, all] = night.every(u => u.kind === k) && HOME[k] || ANY; return { start, pick, more, first, none, all }; };
 /** «на території «Пляж»», «на територіях «Пляж», «Ліс»» */
 export const onMaps = l => `${l.length > 1 ? 'на територіях' : 'на території'} ${l.map(x => `«${x.name}»`).join(', ')}`;
 /** Сума за дати. about: порахована не на всіх гостей, тож «від» */
@@ -60,6 +63,8 @@ export const nameIn = (h, stay, all) => !stay || !isOwn(h, stay) || /(^|\s)бі�
 /** «Замовити чан»: як звати погодинне в проханні */
 const WHAT = { tub: 'чан', sauna: 'сауну', gazebo: 'альтанку', pool: 'басейн', court: 'корт', hall: 'зал', studio: 'студію' };
 export const orderText = (h, more) => more ? 'Додати ще' : WHAT[h.kind] ? `Додати ${WHAT[h.kind]}` : 'Додати';
+/** Заголовок віконця: одразу видно, що це оренда на години, а не покупка */
+export const rentText = (h, name) => WHAT[h.kind] && !h.shared ? `Орендувати ${WHAT[h.kind]} на години` : h.shared ? name : `${name}: оренда на години`;
 /** Назва на плитці з плюсом: «Додати сауну»; власну назву («Чан біля ставка») лишаємо */
 export const addText = h => WHAT[h.kind] && h.name.trim().split(/\s+/).length === 1 ? `Додати ${WHAT[h.kind]}` : h.name;
 /** Скільки це коштує: люди × час + лежаки. m = {p: людей, b: лежаків} */
@@ -106,9 +111,9 @@ export function Thumb({ u, s = 84, off }) {
   return <><button type="button" class="su-tb" aria-haspopup="dialog" aria-label={`Фото: ${u.name}, ${cnt(n, 'знімок', 'знімки', 'знімків')}`} onClick={e => { e.stopPropagation(); set(true); }}><Pic u={u} s={s} off={off} /><span class="su-tn"><Icon n="image" s={14} />{n}</span></button>{on && <Viewer all={u.photos} at={0} word="Фото" close={() => set(false)} />}</>;
 }
 /** Безкоштовне одним списком: іконка зі словом. more: ще щось спільне, [[іконка, слово]] */
-export function Amens({ biz, u, more = [], few = 6 }) {
+export function Amens({ biz, u, more = [], few = 6, bare }) {
   const [all, open] = useState(few > 90), l = [...u.amenities.map(a => [a, amenIn(biz, a)]), ...more], some = all || l.length <= few + 1 ? l : l.slice(0, few); if (!l.length) return null;
-  return <div class="su-am"><p class="sm dim">Безкоштовно для вас</p><ul>{some.map(([i, t]) => <li key={t}><Icon n={i} s={20} />{t}</li>)}{some.length < l.length && <li><button type="button" class="lnk" onClick={() => open(true)}>{`Ще ${l.length - some.length}`}</button></li>}</ul></div>;
+  return <div class="su-am">{!bare && <p class="sm dim">Безкоштовно для вас</p>}<ul>{some.map(([i, t]) => <li key={t}><Icon n={i} s={20} />{t}</li>)}{some.length < l.length && <li><button type="button" class="lnk" onClick={() => open(true)}>{`Ще ${l.length - some.length}`}</button></li>}</ul></div>;
 }
 /** Усе про обране на години: фото, опис, скільки людей, що є, правила. Показуємо лише те, що власник заповнив */
 const RULE = { paw: 'pets', smoke: 'smoking', kid: 'kids', music: 'party', cup: 'drinks', moon: 'quiet' };

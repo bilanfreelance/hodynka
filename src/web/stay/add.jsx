@@ -45,19 +45,3 @@ export const goodNote = (a, v, guests, from, to, w) => { if (!v) return ''; if (
 
 /** Гостей побільшало, а порцій лишилося, скільки було: { n, by } або null. v.g = скільки гостей було, коли їх обирали */
 export const mealShort = (a, v, guests) => { const l = Object.values(v?.by || {}).filter(Boolean), n = l.length ? Math.max(...l) : 0; return a.meal && n && v.g < guests && n < guests ? { n, by: Object.fromEntries(Object.entries(v.by).map(([k, x]) => [k, x === n ? guests : x])) } : null; };
-/** goods: додаткові послуги, hours: платне погодинне. rows: що передати рядкам із часом. few: на телефоні спершу лише стільки */
-export function Extras({ biz, u, goods, hours, hrs, adds, set, add, rows, inPack = [], guests, from, to, w, few = 0, fold, title = 'Можна додати за доплату', sub }) {
-  const [all, more] = useState(false), [open, setOpen] = useState(null), cur = biz.currency, mine = hours.filter(h => isOwn(h, u) || hrs.some(x => x.unit_id === h.id)), rest = hours.filter(h => !mine.includes(h));
-  const near = mine.filter(h => isOwn(h, u)), got = mine.filter(h => !near.includes(h)), all4 = [...got, ...rest], l = goods.map(a => ({ a, id: a.id, on: !!adds[a.id] })), idle = l.filter(x => !x.on).length, min = fold ? 2 : few, hide = !all && min > 0 && Math.min(idle, l.length - min) > 1, shown = hide ? [...l.filter(x => x.on), ...l.filter(x => !x.on)].slice(0, Math.max(min, l.length - idle)) : l, low = goods.map(a => ({ a, x: !inPack.includes(a.id) && mealShort(a, adds[a.id], guests) })).filter(y => y.x);
-  if (!l.length && !hours.length) return null;
-  const put = (a, v) => set({ ...adds, [a.id]: v || 0 }), tap = a => !asks(a) ? put(a, adds[a.id] ? 0 : 1) : a.meal && !(from && to) ? put(a, adds[a.id] ? 0 : {}) : setOpen(a);
-  return <section class="adt-s" aria-label={title}><h3 class="t1">{title}</h3>{sub && <p class="sm dim">{sub}</p>}
-    {near.length > 0 && <><h4 class="t2 adt-h">Біля вашого житла</h4><HourRows list={near} {...rows} /></>}
-    {all4.length > 0 && <><h4 class="t2 adt-h">На території</h4><HourRows list={got} {...rows} />
-      {rest.length > 0 && <div class="adt-g">{rest.map(h => <Tile key={h.id} icon={kindIcon(h)} name={addText(h)} price={freeFor(h, u) || inPrice(h, u) ? 'Для вас безкоштовно' : rateIn(h, u, cur)} onClick={() => add(h)} />)}</div>}</>}
-    {l.length > 0 && hours.length > 0 && <h4 class="t2 adt-h">Додаткове</h4>}
-    {shown.length > 0 && <div class="adt-g">{shown.map(({ a, id, on }) => inPack.includes(id) ? <Tile key={id} icon={goodIcon(a)} name={a.name} off note="Уже входить у пакет" /> : <Tile key={id} icon={goodIcon(a)} name={a.name} price={goodPrice(a, cur)} on={on} note={on ? goodNote(a, adds[id], guests, from, to, w) : ''} onClick={() => tap(a)} />)}</div>}
-    {low.map(({ a, x }) => <div class="st-n ml-w" role="status" key={a.id}><Icon n={goodIcon(a)} s={20} /><span class="grow"><b class="t2">{a.name}</b><small class="sm">{`Вас тепер ${guests}, а порцій ${x.n}`}</small></span><Btn class="dark s" onClick={() => put(a, { ...adds[a.id], by: x.by, g: guests })}>{`Зробити ${guests}`}</Btn><button type="button" class="su-gx" aria-label={`Лишити ${x.n}`} onClick={() => put(a, { ...adds[a.id], g: guests })}><Icon n="x" s={18} /></button></div>)}
-    {hide && <button type="button" class="quiet adt-m" onClick={() => more(true)}>{`Показати ще ${l.length - shown.length}`}</button>}
-    {open && <AddSheet key={open.id} a={open} v={adds[open.id]} ask={v => put(open, v && open.meal ? { ...v, g: guests } : v)} close={() => setOpen(null)} {...{ cur, guests, from, to, w }} />}</section>;
-}

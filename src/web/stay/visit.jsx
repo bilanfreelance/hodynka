@@ -61,7 +61,7 @@ function Details({ v, biz, token }) {
     <Pay v={v} token={token} />
     {s.deposit > 0 && s.deposit_state !== 'returned' && <div class="r"><Icon n="lock" style="color:var(--ink2);flex:none" /><span>Застава {money(s.deposit, v.currency)} окремо від суми. {s.deposit_state === 'held' ? 'Заклад її отримав і поверне після виїзду' : 'Повертають після виїзду, якщо все ціле'}</span></div>}
     <Place v={v} biz={biz} />
-  </section>{pay}{p.bad && <div class="pt">{s.party.map(x => <a key={x.visit_id} {...href(keyOf(v, token) ? visitUrl(x.visit_id, keyOf(v, token)) : BASE + '#me/' + x.visit_id)}><Icon n={kindIcon(x.kind)} s={24} /><span class="grow"><span class="t2" style="display:block">{x.unit}</span><span class="sm dim">{live(x) ? `${span(x.from, x.to)}, ${people(x.guests, x.kids)}, ${money(x.total, v.currency)}` : 'Скасовано'}</span></span><Icon n="next" s={20} /></a>)}</div>}</>;
+  </section>{pay}{p.bad && <div class="prt">{s.party.map(x => <a key={x.visit_id} {...href(keyOf(v, token) ? visitUrl(x.visit_id, keyOf(v, token)) : BASE + '#me/' + x.visit_id)}><Icon n={kindIcon(x.kind)} s={24} /><span class="grow"><span class="t2" style="display:block">{x.unit}</span><span class="sm dim">{live(x) ? `${span(x.from, x.to)}, ${people(x.guests, x.kids)}, ${money(x.total, v.currency)}` : 'Скасовано'}</span></span><Icon n="next" s={20} /></a>)}</div>}</>;
 }
 
 /** Карта: де саме ваше місце. Також для окремого запису в сауну чи басейн */

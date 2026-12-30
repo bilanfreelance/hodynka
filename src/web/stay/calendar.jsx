@@ -15,7 +15,7 @@ export function useDays(biz, ids, guests, today, visit) {
       .then(r => box.set(k, { by: Object.fromEntries(r.days.map(x => [x.d, x])), t: Date.now() }), e => box.set(k, { ...old, busy: false, e, t: Date.now() })).then(() => live.current && tick(x => x + 1));
   };
   const one = (m, id) => { const c = box.get(keyOf(id) + m); if (addMonths(m, 1) <= today) return { by: {} }; if (!c || !c.busy && !c.e && Date.now() - c.t >= FRESH) queueMicrotask(() => load(m, id)); return c || { busy: true }; };
-  const day = d => { const l = all.map(id => box.get(keyOf(id) + month0(d))?.by?.[d]); if (l.length < 2) return l[0]; if (l.some(x => x?.free === false)) return { free: false }; return l.every(Boolean) ? { free: true, min: Math.max(...l.map(x => x.min || 1)), price: l.every(x => x.price > 0) ? l.reduce((a, x) => a + x.price, 0) : 0 } : undefined; };
+  const day = d => { const l = all.map(id => box.get(keyOf(id) + month0(d))?.by?.[d]); if (l.length < 2) return l[0]; if (l.some(x => x?.free === false)) return { free: false, who: all.filter((_, i) => l[i]?.free === false).map(id => biz.units.find(u => u.id === id)?.name).filter(Boolean) }; return l.every(Boolean) ? { free: true, min: Math.max(...l.map(x => x.min || 1)), price: l.every(x => x.price > 0) ? l.reduce((a, x) => a + x.price, 0) : 0 } : undefined; };
   const month = m => { const l = all.map(id => one(m, id)); if (l.length < 2) return l[0]; const e = l.find(c => c.e && !c.by)?.e; return l.every(c => c.by) ? { by: Object.fromEntries(Object.keys(l[0].by).map(d => [d, day(d)])) } : e ? { e } : { busy: true }; };
   return { day, month, retry: () => { [...box].forEach(([k, c]) => { if (c.e) box.delete(k); }); tick(x => x + 1); } };
 }
@@ -29,14 +29,14 @@ const endFor = (days, a, d) => { let e = d; while (diffDays(a, e) < least(days, 
 
 export function RangeCal({ days, from, to, set, today, last, cur, any, many, big, one, peek }) {
   const side = useWide(big ? '(min-width:900px)' : '(min-width:1240px)'), [m, setM] = useState(month0(from || today)), [at, setAt] = useState(null), [over, setOver] = useState(null), [note, setNote] = useState(''), el = useRef(), foc = useRef(false);
-  const first = month0(today), end = month0(addDays(last, 31)), shown = one || m >= end ? [m] : [m, addMonths(m, 1)], two = shown.length > 1, open = from && !to;
+  const first = month0(today), end = month0(addDays(last, 31)), open = from && !to, shown = one || m >= end ? [m] : [m, addMonths(m, 1), ...(open && !side && from >= addDays(addMonths(m, 2), -10) ? [addMonths(m, 2)] : [])].filter(x => x <= end), two = shown.length > 1;
   // Дати змінили ззовні (підказка «найближчі вільні»): показуємо той місяць
   const was = useRef(from); if (from !== was.current) { was.current = from; if (from && !shown.includes(month0(from))) setM(month0(from)); }
   useEffect(() => { if (foc.current) { foc.current = false; el.current?.querySelector(`[data-d="${at}"]`)?.focus(); } }, [at, m]);
-  const out = d => open && d > from && clear(days, from, d), past = d => d < today || d > last && !out(d), ok = d => !past(d) && days.day(d)?.free !== false;
+  const busyBy = d => { const l = days.day(d)?.who || []; return l.length ? `${dm(d)} зайнято: ${l.join(', ')}. Оберіть інші дні або приберіть це житло з вибору` : ''; }, hole = d => { let x = from; while (x < d && days.day(x)?.free !== false) x = addDays(x, 1); return busyBy(x); }, out = d => open && d > from && clear(days, from, d), past = d => d < today || d > last && !out(d), ok = d => !past(d) && days.day(d)?.free !== false;
   const pick = d => {
     setAt(d); setNote('');
-    if (!open || d <= from || !out(d)) { if (!ok(d)) return !past(d) && (buzz('no'), setNote(open && d > from ? 'Між цими датами є зайнята ніч. Оберіть раніший день виїзду' : 'Ця ніч уже зайнята. Оберіть інший день')); return set(open && d === from ? null : d, null); }
+    if (!open || d <= from || !out(d)) { if (!ok(d)) return !past(d) && (buzz('no'), setNote(open && d > from ? hole(d) || 'Між цими датами є зайнята ніч. Оберіть раніший день виїзду' : busyBy(d) || 'Ця ніч уже зайнята. Оберіть інший день')); if (side && !(open && d === from) && two && m < addMonths(end, -1) && d >= addDays(addMonths(m, 2), -10)) setM(addMonths(m, 1)); return set(open && d === from ? null : d, null); }
     const e = endFor(days, from, d), need = least(days, from, d); if (!e) { buzz('no'); return setNote(`Тут бронюють щонайменше ${nights(need)}, а далі вже зайнято. Оберіть інший день приїзду`); }
     // Ночей замало: одразу беремо найближчий можливий виїзд і кажемо чому, а не лишаємо людину без виїзду
     if (e !== d) toast(`У ці дні бронюють щонайменше ${nights(need)}, тому виїзд ${dm(e)}`);
@@ -67,16 +67,22 @@ export function RangeCal({ days, from, to, set, today, last, cur, any, many, big
     <p ref={say} class={cx('sm', note ? 'su-w' : 'dim')} role="status">{note || (open && tail ? `Виїзд ${dm(tail)}, ${nights(diffDays(from, tail))}` : open ? `Тепер оберіть день виїзду${need > 1 ? `. Тут від ${need} ночей` : ''}` : from ? 'Щоб змінити дати, натисніть новий день приїзду' : 'Натисніть день приїзду, а потім день виїзду')}</p>
   </div>;
 }
-/** Дві підказки одним дотиком: найближчі вільні вихідні */
-export const weekends = (days, today) => { const f = addDays(today, (5 - wd(today) + 7) % 7); return [0, 7].map(x => addDays(f, x)).map(x => [x, addDays(x, 2)]).filter(([a, b]) => days.day(a)?.free && days.day(addDays(a, 1))?.free && least(days, a, b) <= 2); };
+/** Вільні дати одним дотиком: сьогодні, найближчі вихідні, а коли вони зайняті, то найближчі вільні ночі. Не більше трьох, за порядком */
+export const freeDates = (days, today, last) => {
+  const l = [], fri = addDays(today, (5 - wd(today) + 7) % 7), free = d => days.day(d)?.free, busy = d => !days.day(d), add = (a, b, t) => l.some(x => x[0] === a && x[1] === b) || l.push([a, b, t]);
+  if (free(today) && (days.day(today).min || 1) < 2) add(today, addDays(today, 1), 'Сьогодні на ніч');
+  let wait = false, near = null; for (let d = today, k = 0; k < 120 && d <= last && !near; k++, d = addDays(d, 1)) { if (busy(d)) { days.month(month0(d)); wait = true; break; } const e = free(d) && endFor(days, d, addDays(d, 1)); if (e && clear(days, d, e)) near = [d, e]; }
+  let n = 0; for (let i = 0, a = fri; i < 12 && n < 2 && a <= last; i++, a = addDays(a, 7)) { const b = addDays(a, 2); if (busy(a) || busy(addDays(a, 1))) { days.month(month0(a)); days.month(month0(addDays(a, 1))); wait = true; break; } if (free(a) && free(addDays(a, 1)) && least(days, a, b) <= 2) { add(a, b, `${!i && diffDays(today, a) < 7 ? 'Найближчі' : n || i === 1 ? 'Наступні' : 'Вільні'} вихідні, ${span(a, b)}`); n++; } }
+  if (near && !l.some(x => x[0] <= near[1])) add(...near, `Найближчі вільні, ${span(...near)}`);
+  return { list: l.sort((x, y) => x[0] < y[0] ? -1 : 1).slice(0, 3), wait };
+};
 
 /** Приїзд, виїзд і календар */
 export function Dates({ biz, unit, units, guests, today, last, from, to, set, visit, big }) {
-  const [see, peek] = useState(null), many = units?.length > 1, days = useDays(biz, many ? units.map(x => x.id) : unit ? [unit.id] : [], guests, today, visit), ws = !from && !visit ? weekends(days, today) : [], tonight = !from && !visit && days.day(today)?.free && (days.day(today).min || 1) < 2, B = ({ t, d, on, h }) => <div class={cx('su-io', on && 'on')}><span class="xs dim">{t}</span><span class="t2">{d ? dm(d) : 'Оберіть'}</span><span class="xs dim">{d ? full(d).split(',')[0].toLowerCase() + (h ? ', ' + h : '') : h || '\u00a0'}</span></div>;
+  const [see, peek] = useState(null), many = units?.length > 1, days = useDays(biz, many ? units.map(x => x.id) : unit ? [unit.id] : [], guests, today, visit), B = ({ t, d, on, h }) => <div class={cx('su-io', on && 'on')}><span class="xs dim">{t}</span><span class="t2">{d ? dm(d) : 'Оберіть'}</span><span class="xs dim">{d ? full(d).split(',')[0].toLowerCase() + (h ? ', ' + h : '') : h || '\u00a0'}</span></div>;
   return <div class="card su-box"><div class="su-q2"><B t="Приїзд" d={from} on={!from} h={unit && 'з ' + unit.check_in} /><Icon n="next" s={20} /><B t="Виїзд" d={to} on={from && !to} h={see && !to ? nights(diffDays(from, see)) : from && !to && days.day(from)?.min > 1 ? `від ${days.day(from).min} ночей` : unit && 'до ' + unit.check_out} /></div>
     <RangeCal {...{ days, from, to, set, today, last, big, peek }} cur={biz.currency} any={!unit && !many} many={many && homesOf(units, units.length)} />
-    <p class="su-lg xs"><span><i class="f" />Вільно</span><span><i class="b" />Зайнято</span><span><i class="c" />Ваші дати</span><span><i class="t" />Сьогодні</span></p>
-    {(ws.length > 0 || tonight) && <div class="su-w2">{tonight && <button type="button" class="chip" onClick={() => set(today, addDays(today, 1))}>Сьогодні на ніч</button>}{ws.map(([a, b], i) => <button type="button" class="chip" key={a} onClick={() => set(a, b)}>{i || diffDays(today, a) > 6 ? 'Наступні' : 'Найближчі'} вихідні, {span(a, b)}</button>)}</div>}</div>;
+    <p class="su-lg xs"><span><i class="f" />Вільно</span><span><i class="b" />Зайнято</span><span><i class="c" />Ваші дати</span><span><i class="t" />Сьогодні</span></p></div>;
 }
 export function DatesSheet({ onPick, onClose, from, to, ...p }) {
   const [d, set] = useState({ from, to }), n = d.from && d.to ? diffDays(d.from, d.to) : 0;
