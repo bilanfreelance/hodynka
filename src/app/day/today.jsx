@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { addDays, cnt, dm, dur, full, money, plural, relDay, time } from '../../shared/dates.js';
 import { rpc } from '../../shared/api.js'; import { Btn, Icon, Round, Segmented, Skeleton, cx, toast } from '../../shared/ui.jsx'; import { Swipe } from '../../shared/gesture.jsx'; import { useApp } from '../store.jsx'; import { Screen } from '../frame.jsx';
 import { act, toPay, Ava, Retry, cash, inWords, isOver, mem, minsLeft, openText, paidSum, place, services, span, tel, tintOf, useCal, who } from './util.jsx'; import { useNews } from './news.jsx'; import { IphoneHint } from '../webpush.jsx'; import { BizPick } from '../desk.jsx'; import { StayToday, rentFacts, useStayDay } from '../stay/today.jsx'; import { TodayMap, mapped } from '../stay/live.jsx'; import { hasVisits, unitsOf } from '../stay/dates.jsx'; import { classVisits } from './calendar.jsx'; import { FirstSteps } from '../biz/start.jsx';
-import { MoneyChip, moneyOf } from './marks.jsx'; import { Row, TaskSheets, Tasks, floodTask, rentTasks, useDue, useTips, visitTasks } from './tasks.jsx';
+import { degrees, skyOf, useWeather } from '../../shared/weather.js'; import { MoneyChip, moneyOf } from './marks.jsx'; import { Row, TaskSheets, Tasks, floodTask, rentTasks, useDue, useTips, visitTasks } from './tasks.jsx';
 
 /** Гроші дня внизу екрана: скільки вже отримали й скільки ще мають заплатити. what: які саме записи пораховано */
 export function DayMoney({ list, what }) {
@@ -12,8 +12,8 @@ export function DayMoney({ list, what }) {
 }
 /** Шапка дня: дата й три відповіді. Зверху сталий підпис, під ним стан. facts = [{l: підпис, n: число, ok: усе зроблено, t: словами, k: 'y' увага | 'r' проблема, on}] say: повніше, для підказки. Комірка завжди з підпису й одного рядка, тож висота шапки однакова на всіх вкладках. [] = ще вантажиться. Яскравою буває лише одна комірка */
 function DayHead({ facts }) {
-  const { cfg, today, sync } = useApp(), cv = cfg.business.cover, day = full(today).split(', '), hot = facts.find(f => f.k === 'r') || facts.find(f => f.k === 'y');
-  return <section class={'dh ' + coverClass(cv)} aria-label="Сьогодні">{isPhoto(cv) ? <Photo src={photoUrl(cv)} /> : <Flower size={76} bloom />}<div class="dh-t"><span class="sm">{day[0]}{sync && <span class="dh-s" role="status">, оновлюю…</span>}</span><h1>{dm(today)}</h1></div>
+  const { cfg, today, sync } = useApp(), w = useWeather(cfg.business.extra?.point ? cfg.business.id : null), sky = w && skyOf(w.s), cv = cfg.business.cover, day = full(today).split(', '), hot = facts.find(f => f.k === 'r') || facts.find(f => f.k === 'y');
+  return <section class={'dh ' + coverClass(cv)} aria-label="Сьогодні">{isPhoto(cv) ? <Photo src={photoUrl(cv)} /> : <Flower size={76} bloom />}<div class="dh-t"><span class="sm">{day[0]}{sync && <span class="dh-s" role="status">, оновлюю…</span>}</span><h1>{dm(today)}</h1>{sky && <button type="button" class="dh-w" title="Погода: MET Norway" onClick={() => toast('Погода у твоєму місці. Дані: MET Norway, CC BY 4.0')}><Icon n={sky[0]} s={20} /><b>{degrees(w.t)}</b><span>{sky[1]}</span></button>}</div>
     {facts && <div class="dh-n">{(facts.length ? facts : [0, 1, 2].map(l => ({ l }))).map(f => { const T = f.on ? 'button' : 'span'; return <T key={f.l} class={cx(f === hot && 'k-' + f.k, !f.n && !f.ok && 'nil')} {...(f.on && { type: 'button', onClick: f.on })} title={f.say}><small>{f.l || '\u00a0'}</small><span class="dh-v" key={[f.n, f.t].join()}>{f.n > 0 ? <b>{f.n}</b> : f.ok ? <b><Icon n="check" s={20} w={2.4} /></b> : null}{f.t && <em>{f.t}</em>}</span></T>; })}</div>}</section>;
 }
 /** Хто зараз тут (або найближчий): імʼя, де, час один раз, скільки лишилося, гроші й дві дії */
