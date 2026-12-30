@@ -4257,5 +4257,7 @@
 "Зміни в бронюванні ще не збережено.":"The changes to the booking are not saved yet.",
 "1-ша людина: {}":"Person 1: {}",
 "2-га людина: {}":"Person 2: {}",
-"3-тя людина: {}":"Person 3: {}"
+"3-тя людина: {}":"Person 3: {}",
+"На весь екран":"Full screen",
+"Вийти з повного екрана":"Exit full screen"
 }

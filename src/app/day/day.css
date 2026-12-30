@@ -83,3 +83,9 @@
 
 .dh-w{display:flex;align-items:center;gap:6px;min-height:28px;margin-top:6px;color:var(--ti);font-size:15px;line-height:20px;animation:h-fade .25s}.dh-w b{font-weight:600}.dh-w span{color:var(--ti2)}
 .dh-d{display:flex;align-items:baseline;justify-content:space-between;gap:16px}.dh-c{display:none;font-size:34px;line-height:38px;font-weight:500;letter-spacing:-.045em;font-variant-numeric:tabular-nums;color:var(--ti2);white-space:nowrap}@media(min-width:600px){.dh-c{display:block}}
+/* гортання мишкою і календар на весь екран */
+.panning,.panning *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}.sy-h,.desk .chead,.desk .ww-h{cursor:grab}.desk .ch-t{display:flex;align-items:center;gap:.22em}.desk .ch-t>svg{flex:none;color:var(--ink2);margin-top:4px}
+.root:not(.desk) .ch>header .h1{font-size:28px;line-height:36px}.root:not(.desk) .ch>header{gap:6px}.root:not(.desk) .ch>header .rb{width:46px;height:46px}.ch-w{order:5;flex:none}
+.cal-full .desk{grid-template-columns:0 minmax(0,1fr)}.cal-full .sd,.cal-full .nav,.cal-full .sy-top0,.cal-full .root:not(.desk) :is(.ch-v,.ch-x,.rm-s){display:none}
+.cal-full .root:not(.desk) .cday-h{padding-top:calc(8px + var(--top))}.cal-full .root:not(.desk) .sy .cday-h{padding:8px 16px 6px}.cal-full .root:not(.desk) .scr-b{padding-top:calc(8px + var(--top))}
+.cal-full .root:not(.desk) :is(.sy-box,.cday-g,.has-nav>.scr-b){padding-bottom:calc(24px + var(--bot))}.cal-full .root:not(.desk) :is(.tonow,.sy-pick){bottom:calc(20px + var(--bot))}
