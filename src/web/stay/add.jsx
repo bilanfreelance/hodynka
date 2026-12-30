@@ -4,7 +4,7 @@ import { Btn, Icon, Round, Sheet, cx } from '../../shared/ui.jsx'; import { ICON
 import { perPiece, pieces, FREE_QTY } from '../../shared/piece.js'; import { cutText, mealIcon, mealDays, mealOpen, portions } from '../../shared/meals.jsx'; import { Field2 } from '../parts.jsx';
 import { nb } from '../lib.js'; import { Count, addText, freeFor, inPrice, kindIcon, rateIn } from './kit.jsx'; import { isOwn } from '../../shared/territory-groups.js'; import { HourRows } from './extras.jsx';
 
-const PER = { once: '', night: ' за добу', guest: ' з гостя', guest_night: ' з гостя за добу', hour: ' за годину' };
+const PER = { once: '', night: ' за добу', guest: ' з людини', guest_night: ' з людини за добу', hour: ' за годину' };
 export const goodIcon = a => a.meal ? mealIcon(a) : ICONS[a.icon] ? a.icon : 'sparkle';
 /** «220 ₴ за порцію» */
 export const goodPrice = (a, cur) => nb(money(a.price, cur)) + (a.meal ? ' за порцію' : a.piece ? ' ' + perPiece(a.piece) : PER[a.per] || '');

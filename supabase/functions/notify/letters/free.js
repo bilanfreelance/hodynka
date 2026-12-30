@@ -4,7 +4,7 @@ const day = d => `${+d.slice(8)} ${MON[+d.slice(5, 7) - 1]}`, wd = d => DAY[new 
 /** Сторінка запису з уже вибраними послугами, майстром і днем */
 export const link = (base, i) => `${base}?b=${encodeURIComponent(i.slug)}${i.items?.length ? `&s=${i.items.map(x => x.id + (x.min ? '~' + x.min : '')).join(',')}` : ''}${i.staff ? `&w=${i.staff.id}` : ''}${i.day ? `&d=${i.day}` : ''}`;
 /** Звільнилося житло на потрібні дати (internal.tick_stay_wait); мовою, якою гість просив повідомити */
-const UK = { t: 'Дати звільнилися', sub: 'Ви просили повідомити. Дістанеться тому, хто забронює першим.', any: 'Є вільне житло', what: 'Житло', in: 'Заїзд', out: 'Виїзд', n: 'Гостей', tel: 'Телефон', go: 'Забронювати', off: 'Більше не чекаю', last: 'Це останній лист про це очікування.' };
+const UK = { t: 'Дати звільнилися', sub: 'Ви просили повідомити. Дістанеться тому, хто забронює першим.', any: 'Є вільне житло', what: 'Житло', in: 'Заїзд', out: 'Виїзд', n: 'Скільки вас', tel: 'Телефон', go: 'Забронювати', off: 'Більше не чекаю', last: 'Це останній лист про це очікування.' };
 const EN = { t: 'Your dates are free', sub: 'You asked us to let you know. The first one to book gets it.', any: 'A place is available', what: 'Place', in: 'Check-in', out: 'Check-out', n: 'Guests', tel: 'Phone', go: 'Book now', off: 'Stop waiting', last: 'This is the last email about these dates.' };
 export const stayFree = ({ info: i }, base) => {
   const en = i.lang === 'en', T = en ? EN : UK, d = x => en ? `${+x.slice(8)} ${MON_EN[+x.slice(5, 7) - 1]}` : day(x), w = x => (en ? DAY_EN : DAY)[new Date(x + 'T12:00:00Z').getUTCDay()], l = en ? '&lang=en' : '';

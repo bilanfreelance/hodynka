@@ -10,20 +10,20 @@ const HOME = { cabin: ['Оберіть дати й будиночок', 'Обе�
 const THIS = { cabin: 'цей будиночок', flat: 'цю квартиру', bed: 'цей номер', bunk: 'це ліжко', dome: 'цей купол', tent: 'цей намет' };
 /** «Обрати цей будиночок», а коли щось уже обрано, «Додати цей будиночок» */
 export const takeWord = (u, more) => `${more ? 'Додати' : 'Обрати'} ${THIS[u.kind] || 'це житло'}`;
-export const homeWords = night => { const k = night[0]?.kind, [start, pick, more, first, none, all] = night.every(u => u.kind === k) && HOME[k] || ANY; return { start, pick, more, first, none, all }; };
+export const homeWords = night => { const k = night[0]?.kind, [start, pick, more, first, none, all] = night.every(u => u.kind === k) && HOME[k] || ANY; return { start, pick, more, first, none, all, free: all.replace(/^Усі/, 'Вільні').replace(/^Усе/, 'Вільне') }; };
 /** «на території «Пляж»», «на територіях «Пляж», «Ліс»» */
 export const onMaps = l => `${l.length > 1 ? 'на територіях' : 'на території'} ${l.map(x => `«${x.name}»`).join(', ')}`;
 /** Сума за дати. about: порахована не на всіх гостей, тож «від» */
 export const sumOf = (r, cur) => (r.about ? 'від ' : '') + nb(money(r.total, cur));
 /** Скільки коштує саме житло на ці дати, без додаткового */
 export const stayCost = q => (q?.lines || []).filter(l => !l.unit && ['night', 'weekend', 'season', 'guest', 'clean', 'discount'].includes(l.kind)).reduce((s, l) => s + (l.sum || 0), 0);
-export const NIGHTS = ['ніч', 'ночі', 'ночей'], GUESTS = ['гість', 'гості', 'гостей'];
+export const NIGHTS = ['ніч', 'ночі', 'ночей'], GUESTS = ['людина', 'людини', 'людей'];
 export const nights = n => cnt(n, ...NIGHTS);
 /** «3 будиночки», а де житло різне, «3 обʼєкти» */
 export const homesOf = (night, n) => cnt(n, ...(night.every(u => u.kind === 'cabin') ? ['будиночок', 'будиночки', 'будиночків'] : ['обʼєкт', 'обʼєкти', 'обʼєктів']));
 export const people = (g, k) => [cnt(g - k, 'дорослий', 'дорослі', 'дорослих'), k > 0 && cnt(k, 'дитина', 'дитини', 'дітей')].filter(Boolean).join(', ');
 /** Скільки вміщує: «До 4 гостей» */
-export const fits = n => n === 1 ? 'Для 1 гостя' : `До ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'гостя' : 'гостей'}`;
+export const fits = n => n === 1 ? 'Для 1 людини' : `До ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'людини' : 'людей'}`;
 /** Скільки вміщує обʼєкт; у спільному (басейн, пляж) кілька компаній водночас */
 export const room = u => u.shared ? u.crowd ? `Спільний, до ${cnt(u.crowd, 'людини', 'людей', 'людей')} водночас` : 'Спільний, місця вистачить усім' : fits(u.guests);
 export const isDay = u => !!u.shared && u.ticket === 'day';
@@ -43,7 +43,7 @@ export function hourAt(h, stay) {
 }
 export const perH = (h, stay, cur, end = ' за\u00a0годину') => { const x = hourAt(h, stay); return `${x.lo < x.hi ? 'від ' : ''}${nb(money(x.lo, cur))}${end}${x.why ? ` (${x.why})` : ''}`; };
 /** Підпис лише там, де поруч справді будуть інші гості: басейн, пляж */
-export const whose = h => h.kind === 'spot' ? '' : h.shared || h.access === 'free' ? 'Для всіх гостей' : '';
+export const whose = h => h.kind === 'spot' ? '' : h.shared || h.access === 'free' ? 'Для всіх' : '';
 /** Коли саме взято: «1 січня о 10:00» або «час пізніше» */
 export const whenOf = l => { const t = l.filter(x => x.start), s = t[0] && dm(t[0].start) + ', ' + t[0].start.slice(11, 16); return s ? `додано: ${s}${t.length > 1 ? ` і ще ${t.length - 1}` : ''}` : l.some(x => x.later) ? 'додано, час пізніше' : 'додано на всі дні'; };
 /** «100 ₴ з людини за годину». Безкоштовний і без запису: так і кажемо */
@@ -120,7 +120,7 @@ const RULE = { paw: 'pets', smoke: 'smoking', kid: 'kids', music: 'party', cup: 
 /** brief: місткість, фото й години вже видно вище, у картці */
 export function HourInfo({ biz, u, cur, brief }) {
   const [on, set] = useState(null), rules = rulesOf(u).filter(r => u.rules?.[RULE[r[0]]] != null);
-  const facts = [!brief && ['users', room(u)], u.price_weekend != null && u.price_weekend !== u.price && ['coins', `У вихідні ${nb(money(u.price_weekend, cur))}/год`], u.deposit > 0 && ['wallet', `Застава ${nb(money(u.deposit, cur))} окремо`], u.guest_free && ['key', 'Гостям, які тут живуть, безкоштовно'], !u.guest_free && u.stay_price != null && u.stay_price !== u.price && ['key', `Гостям, які тут живуть, ${nb(money(u.stay_price, cur))}/год`], u.week && !(brief && (u.shared || u.access === 'free')) && ['clock', `Години: ${(weekRows(u.week) || []).map(r => `${r.d} ${r.t}`).join(', ')}`]].filter(x => x && x[1]);
+  const facts = [!brief && ['users', room(u)], u.price_weekend != null && u.price_weekend !== u.price && ['coins', `У вихідні ${nb(money(u.price_weekend, cur))}/год`], u.deposit > 0 && ['wallet', `Застава ${nb(money(u.deposit, cur))} окремо`], u.guest_free && ['key', 'Тим, хто тут живе, безкоштовно'], !u.guest_free && u.stay_price != null && u.stay_price !== u.price && ['key', `Тим, хто тут живе, ${nb(money(u.stay_price, cur))}/год`], u.week && !(brief && (u.shared || u.access === 'free')) && ['clock', `Години: ${(weekRows(u.week) || []).map(r => `${r.d} ${r.t}`).join(', ')}`]].filter(x => x && x[1]);
   const L = ({ l }) => <ul>{l.map(([i, t]) => <li key={t}><Icon n={i} s={20} />{t}</li>)}</ul>;
   if (brief && !u.note && !u.link && !facts.length && !u.amenities.length && !rules.length) return null;
   return <div class={brief ? 'hr-i in' : 'hr-i'}>{!brief && u.photos?.length > 0 && <div class="hr-ph">{u.photos.map((p, i) => <button type="button" key={p} aria-label={`Фото: ${u.name}, ${i + 1}`} onClick={() => set(i)}><img src={thumbUrl(p)} alt="" loading="lazy" decoding="async" onError={bigIfNot(p)} /></button>)}</div>}
@@ -132,15 +132,16 @@ export const samePets = l => { const p = l.map(u => !!u.rules?.pets); return p.l
 export const KINDS = { cabin: 'Будиночки', flat: 'Квартири', bed: 'Номери', bunk: 'Ліжка', dome: 'Куполи', tent: 'Намети', sauna: 'Сауни', tub: 'Чани', gazebo: 'Альтанки', pool: 'Басейни', lake: 'Озера', hall: 'Зали', studio: 'Студії', office: 'Кабінети', court: 'Корти', other: 'Інше', spot: 'Цікаві місця' };
 
 export const Count = ({ label, sub, value, min = 0, max, set, icon }) => <div class="su-c">{icon && <span class="su-ci"><Icon n={icon} s={20} /></span>}<span class="grow"><span class="t2" style="display:block">{label}</span>{sub && <span class="sm dim">{sub}</span>}</span><Round icon="minus" label={label + ': менше'} disabled={value <= min} onClick={() => set(value - 1)} /><span class="t1" aria-live="polite">{value}</span><Round icon="plus" label={label + ': більше'} disabled={value >= max} onClick={() => set(value + 1)} /></div>;
-/** Дорослі й діти. max: скільки людей узагалі; noKids: тут лише дорослі */
-export function Guests({ g, set, max, noKids, more }) {
-  return <div class="su-gs"><Count icon="user" label="Дорослі" value={g.a} min={1} max={Math.max(1, max - g.k)} set={a => set({ ...g, a })} />
-    {noKids ? <p class="sm dim" style="padding:12px 0">Тут приймають лише дорослих</p> : <Count icon="kid" label="Діти" value={g.k} max={Math.max(0, max - g.a)} set={k => set({ ...g, k })} />}
-    {g.a + g.k >= max && <p class="sm dim" style="padding:12px 0 4px">{more || `Тут уміщується не більше ніж ${max}.`}</p>}</div>;
+/** Дорослі й діти. max: скільки людей узагалі (lim: показуємо завжди, інакше коли вже повно); noKids: тут лише дорослі */
+export function Guests({ g, set, max, noKids, more, lim }) {
+  const full1 = g.a + g.k >= max;
+  return <div class="su-gs"><Count icon="user" label="Дорослі" sub={(noKids || !more && (lim || full1)) && <span class="gs-h">{!more && (lim || full1) && <span>{fits(max)}</span>}{noKids && <span class="gs-t"><Icon n="users" s={16} />Лише дорослі</span>}</span>} value={g.a} min={1} max={Math.max(1, max - g.k)} set={a => set({ ...g, a })} />
+    {!noKids && <Count icon="kid" label="Діти" value={g.k} max={Math.max(0, max - g.a)} set={k => set({ ...g, k })} />}
+    {full1 && more && <p class="sm dim" style="padding:12px 0 4px">{more}</p>}</div>;
 }
 /** Два поля зверху, як у макеті: дати й гості */
 export { Reset } from '../reset.jsx';
-export const Fields = ({ from, to, g, onDates, onGuests, who }) => <div class="su-q" style={onGuests ? null : 'grid-template-columns:1fr'}><button type="button" aria-haspopup="dialog" onClick={onDates}><span class="xs dim">Дати</span><span class="t2 cut">{from && to ? `${span(from, to)}, ${nights(diffDays(from, to))}` : 'Оберіть дати'}</span></button>{onGuests && <button type="button" aria-haspopup="dialog" onClick={onGuests}><span class="xs dim cut">{who ? `Гості, ${who}` : 'Гості'}</span><span class="t2 cut" aria-label={people(g.a + g.k, g.k)}>{g.k ? cnt(g.a + g.k, 'гість', 'гості', 'гостей') : people(g.a, 0)}</span></button>}</div>;
+export const Fields = ({ from, to, g, onDates, onGuests, who }) => <div class="su-q" style={onGuests ? null : 'grid-template-columns:1fr'}><button type="button" aria-haspopup="dialog" onClick={onDates}><span class="xs dim">Дати</span><span class="t2 cut">{from && to ? `${span(from, to)}, ${nights(diffDays(from, to))}` : 'Оберіть дати'}</span></button>{onGuests && <button type="button" aria-haspopup="dialog" onClick={onGuests}><span class="xs dim cut">{who ? `Скільки вас, ${who}` : 'Скільки вас'}</span><span class="t2 cut" aria-label={people(g.a + g.k, g.k)}>{g.k ? cnt(g.a + g.k, 'людина', 'людини', 'людей') : people(g.a, 0)}</span></button>}</div>;
 
 /** Рядки ціни з бази: «Проживання: 2 × 2 200 ₴» */
 const many = l => l.price != null && l.price > 0 && (l.n !== 1 || l.kind === 'hour') ? `${String(l.n).replace('.', ',')}${['night', 'weekend', 'season', 'whole'].includes(l.kind) ? ' ' + cnt(l.n, ...(l.whole ? ['доба', 'доби', 'діб'] : NIGHTS)).split(' ')[1] : l.kind === 'hour' ? ' год' : ''} × ` : '';
@@ -154,13 +155,13 @@ export const Lines = ({ lines, cur, all, goods, stay, hours = [], pack0 = lines.
   const h = l.unit && all?.find(x => x.id === l.unit), e = explain(l, cur), name = h && stay ? nameIn(h, stay, all) : l.t, mine = l.whole || l.later ? [] : hours.filter(x => !x.whole && !x.later && x.unit_id === l.unit && x.duration_min === Math.round(l.n * 60)), crowd = l.people && !(e.exact && l.people > 1) && cnt(l.people, 'людина', 'людини', 'людей'), timed = l.kind === 'hour' || l.people || l.unit && l.kind === 'included' && !l.whole;
   const NIGHT = ['season', 'weekend', 'night'], days = l.d0 && l.d1 && NIGHT.includes(l.kind) && lines.filter(x => NIGHT.includes(x.kind)).length > 1 ? l.d0 === l.d1 ? dm(l.d0) : span(l.d0, l.d1) : '';
   const pk = l.kind === 'included' && !l.unit && l.n > 0 && (l.meal ? portions(l.n) : l.piece ? pieces(l.n, l.piece) : l.n > 1 && `× ${l.n}`);
-  const sub = l.later ? [...e.how, lines.filter(x => x.from_later && x.unit === l.unit).reduce((s, x) => s + x.min, 0) >= l.min ? 'Час уже обрано' : `${nb(len(l.min))}, час оберете пізніше`] : l.from_later && l.sum > 0 ? [...(mine.length === l.x ? mine.map(stretch) : e.when), 'Доплата: цього дня година дорожча'] : pk ? pk : l.kind === 'guest' && l.g ? `${cnt(l.g, 'гість', 'гості', 'гостей')} × ${nights(l.k)} × ${money(l.price, cur)}` : e.when.length ? [...e.when, crowd, ...e.how].filter(Boolean) : l.at ? [at(l.at), l.staff].filter(Boolean).join(', ') : timed ? mine.length === l.x ? [crowd, ...mine.map(stretch)].filter(Boolean) : [crowd, `${String(l.n).replace('.', ',')} год`, l.x > 1 && cnt(l.x, 'раз', 'рази', 'разів')].filter(Boolean).join(', ') : [[days, l.kind === 'season' && l.t].filter(Boolean).join(', '), many(l) && many(l) + money(l.price, cur)].filter(Boolean);
+  const sub = l.later ? [...e.how, lines.filter(x => x.from_later && x.unit === l.unit).reduce((s, x) => s + x.min, 0) >= l.min ? 'Час уже обрано' : `${nb(len(l.min))}, час оберете пізніше`] : l.from_later && l.sum > 0 ? [...(mine.length === l.x ? mine.map(stretch) : e.when), 'Доплата: цього дня година дорожча'] : pk ? pk : l.kind === 'guest' && l.g ? `${cnt(l.g, 'людина', 'людини', 'людей')} × ${nights(l.k)} × ${money(l.price, cur)}` : e.when.length ? [...e.when, crowd, ...e.how].filter(Boolean) : l.at ? [at(l.at), l.staff].filter(Boolean).join(', ') : timed ? mine.length === l.x ? [crowd, ...mine.map(stretch)].filter(Boolean) : [crowd, `${String(l.n).replace('.', ',')} год`, l.x > 1 && cnt(l.x, 'раз', 'рази', 'разів')].filter(Boolean).join(', ') : [[days, l.kind === 'season' && l.t].filter(Boolean).join(', '), many(l) && many(l) + money(l.price, cur)].filter(Boolean);
   return [<Row key={i} icon={h ? kindIcon(h) : (LINE[l.kind] ?? (l.kind === 'included' ? 'check' : goodPic(goods?.find(x => x.name === l.t)))) || kindIcon(stay || 'home')} name={l.kind === 'season' ? 'Проживання' : name} sub={sub} soft={l.kind === 'included'} price={l.kind === 'included' ? l.people && l.price === 0 ? 'безкоштовно' : l.from_later ? 'уже враховано' : pack0 && (pk || timed) ? 'у пакеті' : 'входить у ціну' : money(e.sum, cur)} />, e.fee > 0 && <Row key={i + 'f'} icon="broom" name={`Прибирання: ${name}`} sub={l.x > 1 ? `${l.x} × ${money(e.fee / l.x, cur)}` : null} price={money(e.fee, cur)} />];
 })}</ul>;
 /** Коротко під сумою: «2 ночі, з додатковими гостями» */
-export const brief = (r, n, cur) => { const g = r.lines?.find(l => l.kind === 'guest'); return [nights(n), g && 'з додатковими гостями'].filter(Boolean).join(', '); };
+export const brief = (r, n, cur) => { const g = r.lines?.find(l => l.kind === 'guest'); return [nights(n), g && 'з додатковими людьми'].filter(Boolean).join(', '); };
 
-const WHY = { LATER_KEPT: 'Останній вільний час тримаємо для гостей, які живуть тут. Спробуйте інший час або день', LATER_SOON: 'До цього часу лишилося замало годин. Оберіть пізніший', DATES_TAKEN: 'На ці дати вже зайнято', TOO_SOON: 'До заїзду лишилося замало часу', TOO_FAR: 'Так далеко бронювання ще не відкрито', KIDS_NOT_ALLOWED: 'Тут приймають лише дорослих', PETS_NOT_ALLOWED: 'З тваринами тут не приймають', SLOT_TAKEN: 'Обраний час уже зайняли', OUTSIDE_HOURS: 'У цей час тут не приймають', OUTSIDE_STAY: 'Обраний час не потрапляє в дати проживання', BEDS_TAKEN: 'Стільки вільних лежаків на цей час немає', UNIT_UNFIT: 'Це місце лише для гостей іншого будиночка' };
+const WHY = { LATER_KEPT: 'Останній вільний час тримаємо для тих, хто живе тут. Спробуйте інший час або день', LATER_SOON: 'До цього часу лишилося замало годин. Оберіть пізніший', DATES_TAKEN: 'На ці дати вже зайнято', TOO_SOON: 'До заїзду лишилося замало часу', TOO_FAR: 'Так далеко бронювання ще не відкрито', KIDS_NOT_ALLOWED: 'Тут приймають лише дорослих', PETS_NOT_ALLOWED: 'З тваринами тут не приймають', SLOT_TAKEN: 'Обраний час уже зайняли', OUTSIDE_HOURS: 'У цей час тут не приймають', OUTSIDE_STAY: 'Обраний час не потрапляє в дати проживання', BEDS_TAKEN: 'Стільки вільних лежаків на цей час немає', UNIT_UNFIT: 'Це місце лише для тих, хто живе в іншому будиночку' };
 export const why = (r, u) => r.why === 'LATER_FULL' ? `${r.hint}: вільного часу на ваші дати майже немає. Приберіть ці години або оберіть час одразу` : r.why === 'MIN_NIGHTS' ? `На ці дати потрібно щонайменше ${nights(+(r.hint || r.min_nights))}` : r.why === 'TOO_MANY_GUESTS' ? `Тут уміщується не більше ніж ${r.hint || u?.guests}` : r.why === 'PACKAGE_NIGHTS' ? `Цей пакет діє від ${r.hint} ${+r.hint === 1 ? 'ночі' : 'ночей'}` : WHY[r.why] || 'Ці дати недоступні';
 const ERR = { ...WHY, LATER_FULL: 'На ці години вільного часу вже немає. Приберіть їх або оберіть час одразу', UNKNOWN_UNIT: 'Цього обʼєкта вже немає', ADDON_UNFIT: 'Перелік додаткових послуг щойно змінився', PACKAGE_UNFIT: 'Цей пакет більше не діє', AGREE_REQUIRED: 'Потрібна ваша згода з правилами', VISIT_PAID: 'Бронювання вже оплачено, тому змінити його може лише заклад', WAITS_PREPAY: 'Спершу завершіть оплату', PREPAID_MORE: 'Ви вже сплатили більше за нову суму. Зменшити бронювання може лише заклад', TOO_LATE: 'Онлайн змінити бронювання вже не можна', WRONG_STATUS: 'Це бронювання вже змінено', VERSION_CONFLICT: 'Бронювання щойно змінили. Показуємо свіжі дані' };
 export const errStay = e => ERR[e?.code] || errVy(e);
