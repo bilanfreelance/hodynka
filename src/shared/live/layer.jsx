@@ -25,9 +25,9 @@ function Ready({ items, pins, season, night, size, src, box, fall, still, onBad 
 }
 /** Складаємо тут і зараз. Нове дерево чи доріжка мʼяко проступає */
 function Fresh({ items, pins, season, night, size, edit, still, fall, onBad }) {
-  const cv = useRef(), old = useRef(), was = useRef(null), last = useRef(0), [scene, setScene] = useState(null), key = JSON.stringify([items, pins.map(p => [p.x, p.y, !!p.pool]), season, night, size]), data = useMemo(() => sceneOf(items, pins), [key]);
-  // Цю саму карту вже складали: ставимо її до першого кадру
-  useLayoutEffect(() => { const h = !edit && kept.get(key), c = cv.current; if (!h) return; c.width = h.c.width; c.height = h.c.height; c.getContext('2d').drawImage(h.c, 0, 0); c.className = ''; was.current = key; setScene(h.scene); }, [key]);
+  const cv = useRef(), old = useRef(), was = useRef(null), last = useRef(0), [scene, setScene] = useState(null), key = JSON.stringify([items, pins.map(p => [p.x, p.y, !!p.pool]), season, night, size]), like = JSON.stringify([items, season, night, size]), data = useMemo(() => sceneOf(items, pins), [key]);
+  // Цю карту вже складали: ставимо її до першого кадру. Інші лише позначки (перемкнули «Подобово» й «Погодинно»): теж ставимо, а різниця мʼяко проступить
+  useLayoutEffect(() => { const h = !edit && (kept.get(key) || !was.current && [...kept.values()].reverse().find(v => v.like === like)), c = cv.current; if (!h) return; c.width = h.c.width; c.height = h.c.height; c.getContext('2d').drawImage(h.c, 0, 0); c.className = ''; was.current = h.key; setScene(h.scene); }, [key]);
   useEffect(() => {
     if (was.current === key) return; let off = false, stop = () => {}, n = 0;
     // У редакторі: поки палець тягне, не перемальовуємо, а повільному телефону даємо перепочити довше
@@ -35,7 +35,7 @@ function Fresh({ items, pins, season, night, size, edit, still, fall, onBad }) {
     const draw = K => {
       const [w, h] = size, W = Math.round(Math.min(w / h > 1.05 ? 1400 : 1000, Math.max(600, w * Math.min(edit ? 2 : 2.5, Math.max(1.25, devicePixelRatio || 1))))), V = frame(w / h, W), P = plan(data, K), c = cv.current, o = old.current, prev = was.current;
       if (prev) { o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); if (!calm()) o.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'cubic-bezier(.4,0,.2,1)' }).finished.then(() => { o.width = 1; }, () => {}); }
-      c.width = W; c.height = V.H; const g = c.getContext('2d'), L = night ? lights(data, K) : []; floor(g, P, K, W); things(g, P.L, K, V.sc); if (L.length || night) shine(g, L, K); c.className = ''; const s = { wet: P.wet, V, ...data, night, L, frozen: season === 'winter' }; was.current = key; setScene(s); if (!edit) { const k = document.createElement('canvas'); k.width = W; k.height = V.H; k.getContext('2d').drawImage(c, 0, 0); keep(kept, key, { c: k, scene: s }, 3); }
+      c.width = W; c.height = V.H; const g = c.getContext('2d'), L = night ? lights(data, K) : []; floor(g, P, K, W); things(g, P.L, K, V.sc); if (L.length || night) shine(g, L, K); c.className = ''; const s = { wet: P.wet, V, ...data, night, L, frozen: season === 'winter' }; was.current = key; setScene(s); if (!edit) { const k = document.createElement('canvas'); k.width = W; k.height = V.H; k.getContext('2d').drawImage(c, 0, 0); keep(kept, key, { c: k, scene: s, key, like }, 3); }
     };
     go(); return () => { off = true; stop(); };
   }, [key]);
