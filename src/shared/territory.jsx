@@ -3,7 +3,7 @@
 // Одна спокійна зелена карта цілий рік: без пір року, погоди й ночі.
 import { Fragment } from 'preact'; import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Icon, calm } from './ui.jsx'; import { cnt } from './dates.js'; import { bigIfNot, photoUrl, thumbUrl } from './config.js'; import { SAT, arrange, lines } from './territory-spread.js'; import { nodeOf } from './territory-groups.js'; import { MAX, useView } from './territory-view.js';
-import { DRAW, SIZE, Tree, r1, seeded } from './territory-art.jsx'; import { H, OUT, beyond, blob, edge, inPoly, segD, smooth, soft } from './territory-geo.js'; import { STYLE, STYLES, artOf, context, over, rings, sideTree, under } from './territory-styles.js'; export { STYLES }; export { blob, inPoly, smooth }; import { useCalm } from './territory-live.js'; import { realOf } from './territory-real.js'; import { Live } from './live/layer.jsx'; import { plain } from './live/scene.js'; import { isNight, seasonOf } from './live/kit.js';
+import { DRAW, SIZE, Tree, r1, seeded } from './territory-art.jsx'; import { H, OUT, beyond, blob, edge, inPoly, segD, smooth, soft } from './territory-geo.js'; import { STYLE, STYLES, artOf, context, over, rings, sideTree, under } from './territory-styles.js'; export { STYLES }; export { blob, inPoly, smooth, square } from './territory-geo.js'; import { useCalm } from './territory-live.js'; import { realOf } from './territory-real.js'; import { Live } from './live/layer.jsx'; import { plain } from './live/scene.js'; import { isNight, seasonOf } from './live/kit.js';
 import './territory.css';
 
 /** Лінії одного виду, чиї кінці майже торкаються, це одна лінія: малюємо без стику */
@@ -24,8 +24,8 @@ export const thin = pts => {
 /** Що можна поставити: назва й іконка для палітри */
 export const PIECES = { path: ['Доріжка', 'map'], road: ['Дорога', 'map'], river: ['Річка', 'pool'], water: ['Озеро', 'pool'], wood: ['Ліс', 'tree'], sand: ['Пляж', 'sun'], hill: ['Пагорб', 'view'], lake: ['Ставок', 'pool'], trees: ['Дерева', 'tree'], bush: ['Кущ', 'tree'], flowers: ['Квіти', 'sparkle'], rock: ['Камінь', 'map'], fire: ['Багаття', 'flame'], lamp: ['Ліхтар', 'sun'], bench: ['Лавка', 'bed'], parking: ['Паркінг', 'parking'], bridge: ['Місток', 'map'], pier: ['Пірс', 'map'], play: ['Гойдалка', 'kid'], gate: ['Вхід', 'door'],
   // лише для живої карти
-  pine: ['Сосни', 'tree'], leaf: ['Гай', 'tree'], beach: ['Пляж', 'sun'], reed: ['Очерет', 'tree'], stones: ['Каміння', 'map'], lamps: ['Ряд ліхтарів', 'sun'], basin: ['Басейн', 'pool'], yard: ['Плитка', 'map'], pool: ['Басейн', 'pool'], round: ['Круглий басейн', 'pool'], tree: ['Дерево', 'tree'], fir: ['Ялинка', 'tree'] };
-const LINES = ['river', 'path', 'road', 'beach', 'reed', 'stones', 'lamps'], AREAS = ['wood', 'water', 'sand', 'hill', 'pine', 'leaf', 'basin', 'yard'];
+  pine: ['Сосни', 'tree'], leaf: ['Гай', 'tree'], beach: ['Пляж', 'sun'], reed: ['Очерет', 'tree'], stones: ['Каміння', 'map'], lamps: ['Ряд ліхтарів', 'sun'], mount: ['Гори', 'view'], peak: ['Гора', 'view'], basin: ['Басейн', 'pool'], yard: ['Бруківка', 'map'], pool: ['Басейн', 'pool'], round: ['Круглий басейн', 'pool'], tree: ['Дерево', 'tree'], fir: ['Ялинка', 'tree'] };
+const LINES = ['river', 'path', 'road', 'beach', 'reed', 'stones', 'lamps'], AREAS = ['wood', 'water', 'sand', 'hill', 'pine', 'leaf', 'basin', 'yard', 'mount'];
 /** Малюємо пальцем, а не ставимо */
 export const isLine = k => LINES.includes(k) || AREAS.includes(k), isArea = k => AREAS.includes(k);
 

@@ -16,5 +16,7 @@ export const smooth = (pts, far) => {
 };
 /** Замкнена пляма: ліс, вода, пісок. far: частина на самому краю тягнеться за край */
 export const blob = (pts, far) => { const p = pts.map(([x, y]) => [far ? x + edge(x) * OUT : x, (far ? y + edge(y) * OUT : y) * H]); return p.length < 3 ? '' : `M${r1(p[p.length - 1][0])} ${r1(p[p.length - 1][1])}` + curve(p, true) + 'Z'; };
+/** Рівний прямокутник: біля кожного кута ставимо сусідні точки, і плавна крива йде рівно */
+export const square = pts => pts.flatMap((p, i) => { const n = pts.length, at = q => [0, 1].map(k => p[k] + (q[k] - p[k]) * .03); return [at(pts[(i - 1 + n) % n]), p, at(pts[(i + 1) % n])]; });
 export const inPoly = ([x, y], l) => { let r = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < (l[j][0] - l[i][0]) * (y - l[i][1]) / (l[j][1] - l[i][1]) + l[i][0]) r = !r; return r; };
 export const segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / q)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };

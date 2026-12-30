@@ -2,7 +2,7 @@
 // змінили доріжку чи озеро, то відбиток інший, старої картинки не показуємо й малюємо карту, як завжди. Позначки на відбиток не впливають.
 import { WEB } from './config.js'; import { SHOTS } from './territory-shots.js';
 /** Вигляди: [код стилю, назва, темний] */
-export const REAL = [['r-summer', 'Літо згори'], ['r-autumn', 'Осінь'], ['r-winter', 'Зима'], ['r-sunset', 'Захід сонця'], ['r-evening', 'Вечір'], ['r-mist', 'Ранковий туман']];
+export const REAL = [['r-summer', 'Літо згори'], ['r-autumn', 'Осінь'], ['r-winter', 'Зима'], ['r-sunset', 'Захід сонця'], ['r-evening', 'Вечір']];
 export const isReal = style => /^r-/.test(style || ''), realName = style => REAL.find(r => r[0] === style)?.[1];
 /** Відбиток малюнка: те саме місце, той самий рядок, хоч у якому порядку база віддала поля */
 export const keyOf = items => { const s = JSON.stringify((items || []).map(i => i.pts ? [i.k, i.pts] : [i.k, i.x, i.y, i.s ?? 1, i.r || 0])); let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909); return (b >>> 0).toString(36) + (a >>> 0).toString(36); };

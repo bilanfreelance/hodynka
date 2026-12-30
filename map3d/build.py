@@ -7,6 +7,8 @@ def split(p,k):
     for n,(x,y,w,h,_,_) in m.items():
         yy,xx=np.mgrid[0:h,0:w]; e=np.minimum(np.minimum(xx,w-1-xx),np.minimum(yy,h-1-yy)); f[y:y+h,x:x+w]=np.clip(e/min(16,h/8),0,1)
     sh=np.zeros_like(a); peak=np.percentile(a[...,3][(dark>.9)&(a[...,3]>60)],90); sh[...,3]=np.clip(a[...,3]*dark/peak,0,1)*255*f; a[...,3]*=1-dark
+    if k=='bare': # хвоя й гілки взимку світліші й зеленіші
+        g=np.clip((a[...,1]-np.maximum(a[...,0],a[...,2]))/max(1,1)/6,0,1)[...,None]; v=(a[...,:3]/255)**.8*255; a[...,:3]=v*(1-g)*1.12+v*g*np.array([1.2,1.5,1.12])
     im=lambda q: Image.fromarray(q.clip(0,255).astype(np.uint8)); return im(a), im(sh).resize((a.shape[1]//2,a.shape[0]//2),Image.LANCZOS)
 for f in ('compose','move'): open(f'{H}/site/{f}.js','w').write(open(f'/home/user/hodynka/src/shared/live/{f}.js').read().replace('export ',''))
 for k in ('summer','autumn','bare','winter'):
