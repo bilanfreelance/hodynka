@@ -1,9 +1,9 @@
-// Нове бронювання прямо в сітці: натиснути день, потягнути по вільних днях або за край смуги. Далі зайнятого дня не тягнеться.
+// Нове бронювання прямо в сітці: натиснути день, далі потягнути за край смуги (або одразу тягнути з Shift: без нього мишка гортає календар). Далі зайнятого дня не тягнеться.
 import { useEffect, useRef } from 'preact/hooks';
 import { addDays, diffDays } from '../../shared/dates.js'; import { toast } from '../../shared/ui.jsx';
 
 /** o: { box, from, cw, nm, today, may, units, busy(id, день), sel: {unit_id, date, to}, put(вибір, закінчили), home: чи відкрита панель }
- *  Повертає обробники для всієї сітки. Мишкою тягнуть звідки завгодно, пальцем лише за край смуги, щоб гортання не заважало */
+ *  Повертає обробники для всієї сітки. Тягнуть лише за край смуги, щоб гортання не заважало */
 export function useStretch(o) {
   const L = useRef(); L.current = o; const g = useRef(null), hot = useRef(null);
   const row = (ev, r = ev.target.closest?.('.sy-t[data-u]')) => r, day = (el, x) => addDays(L.current.from, Math.floor((x - el.getBoundingClientRect().left) / L.current.cw));
@@ -25,10 +25,10 @@ export function useStretch(o) {
   const cool = () => { if (hot.current) { hot.current.classList.remove('hot'); hot.current = null; } };
   return {
     onPointerDown: ev => { const { may, sel, box } = L.current, h = ev.target.closest('[data-end]'), r = row(ev); if (!may || !r || ev.button || g.current) return; const base = { p: ev.pointerId, x: ev.clientX, x0: ev.clientX, id: r.dataset.u, box: box.current };
-      if (h) { ev.preventDefault(); ev.target.releasePointerCapture?.(ev.pointerId); g.current = { ...base, how: h.dataset.end, a: sel.date, b: sel.to || addDays(sel.date, 1) }; } else if (ev.pointerType === 'mouse' && ev.target === r) { const d = night(base.id, day(r, ev.clientX)); if (d && d !== 'past') g.current = { ...base, how: 'new', day: d }; } },
+      if (h) { ev.preventDefault(); ev.target.releasePointerCapture?.(ev.pointerId); g.current = { ...base, how: h.dataset.end, a: sel.date, b: sel.to || addDays(sel.date, 1) }; } else if (ev.pointerType === 'mouse' && ev.shiftKey && ev.target === r) { const d = night(base.id, day(r, ev.clientX)); if (d && d !== 'past') g.current = { ...base, how: 'new', day: d }; } },
     onClick: ev => { const { may, put } = L.current, r = row(ev); if (!may || !r || ev.target !== r) return; const id = r.dataset.u, d = night(id, day(r, ev.clientX)); if (d === 'past') return toast('Цей день уже минув'); if (d) put({ unit_id: id, date: d, to: least(id, d) }, true); },
     // Підсвітка клітинки під мишкою і її дати вгорі: без перемальовування сітки
-    onPointerMove: ev => { if (ev.pointerType !== 'mouse' || g.current?.on) return cool(); const r = row(ev), { from, cw, may } = L.current, G = ev.currentTarget; if (!r) return cool(); const x = day(r, ev.clientX), d = may && ev.target === r && night(r.dataset.u, x), i = diffDays(from, x); if (!d || d === 'past') return cool(); if (hot.current !== G) { cool(); G.classList.add('hot'); hot.current = G; } G.style.setProperty('--hx', i * cw + 'px'); G.style.setProperty('--hl', Math.max(0, L.current.box.current.scrollLeft - i * cw) + 'px'); G.style.setProperty('--hy', r.parentNode.offsetTop + 'px'); G.style.setProperty('--hd', d !== x ? -cw / 4 + 'px' : L.current.busy(r.dataset.u, addDays(x, -1)) ? cw / 4 + 'px' : '0px'); },
+    onPointerMove: ev => { if (ev.pointerType !== 'mouse' || g.current?.on || document.body.classList.contains('panning')) return cool(); const r = row(ev), { from, cw, may } = L.current, G = ev.currentTarget; if (!r) return cool(); const x = day(r, ev.clientX), d = may && ev.target === r && night(r.dataset.u, x), i = diffDays(from, x); if (!d || d === 'past') return cool(); if (hot.current !== G) { cool(); G.classList.add('hot'); hot.current = G; } G.style.setProperty('--hx', i * cw + 'px'); G.style.setProperty('--hl', Math.max(0, L.current.box.current.scrollLeft - i * cw) + 'px'); G.style.setProperty('--hy', r.parentNode.offsetTop + 'px'); G.style.setProperty('--hd', d !== x ? -cw / 4 + 'px' : L.current.busy(r.dataset.u, addDays(x, -1)) ? cw / 4 + 'px' : '0px'); },
     onPointerLeave: cool,
   };
 }
