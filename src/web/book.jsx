@@ -187,7 +187,7 @@ function Summary({ biz, slot, pick, list, dir, fee = () => 0, cost, whole, who, 
 }
 
 /** stay (лише проживання): {p, fail(e), agree}: замість create_booking викликаємо create_stay */
-export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pin, dir, finish, lost, reload, drop, stay, rent, cls, top, note, ask: extra }) {
+export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pin, dir, finish, lost, reload, drop, stay, rent, cls, top, note, tail, ask: extra }) {
   const [tried, setTried] = useState(false), [err, setErr] = useState(null), [price, setPrice] = useState(null), key = useRef({}), busy = useRef(false), need = biz.contact_required, by = need === 'any' ? f.by : need, [ask, setAsk] = useState(false), trap = useRef();
   // Заклад увімкнув підтвердження пошти: спершу код із листа, потім запис. Хто вже ввійшов, код не вводить
   const [must, setMust] = useState(false), prove = (biz.verify || must) && !(acct && getSession()), mailMust = prove && !getSession();
@@ -207,7 +207,7 @@ export function Contacts({ biz, friend, hints, f, setF, slot, setSlot, items, pi
     const client = { name: f.name.trim(), ...(by === 'phone' && { phone: phoneFull(f.phone) }), ...(f.email.trim() && { email: f.email.trim().toLowerCase(), ...(f.promo && { promo: true }) }), ...plusClient(biz, f, friend) };
     // Один ключ на одну спробу: повтор після обриву звʼязку поверне той самий запис, а не створить другий
     const post = async its => {
-      const a = { p_business_id: biz.id, p_items: its, p_start: slot.at, p_expected_total: slot.total, p_comment: f.comment.trim().slice(0, 500) || null }, sig = JSON.stringify([client, its, slot.at, slot.total, stay?.p, stay?.list, cls?.wait]);
+      const a = { p_business_id: biz.id, p_items: its, p_start: slot.at, p_expected_total: slot.total, p_comment: [tail, f.comment.trim()].filter(Boolean).join('. ').slice(0, 500) || null }, sig = JSON.stringify([client, tail, its, slot.at, slot.total, stay?.p, stay?.list, cls?.wait]);
       if (stay) { delete a.p_items; delete a.p_start; if (stay.list) a.p_list = stay.list.map(x => ({ ...x, agree: true })); else a.p = { ...stay.p, agree: true }; }
       if (key.current.sig !== sig) key.current = { sig, k: uid() };
       const run = async () => { const p_client = { ...client, human: await warm(biz.id), ...(EN && { lang: 'en' }) }, k = key.current.k; return cls ? cls.run(p_client, k, slot.total) : call(stay ? stay.list ? 'create_stays' : 'create_stay' : 'create_booking', { ...a, p_client, p_idempotency_key: k }); };
