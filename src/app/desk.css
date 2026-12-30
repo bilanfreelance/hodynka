@@ -92,3 +92,7 @@
 .desk :is(.p-money,.p-pay,.p-share,.p-schedule) .b-sec~.b-sec,.desk :is(.p-stats,.p-passes,.p-look) .b-sec~.b-sec~.b-sec,.desk .p-settings .b-sec~.b-sec~.b-sec~.b-sec{break-before:auto}
 .desk .view:not(.open)>:is(.p-money,.p-pay,.p-share,.p-schedule) .b-sec:not(.b-sec~.b-sec){margin-top:0}
 .desk .view:not(.open)>:is(.p-stats,.p-passes,.p-look) .b-sec~.b-sec:not(.b-sec~.b-sec~.b-sec),.desk .view:not(.open)>.p-settings .b-sec~.b-sec~.b-sec:not(.b-sec~.b-sec~.b-sec~.b-sec){margin-top:0}
+/* «Сьогодні» з картою: карта ліворуч на всю висоту вікна й стоїть на місці, справа шапка і завдання */
+.td3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0 24px;align-items:start}.desk .main.p-today:has(.td3){--cw:1560px}.td3-m{grid-column:1;grid-row:1/3;position:sticky;top:0;height:max(520px,calc(100vh - 52px))}.td3-h,.td3-r{grid-column:2;min-width:0}.td3-h>.dh{margin-top:0}
+.td3-m{container-type:inline-size}.td3-m .lv-t{margin:0;height:100%}.td3-m .lv{height:100%}.td3-m .lv-m.fill,.td3-m .lv.fill .lv-sk{flex:1;height:auto;min-height:0;max-height:148cqw}.td3-k{display:flex;flex-direction:column;gap:10px;margin-top:16px}.td3-k:empty{display:none}
+@media(max-width:1699px){.desk .open>.p-today .td3{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.desk .open>.p-today .td3>*{grid-column:1;grid-row:auto}.desk .open>.p-today .td3-m{position:static;height:clamp(440px,66vh,700px);margin-top:16px}}
